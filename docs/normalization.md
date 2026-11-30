@@ -73,7 +73,7 @@ separators, and bare numbers or measurements do not gain space-grouping intent.
 No global whitespace rewriting is performed.
 
 Approved unit labels are exactly `kg`, `g`, `km`, `m`, `cm`, `mm`, `L`, `mL`,
-`mg`, `µg`, `μg`, `gr`, `ml`, `lt`, `dk`, `sn`, `sa`, `m²`, `cm²`, `km²`, `m³`,
+`mg`, `µg`, `μg`, `gr`, `ml`, `lt`, `dk`, `sn`, `ms`, `sa`, `m²`, `cm²`, `km²`, `m³`,
 `°C`, `°F`, `°`, `V`, `kW`, `kWh` and `GB`.
 Aliases are explicit: there is no arbitrary case-folding or NFKC expansion.
 Rates are only `km/sa`, `km/h` and `m/s`. They use written unit order:
@@ -94,12 +94,23 @@ number-first form; `° 25'te` stays unresolved.
 | `V` | `volt` |
 | `kW` | `kilovat` |
 | `kWh` | `kilovat saat` |
+| `ms` | `milisaniye` |
 | `GB` | `gigabayt` |
 
 Bare symbols do not become unit readings. Supported case families are validated
 against the approved spoken names: `75 kW'tan` -> `yetmiş beş kilovattan`;
 `10 kWh'ten` -> `on kilovat saatten`. `KW`/`kw`, arbitrary suffix chains and
 unapproved units remain unsupported.
+
+A single `-lik` derivation is admitted on an approved reading:
+`5 kg'lık` -> `beş kilogramlık`, `3 GB'lık` -> `üç gigabaytlık`, `100 TL'lik` ->
+`yüz Türk liralık`, `100,50 TL'lik` -> `yüz Türk lirası elli kuruşluk`,
+`45 ms'lik` -> `kırk beş milisaniyelik`. The suffix is validated against the
+label's approved reading and rendered on the spoken head, so `TL'lik` keeps its
+written front vowel while the expanded `Türk lira` takes `lık`. Readings that
+own more than one word (`°C`, `kWh`, rates such as `km/sa`) and any longer
+suffix chain stay unsupported: `5 °C'lik`, `5 km/sa'lik` and `5 kg'lıklar`
+remain whole failed owners.
 
 Numeric ranges keep exact endpoint order and use compact or spaced `-` / `–` plus an
 approved unit or `kişi`, `adet`, `gün`, `yaş` context, or a whole Range hint. Bare `10-15`,
