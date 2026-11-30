@@ -77,6 +77,7 @@ const UNITS: &[(&str, Lexeme)] = &[
     ("ml", Lexeme::same("mililitre", FrontFlat, Vowel)),
     ("dk", Lexeme::same("dakika", BackFlat, Vowel)),
     ("sn", Lexeme::same("saniye", FrontFlat, Vowel)),
+    ("ms", Lexeme::same("milisaniye", FrontFlat, Vowel)),
     ("sa", Lexeme::same("saat", FrontFlat, Voiceless)),
     ("m²", Lexeme::same("metrekare", FrontFlat, Vowel)),
     ("cm²", Lexeme::same("santimetrekare", FrontFlat, Vowel)),

@@ -74,5 +74,5 @@ pub(crate) fn unsupported_unit_surface(text: &str) -> bool {
     lexicon::unit_marker(text)
         || (text.starts_with(char::is_alphabetic)
             && (text.contains(['/', '^', '²', '³'])
-                || ["Μg", "μG", "µG", "ug", "oz", "cl", "dl", "ms"].contains(&text)))
+                || ["Μg", "μG", "µG", "ug", "oz", "cl", "dl"].contains(&text)))
 }

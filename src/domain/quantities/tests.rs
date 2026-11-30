@@ -29,6 +29,11 @@ fn product_leaf_parser_owns_every_valid_quantity_surface_and_tail() {
         ("5km/sa'tir", "beş kilometre saattir"),
         ("5 m/s'mdir", "beş metre saniyemdir"),
         ("kg'larımızda 5", "beş kilogramlarımızda"),
+        ("5 kg'lık", "beş kilogramlık"),
+        ("3 GB'lık", "üç gigabaytlık"),
+        ("100 TL'lik", "yüz Türk liralık"),
+        ("45 ms'ye", "kırk beş milisaniyeye"),
+        ("500 ms'lik", "beş yüz milisaniyelik"),
     ] {
         let quantity =
             Quantity::parse_operand(source).unwrap_or_else(|error| panic!("{source}: {error:?}"));
