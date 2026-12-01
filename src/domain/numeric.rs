@@ -10,7 +10,13 @@ use crate::{
 pub(crate) struct Numeric {
     number: Number,
     ordinal: bool,
-    tail: Option<TailInflection>,
+    tail: Option<NumericTail>,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum NumericTail {
+    Derivation,
+    Nominal(TailInflection),
 }
 
 pub(crate) enum NumericPreference {
@@ -131,6 +137,7 @@ impl Numeric {
                         s,
                         source.inflected(Inflection::Ordinal),
                     )
+                    .map(NumericTail::Nominal)
                 })
                 .transpose()?;
         } else if let Some(first) = suffixes.first() {
@@ -145,19 +152,32 @@ impl Numeric {
                 tail = if remaining.is_empty() {
                     suffixes
                         .get(1)
-                        .map(|s| TailInflection::select(target, s, target))
+                        .map(|s| {
+                            TailInflection::select(target, s, target).map(NumericTail::Nominal)
+                        })
                         .transpose()?
                 } else {
                     if suffixes.len() != 1 {
                         return Err(invalid);
                     }
-                    Some(TailInflection::select(target, remaining, target)?)
+                    Some(NumericTail::Nominal(TailInflection::select(
+                        target, remaining, target,
+                    )?))
                 };
             } else {
                 if ordinal_hint || suffixes.len() != 1 {
                     return Err(invalid);
                 }
-                tail = Some(TailInflection::select(source, first, source)?);
+                tail = Some(
+                    if source.strip_suffix_prefix(Inflection::Derivation, first) == Some("")
+                        && number.sign() == numerals::Sign::None
+                        && number.fraction().is_empty()
+                    {
+                        NumericTail::Derivation
+                    } else {
+                        NumericTail::Nominal(TailInflection::select(source, first, source)?)
+                    },
+                );
             }
         } else {
             ordinal = ordinal_hint;
@@ -194,7 +214,10 @@ impl Numeric {
             spoken.inflect(Inflection::Ordinal);
         }
         if let Some(tail) = self.tail {
-            tail.apply(&mut spoken);
+            match tail {
+                NumericTail::Derivation => spoken.inflect(Inflection::Derivation),
+                NumericTail::Nominal(nominal) => nominal.apply(&mut spoken),
+            }
         }
         spoken
     }

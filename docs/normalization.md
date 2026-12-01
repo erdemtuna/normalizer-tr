@@ -106,6 +106,12 @@ own more than one word (`°C`, `kWh`, rates such as `km/sa`) and any longer
 suffix chain stay unsupported: `5 °C'lik`, `5 km/sa'lik` and `5 kg'lıklar`
 remain whole failed owners.
 
+A plain count takes the same single derivation on its own reading:
+`10'luk` -> `onluk`, `25'lik` -> `yirmi beşlik`, `100'lük` -> `yüzlük`,
+`30'luk bir indirim` -> `otuzluk bir indirim`. Only an unsigned whole number
+qualifies, so `-5'lik`, `1,5'luk` and the chain `10'luklar` stay failed
+owners, and an ordinal keeps its own suffix family (`40'ıncılık` is not read).
+
 Numeric ranges keep exact endpoint order and use compact or spaced `-` / `–` plus an
 approved unit or `kişi`, `adet`, `gün`, `yaş` context, or a whole Range hint. Bare `10-15`,
 mathematical subtraction/equations and date/currency ranges are not guessed.

@@ -7,5 +7,8 @@
   {"id": "money-derived-lira", "class": "money", "text": "100 TL'lik", "expected": "yüz Türk liralık", "kind": "Money"},
   {"id": "money-derived-lira-minor", "class": "money", "text": "100,50 TL'lik", "expected": "yüz Türk lirası elli kuruşluk", "kind": "Money"},
   {"id": "money-derived-dollar", "class": "money", "text": "25 USD'lik", "expected": "yirmi beş dolarlık", "kind": "Money"},
-  {"id": "money-derived-euro", "class": "money", "text": "25 €'luk", "expected": "yirmi beş avroluk", "kind": "Money"}
+  {"id": "money-derived-euro", "class": "money", "text": "25 €'luk", "expected": "yirmi beş avroluk", "kind": "Money"},
+  {"id": "number-derived-ten", "class": "number", "text": "10'luk", "expected": "onluk", "kind": "Cardinal"},
+  {"id": "number-derived-hundred", "class": "number", "text": "100'lük", "expected": "yüzlük", "kind": "Cardinal"},
+  {"id": "number-derived-with-counter", "class": "number", "text": "30'luk bir indirim", "expected": "otuzluk bir indirim"}
 ]

@@ -20,6 +20,10 @@ Platform requirements are in the [README](README.md) and
   `kWh`, rates such as `km/sa`) and longer chains such as `5 kg'lıklar` stay
   unsupported, and Fallback
   no longer returns the earlier literal `kesme lık` tail for these sources.
+- A plain count takes the same single derivation: `10'luk` -> `onluk`,
+  `25'lik` -> `yirmi beşlik`, `100'lük` -> `yüzlük` (previously
+  `on kesme luk`). Only an unsigned whole number qualifies, so `-5'lik`,
+  `1,5'luk`, `10'luklar` and `40'ıncılık` stay failed owners.
 
 ## 0.8.2 - 2026-11-24
 
