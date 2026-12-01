@@ -1,0 +1,11 @@
+[
+  {"id": "quantity-derived-gram", "class": "quantity", "text": "5 kg'lık", "expected": "beş kilogramlık", "kind": "Unit"},
+  {"id": "quantity-derived-byte", "class": "quantity", "text": "3 GB'lık", "expected": "üç gigabaytlık", "kind": "Unit"},
+  {"id": "quantity-derived-millisecond", "class": "quantity", "text": "500 ms'lik", "expected": "beş yüz milisaniyelik", "kind": "Unit"},
+  {"id": "unit-millisecond", "class": "quantity", "text": "45 ms", "expected": "kırk beş milisaniye", "kind": "Unit"},
+  {"id": "unit-millisecond-dative", "class": "quantity", "text": "45 ms'ye", "expected": "kırk beş milisaniyeye", "kind": "Unit"},
+  {"id": "money-derived-lira", "class": "money", "text": "100 TL'lik", "expected": "yüz Türk liralık", "kind": "Money"},
+  {"id": "money-derived-lira-minor", "class": "money", "text": "100,50 TL'lik", "expected": "yüz Türk lirası elli kuruşluk", "kind": "Money"},
+  {"id": "money-derived-dollar", "class": "money", "text": "25 USD'lik", "expected": "yirmi beş dolarlık", "kind": "Money"},
+  {"id": "money-derived-euro", "class": "money", "text": "25 €'luk", "expected": "yirmi beş avroluk", "kind": "Money"}
+]
