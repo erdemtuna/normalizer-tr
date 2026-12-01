@@ -9,8 +9,8 @@ pub(super) enum Alias {
 impl Alias {
     pub(super) fn spoken(self) -> &'static str {
         match self {
-            Self::Neighborhood => "mahalle",
-            Self::Avenue => "cadde",
+            Self::Neighborhood => "mahallesi",
+            Self::Avenue => "caddesi",
             Self::Street => "sokak",
         }
     }

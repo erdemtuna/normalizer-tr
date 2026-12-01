@@ -85,11 +85,11 @@ fn original_address_examples_are_primary_in_all_policies() {
     goldens(&[
         (
             "Adresiniz Atatürk Mah. Cumhuriyet Cad. No:12/4 Kat:3 Daire:7 Kadıköy/İstanbul.",
-            "Adresiniz Atatürk mahalle Cumhuriyet cadde numara on iki bölü dört kat üç daire yedi Kadıköy, İstanbul.",
+            "Adresiniz Atatürk mahallesi Cumhuriyet caddesi numara on iki bölü dört kat üç daire yedi Kadıköy, İstanbul.",
         ),
         (
             "Teslimat adresi: Bağdat Cd. 245. Sk. No: 5 D: 2, 34728 Kadıköy.",
-            "Teslimat adresi: Bağdat cadde iki yüz kırk beşinci sokak numara beş daire iki, posta kodu üç dört yedi iki sekiz Kadıköy.",
+            "Teslimat adresi: Bağdat caddesi iki yüz kırk beşinci sokak numara beş daire iki, posta kodu üç dört yedi iki sekiz Kadıköy.",
         ),
     ]);
 }
@@ -99,19 +99,22 @@ fn reviewed_alias_case_families_and_colon_spacing() {
     goldens(&[
         (
             "adres Atatürk mah. No:12",
-            "adres Atatürk mahalle numara on iki",
+            "adres Atatürk mahallesi numara on iki",
         ),
         (
             "Adres Atatürk Mh. No :12",
-            "Adres Atatürk mahalle numara on iki",
+            "Adres Atatürk mahallesi numara on iki",
         ),
         (
             "ADRES ATATÜRK MH. NO : 12",
-            "ADRES ATATÜRK mahalle numara on iki",
+            "ADRES ATATÜRK mahallesi numara on iki",
         ),
-        ("adresi Bağdat cad. no: 5", "adresi Bağdat cadde numara beş"),
-        ("Adresi Bağdat Cd. No:5", "Adresi Bağdat cadde numara beş"),
-        ("ADRESİ BAĞDAT CD. NO:5", "ADRESİ BAĞDAT cadde numara beş"),
+        (
+            "adresi Bağdat cad. no: 5",
+            "adresi Bağdat caddesi numara beş",
+        ),
+        ("Adresi Bağdat Cd. No:5", "Adresi Bağdat caddesi numara beş"),
+        ("ADRESİ BAĞDAT CD. NO:5", "ADRESİ BAĞDAT caddesi numara beş"),
         ("adresiniz Lale sk. kat:0", "adresiniz Lale sokak kat sıfır"),
         (
             "Adresiniz Lale Sok. Kat: 0",
@@ -160,10 +163,10 @@ fn inference_is_frame_wide_and_order_independent() {
 #[test]
 fn validated_field_combinations_do_not_need_a_cue() {
     goldens(&[
-        ("Bağdat Cd. No:5", "Bağdat cadde numara beş"),
+        ("Bağdat Cd. No:5", "Bağdat caddesi numara beş"),
         (
             "Atatürk Mah. Cumhuriyet Cad.",
-            "Atatürk mahalle Cumhuriyet cadde",
+            "Atatürk mahallesi Cumhuriyet caddesi",
         ),
         ("No:5 Kat:3", "numara beş kat üç"),
         ("245. Sk. No:5", "iki yüz kırk beşinci sokak numara beş"),
@@ -435,7 +438,7 @@ fn nfd_prefixes_and_locality_names_preserve_original_source_partitions() {
         ),
         (
             "e\u{301} adres Bag\u{306}dat Cd. No:5 03450 Kadıko\u{308}y.",
-            "e\u{301} adres Bag\u{306}dat cadde numara beş posta kodu sıfır üç dört beş sıfır Kadıko\u{308}y.",
+            "e\u{301} adres Bag\u{306}dat caddesi numara beş posta kodu sıfır üç dört beş sıfır Kadıko\u{308}y.",
         ),
     ]);
 }

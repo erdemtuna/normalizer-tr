@@ -7,6 +7,15 @@ Platform requirements are in the [README](README.md) and
 
 ## Unreleased
 
+### Behavior changes
+
+- Address neighborhood and avenue aliases read with their possessive form:
+  `Atatürk Mah.` -> `Atatürk mahallesi` and `Bağdat Cd.` -> `Bağdat caddesi`
+  (previously `mahalle` and `cadde`). Street aliases keep `sokak`, written-out
+  `Mahalle` / `Cadde` prose is unchanged, and no other address reading moves.
+  This changes successful normalized text for affected addresses; no public API
+  change is involved.
+
 ## 0.8.2 - 2026-11-24
 
 Public API signatures, policy defaults and supported platforms are unchanged.

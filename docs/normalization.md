@@ -161,6 +161,11 @@ An explicit address cue with recognizable fields, or a reviewed multi-field
 pattern, establishes address context. Only there, `Mah./Mh.`, `Cad./Cd.`,
 `Sk./Sok.`, `No:`, `Kat:` and `D:/Daire:` have address meanings, including
 reviewed lower/title/uppercase spellings. Attached and spaced fields are equivalent.
+Neighborhood and avenue aliases read with the third-person possessive the
+administrative name carries: `Atatürk Mah.` -> `Atatürk mahallesi`,
+`Bağdat Cd.` -> `Bağdat caddesi`, `245. Sk.` -> `iki yüz kırk beşinci sokak`.
+The written-out `Mahalle` / `Cadde` words are ordinary prose and are not
+rewritten, so an already inflected source never gains a second suffix.
 Unknown or malformed fields are handled atomically; valid neighbors can still
 normalize. This is neither geocoding nor a general address validator.
 

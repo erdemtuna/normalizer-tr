@@ -1,0 +1,4 @@
+[
+  {"id": "address-neighborhood-possessive", "class": "address", "text": "Adresiniz Atatürk Mah. Cumhuriyet Cad. No:12/4 Kat:3 Daire:7 Kadıköy/İstanbul.", "expected": "Adresiniz Atatürk mahallesi Cumhuriyet caddesi numara on iki bölü dört kat üç daire yedi Kadıköy, İstanbul."},
+  {"id": "address-avenue-possessive", "class": "address", "text": "Teslimat adresi: Bağdat Cd. 245. Sk. No: 5 D: 2, 34728 Kadıköy.", "expected": "Teslimat adresi: Bağdat caddesi iki yüz kırk beşinci sokak numara beş daire iki, posta kodu üç dört yedi iki sekiz Kadıköy."}
+]
