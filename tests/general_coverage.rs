@@ -279,11 +279,105 @@ fn web_addresses_and_role_aware_symbols_preserve_all_components() {
 }
 
 #[test]
+fn inflected_ordinal_cues_hold_in_every_policy() {
+    let normalizer = Normalizer::new().unwrap();
+    for (input, expected, ordinal) in [
+        ("XX. yüzyılda", "yirminci yüzyılda", SourceRange::new(0, 3)),
+        (
+            "XXI. yüzyılın sonu",
+            "yirmi birinci yüzyılın sonu",
+            SourceRange::new(0, 4),
+        ),
+        ("20. yüzyılda", "yirminci yüzyılda", SourceRange::new(0, 3)),
+        ("20. yüzyıl", "yirminci yüzyıl", SourceRange::new(0, 3)),
+        (
+            "II. Dünya Savaşı'nda",
+            "ikinci Dünya Savaşı'nda",
+            SourceRange::new(0, 3),
+        ),
+        (
+            "II. Dünya Savaşı'ndan",
+            "ikinci Dünya Savaşı'ndan",
+            SourceRange::new(0, 3),
+        ),
+    ] {
+        for ambiguity_policy in [
+            AmbiguityPolicy::Preserve,
+            AmbiguityPolicy::Reject,
+            AmbiguityPolicy::Fallback,
+        ] {
+            let result = normalizer
+                .normalize(
+                    input,
+                    &NormalizeOptions {
+                        ambiguity_policy,
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            assert!(
+                result.complete(),
+                "{input} {ambiguity_policy:?}: {:?}",
+                result.issues()
+            );
+            assert!(
+                result.fallbacks().is_empty(),
+                "{input} {ambiguity_policy:?}"
+            );
+            assert_eq!(
+                result.normalized_text(),
+                expected,
+                "{input} {ambiguity_policy:?}"
+            );
+            let segment = result
+                .segments()
+                .iter()
+                .find(|segment| matches!(segment.kind(), SegmentKind::Ordinal | SegmentKind::Roman))
+                .unwrap_or_else(|| panic!("{input} {ambiguity_policy:?}: no ordinal segment"));
+            assert_eq!(segment.range(), ordinal, "{input} {ambiguity_policy:?}");
+        }
+    }
+}
+
+#[test]
+fn unreviewed_contexts_keep_cardinal_and_letter_readings() {
+    let normalizer = Normalizer::new().unwrap();
+    let fallback = NormalizeOptions {
+        ambiguity_policy: AmbiguityPolicy::Fallback,
+        ..Default::default()
+    };
+    for (input, expected) in [
+        ("Toplam 25. ifadesi", "Toplam yirmi beş. ifadesi"),
+        ("25. ifadesi", "yirmi beş. ifadesi"),
+        ("20. kat", "yirmi. kat"),
+        ("2026. yıl", "iki bin yirmi altı. yıl"),
+        ("IV", "ı ve"),
+        ("I.", "ı nokta"),
+    ] {
+        let result = normalizer.normalize(input, &fallback).unwrap();
+        assert_eq!(result.normalized_text(), expected, "{input}");
+        assert!(
+            !result
+                .segments()
+                .iter()
+                .any(|segment| matches!(segment.kind(), SegmentKind::Ordinal | SegmentKind::Roman)),
+            "{input}"
+        );
+    }
+}
+
+#[test]
 fn canonical_contextual_romans_and_all_new_hints() {
     complete("II. DÜNYA SAVAŞI", "ikinci DÜNYA SAVAŞI");
     complete("II. dünya savaşı", "ikinci dünya savaşı");
     complete("II. Dünya Savaşı", "ikinci Dünya Savaşı");
     complete("XXI. yüzyıl", "yirmi birinci yüzyıl");
+    complete("XX. yüzyılda", "yirminci yüzyılda");
+    complete("XXI. yüzyılın sonu", "yirmi birinci yüzyılın sonu");
+    complete("20. yüzyılda", "yirminci yüzyılda");
+    complete("20. yüzyıl", "yirminci yüzyıl");
+    complete("II. Dünya Savaşı'nda", "ikinci Dünya Savaşı'nda");
+    complete("II. Dünya Savaşı'ndan", "ikinci Dünya Savaşı'ndan");
     let n = Normalizer::new().unwrap();
     for (input, kind, output, segment) in [
         (

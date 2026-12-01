@@ -7,6 +7,17 @@ Platform requirements are in the [README](README.md) and
 
 ## Unreleased
 
+### Behavior changes
+
+- A reviewed ordinal cue keeps its intent when it carries a case ending, and
+  the same bounded context now licenses an Arabic number: `XX. yüzyılda` and
+  `20. yüzyılda` read `yirminci yüzyılda`, `XXI. yüzyılın` reads
+  `yirmi birinci yüzyılın`, and `II. Dünya Savaşı'nda` reads
+  `ikinci Dünya Savaşı'nda`. The accepted cue forms are the six `yüzyıl` case
+  forms and `savaşı` with `''`, `'nda`, `'ndan`, `'na`, `'nı`, `'nın`.
+  `20. yüzyıl` changes from `yirmi. yüzyıl` to `yirminci yüzyıl`; uncued
+  contexts such as `20. kat` and `Toplam 25. ifadesi` are unchanged.
+
 ## 0.8.2 - 2026-11-24
 
 Public API signatures, policy defaults and supported platforms are unchanged.
