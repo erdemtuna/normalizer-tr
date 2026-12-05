@@ -446,3 +446,65 @@ fn malformed_new_hints_do_not_legalize_values_or_partial_ranges() {
         assert_eq!(r, Err(NormalizeError::InvalidHint), "{input}");
     }
 }
+
+#[test]
+fn identifier_cues_read_the_digits_one_by_one() {
+    let normalizer = Normalizer::new().unwrap();
+    for (input, expected) in [
+        (
+            "Başvuru numaranız 20261114.",
+            "Başvuru numaranız iki sıfır iki altı bir bir bir dört.",
+        ),
+        (
+            "Kargo takip numaranız 7340 1129 58.",
+            "Kargo takip numaranız yedi üç dört sıfır bir bir iki dokuz beş sekiz.",
+        ),
+        (
+            "Hesap kodunuz 118734",
+            "Hesap kodunuz bir bir sekiz yedi üç dört",
+        ),
+    ] {
+        for ambiguity_policy in [
+            AmbiguityPolicy::Preserve,
+            AmbiguityPolicy::Reject,
+            AmbiguityPolicy::Fallback,
+        ] {
+            let result = normalizer
+                .normalize(
+                    input,
+                    &NormalizeOptions {
+                        ambiguity_policy,
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            assert!(result.complete(), "{input} {ambiguity_policy:?}");
+            assert_eq!(
+                result.normalized_text(),
+                expected,
+                "{input} {ambiguity_policy:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn values_and_telephone_shapes_keep_their_reading() {
+    let normalizer = Normalizer::new().unwrap();
+    for (input, expected) in [
+        (
+            "Müşteri sayısı 25000 oldu.",
+            "Müşteri sayısı yirmi beş bin oldu.",
+        ),
+        ("Kart limiti 25000 lira.", "Kart limiti yirmi beş bin lira."),
+        (
+            "532 123 45 67'den",
+            "beş yüz otuz iki yüz yirmi üç kırk beş altmış yediden",
+        ),
+    ] {
+        let result = normalizer
+            .normalize(input, &NormalizeOptions::default())
+            .unwrap();
+        assert_eq!(result.normalized_text(), expected, "{input}");
+    }
+}

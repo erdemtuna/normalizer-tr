@@ -38,6 +38,26 @@ number and the same supported suffix rules:
 `12,5%'lik` and `% 12,5'lik` -> `yüzde on iki virgül beşlik`.
 Duplicate notation and incorrect allomorphs do not become valid by moving `%`.
 
+## Identifier digits
+
+A long number that a reader wrote as an identity is said one digit at a time. Two
+shapes license that reading, and both are bounded:
+
+- A reviewed identifier word in front of the number: `numaranız`, `kodunuz`,
+  `poliçe`, `hesap`, `takip`, `kimlik`, `fatura`, `referans`, `şifre`, `pin`,
+  `kart`, `başvuru`, `müşteri` and the endings they carry there. The word must
+  sit within three words of the number, so `Başvuru numaranız 20261114` reads
+  `iki sıfır iki altı bir bir bir dört`.
+- Written groups of four: `7340 1129 58` reads `yedi üç dört sıfır bir bir iki
+  dokuz beş sekiz`. A run holds three to eight groups and at most 32 digits, and
+  every group but the last has four digits.
+
+A quantity word wins, because `Müşteri sayısı 25000` is a value: `sayı`, `adet`,
+`tutar`, `borç`, `limit`, `miktar`, `ücret`, `fiyat`, `bakiye`, `toplam`, `prim`,
+`faiz`, `oran`, `taksit`. The space grouping of one amount stays a value as
+well (`1 234 567`), and a telephone shape without a cue keeps its number reading
+(`532 123 45 67`). A trailing sentence period stays outside the digits.
+
 ## Currencies, units and ranges
 
 Only these currencies are supported, with 0-2 fractional digits and no rounding,
