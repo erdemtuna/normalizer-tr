@@ -4,20 +4,34 @@ use crate::{
     FallbackClass, IssueCategory,
     domain::{lexicon, numeric::Numeric, quantities},
     interpretation::Value,
+    notation::split_suffix,
 };
 /// Reviewed ordinal cues; an inflected cue keeps the intent its base form sets.
+/// An unfinished apostrophe is not a suffix, so `yüzyıl'` is not a cue.
 fn century_cue(text: &str) -> bool {
-    matches!(
-        lexicon::lookup_key(text).as_str(),
-        "yüzyıl" | "yüzyılda" | "yüzyıldan" | "yüzyıla" | "yüzyılı" | "yüzyılın"
-    )
+    let Some((base, ending)) = split_suffix(text) else {
+        return false;
+    };
+    ending.is_none()
+        && matches!(
+            lexicon::lookup_key(base).as_str(),
+            "yüzyıl" | "yüzyılda" | "yüzyıldan" | "yüzyıla" | "yüzyılı" | "yüzyılın"
+        )
 }
 
-/// `Dünya Savaşı` accepts the case endings written on its last word.
+/// `Dünya Savaşı` accepts the case endings written on its last word, and the
+/// suffix follows the same Turkish casing rules as the base word.
 fn war_cue(text: &str) -> bool {
-    let (base, ending) = text.split_once(['\'', '’']).unwrap_or((text, ""));
+    let Some((base, ending)) = split_suffix(text) else {
+        return false;
+    };
     lexicon::lookup_key(base) == "savaşı"
-        && matches!(ending, "" | "nda" | "ndan" | "na" | "nı" | "nın")
+        && ending.is_none_or(|ending| {
+            matches!(
+                lexicon::lookup_key(ending).as_str(),
+                "nda" | "ndan" | "na" | "nı" | "nın"
+            )
+        })
 }
 
 /// Only a reviewed cue licenses ordinal intent; no general proper-name detector.
@@ -41,6 +55,7 @@ pub(super) fn read(ctx: &Context<'_>, index: usize) -> Option<(Attempt, Fallback
     let tokens = ctx.tokens;
     let token = tokens[index];
     let source = token.text;
+    let ordinal_cue = source.ends_with('.') && ordinal_cue_follows(ctx, index);
     if source == "%"
         && let Some(next) = tokens.get(index + 1).filter(|next| {
             whitespace_between(text, token.range.end, next.range.start)
@@ -72,10 +87,7 @@ pub(super) fn read(ctx: &Context<'_>, index: usize) -> Option<(Attempt, Fallback
         {
             return Some(((Ok(Value::Numeric(number)), index), FallbackClass::Number));
         }
-        if base.ends_with('.')
-            && ordinal_cue_follows(ctx, index)
-            && let Some(number) = Numeric::parse(source, true)
-        {
+        if ordinal_cue && let Some(number) = Numeric::parse(source, true) {
             return Some(((Ok(Value::Numeric(number)), index), FallbackClass::Number));
         }
     }
@@ -85,7 +97,7 @@ pub(super) fn read(ctx: &Context<'_>, index: usize) -> Option<(Attempt, Fallback
         .unwrap_or(source)
         .trim_end_matches('.');
     if !roman_base.is_empty() && roman_base.bytes().all(|b| b"IVXLCDM".contains(&b)) {
-        let contextual = source.ends_with('.') && ordinal_cue_follows(ctx, index);
+        let contextual = ordinal_cue;
         return Some((
             (
                 if contextual {

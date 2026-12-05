@@ -16,7 +16,11 @@ Platform requirements are in the [README](README.md) and
   `ikinci Dünya Savaşı'nda`. The accepted cue forms are the six `yüzyıl` case
   forms and `savaşı` with `''`, `'nda`, `'ndan`, `'na`, `'nı`, `'nın`.
   `20. yüzyıl` changes from `yirmi. yüzyıl` to `yirminci yüzyıl`; uncued
-  contexts such as `20. kat` and `Toplam 25. ifadesi` are unchanged.
+  contexts such as `20. kat` and `Toplam 25. ifadesi` are unchanged. Cue
+  matching applies Turkish casing to the base word and the suffix, so
+  `II. DÜNYA SAVAŞI'NDA` and `20. YÜZYILDA` resolve without the source text
+  being rewritten, and an unfinished apostrophe (`II. Dünya Savaşı'`) is not
+  a suffix, so it no longer establishes ordinal intent.
 
 ## 0.8.2 - 2026-11-24
 

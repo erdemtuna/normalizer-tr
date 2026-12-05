@@ -300,6 +300,23 @@ fn inflected_ordinal_cues_hold_in_every_policy() {
             "ikinci Dünya Savaşı'ndan",
             SourceRange::new(0, 3),
         ),
+        (
+            "II. DÜNYA SAVAŞI'NDA",
+            "ikinci DÜNYA SAVAŞI'NDA",
+            SourceRange::new(0, 3),
+        ),
+        (
+            "II. Dünya Savaşı\u{2019}nda",
+            "ikinci Dünya Savaşı\u{2019}nda",
+            SourceRange::new(0, 3),
+        ),
+        ("20. YÜZYILDA", "yirminci YÜZYILDA", SourceRange::new(0, 3)),
+        ("XX. YÜZYILDA", "yirminci YÜZYILDA", SourceRange::new(0, 3)),
+        (
+            "XXI. YÜZYILIN SONU",
+            "yirmi birinci YÜZYILIN SONU",
+            SourceRange::new(0, 4),
+        ),
     ] {
         for ambiguity_policy in [
             AmbiguityPolicy::Preserve,
@@ -336,6 +353,58 @@ fn inflected_ordinal_cues_hold_in_every_policy() {
                 .unwrap_or_else(|| panic!("{input} {ambiguity_policy:?}: no ordinal segment"));
             assert_eq!(segment.range(), ordinal, "{input} {ambiguity_policy:?}");
         }
+    }
+}
+
+#[test]
+fn unfinished_apostrophe_cues_are_not_ordinal_in_any_policy() {
+    let normalizer = Normalizer::new().unwrap();
+    for (input, fallback) in [
+        ("II. Dünya Savaşı'", "ı ı nokta Dünya Savaşı'"),
+        ("II. Dünya Savaşı\u{2019}", "ı ı nokta Dünya Savaşı\u{2019}"),
+        ("XX. yüzyıl'", "iks iks nokta yüzyıl'"),
+        ("20. yüzyıl'", "yirmi. yüzyıl'"),
+        ("20. yüzyıl\u{2019}", "yirmi. yüzyıl\u{2019}"),
+    ] {
+        let preserved = normalizer
+            .normalize(
+                input,
+                &NormalizeOptions {
+                    ambiguity_policy: AmbiguityPolicy::Preserve,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert!(!preserved.complete(), "{input}");
+        assert!(
+            preserved.segments().iter().all(|segment| !matches!(
+                segment.kind(),
+                SegmentKind::Ordinal | SegmentKind::Roman
+            )),
+            "{input}"
+        );
+        assert!(
+            normalizer
+                .normalize(
+                    input,
+                    &NormalizeOptions {
+                        ambiguity_policy: AmbiguityPolicy::Reject,
+                        ..Default::default()
+                    },
+                )
+                .is_err(),
+            "{input}"
+        );
+        let relaxed = normalizer
+            .normalize(
+                input,
+                &NormalizeOptions {
+                    ambiguity_policy: AmbiguityPolicy::Fallback,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(relaxed.normalized_text(), fallback, "{input}");
     }
 }
 

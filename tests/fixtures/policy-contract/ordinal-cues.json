@@ -4,5 +4,9 @@
   {"id": "arabic-century-locative", "class": "ordinal", "text": "20. yüzyılda", "expected": "yirminci yüzyılda"},
   {"id": "arabic-century-nominative", "class": "ordinal", "text": "20. yüzyıl", "expected": "yirminci yüzyıl"},
   {"id": "roman-war-locative", "class": "ordinal", "text": "II. Dünya Savaşı'nda", "expected": "ikinci Dünya Savaşı'nda"},
-  {"id": "roman-war-ablative", "class": "ordinal", "text": "II. Dünya Savaşı'ndan", "expected": "ikinci Dünya Savaşı'ndan"}
+  {"id": "roman-war-ablative", "class": "ordinal", "text": "II. Dünya Savaşı'ndan", "expected": "ikinci Dünya Savaşı'ndan"},
+  {"id": "roman-war-uppercase-suffix", "class": "ordinal", "text": "II. DÜNYA SAVAŞI'NDA", "expected": "ikinci DÜNYA SAVAŞI'NDA"},
+  {"id": "roman-war-typographic-apostrophe", "class": "ordinal", "text": "II. Dünya Savaşı’nda", "expected": "ikinci Dünya Savaşı’nda"},
+  {"id": "arabic-century-uppercase", "class": "ordinal", "text": "20. YÜZYILDA", "expected": "yirminci YÜZYILDA"},
+  {"id": "roman-century-uppercase", "class": "ordinal", "text": "XX. YÜZYILDA", "expected": "yirminci YÜZYILDA"}
 ]
