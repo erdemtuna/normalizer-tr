@@ -7,6 +7,13 @@ Platform requirements are in the [README](README.md) and
 
 ## Unreleased
 
+### Behavior changes
+
+- Read a bare degree sign after a number as the unit `derece`: `90°` ->
+  `doksan derece`, `30°'dir` -> `otuz derecedir`. These were unresolved and
+  Fallback read `derece işareti`. `°C` is unchanged, `°F` and other degree
+  labels stay unresolved, and a degree sign without a number is not a unit.
+
 ## 0.8.2 - 2026-11-24
 
 Public API signatures, policy defaults and supported platforms are unchanged.
