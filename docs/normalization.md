@@ -423,6 +423,19 @@ bounded ordinal context `Dünya Savaşı` / `yüzyıl` establishes reading inten
 Bare `IV`, `I.` and list markers are not guessed. `II. Abdülhamit` can use an
 explicit hint; there is no general proper-name detector.
 
+The cue keeps its intent when it carries a reviewed case ending, and the same
+context licenses an Arabic number: `XX. yüzyılda` and `20. yüzyılda` read
+`yirminci yüzyılda`, `XXI. yüzyılın` reads `yirmi birinci yüzyılın`, and
+`II. Dünya Savaşı'nda` reads `ikinci Dünya Savaşı'nda`. Accepted forms are the
+`yüzyıl` case family (`yüzyıl`, `yüzyılda`, `yüzyıldan`, `yüzyıla`, `yüzyılı`,
+`yüzyılın`) and `savaşı` with the endings `''`, `'nda`, `'ndan`, `'na`, `'nı`
+or `'nın`. Cue matching follows Turkish casing, so `II. DÜNYA SAVAŞI'NDA` and
+`20. YÜZYILDA` resolve while the source spelling is left as written, and both
+apostrophe spellings count. An apostrophe with nothing after it is not a
+suffix, so `II. Dünya Savaşı'` and `yüzyıl'` are not cues. Every other
+following word is not a cue either: `Toplam 25. ifadesi` and `20. kat` keep
+their period and cardinal reading, and `2026. yıl` is unchanged.
+
 ## Electronic text and symbols
 
 ### Standalone uppercase letters
