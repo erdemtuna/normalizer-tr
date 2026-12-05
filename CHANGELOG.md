@@ -35,6 +35,14 @@ Platform requirements are in the [README](README.md) and
   `II. DÜNYA SAVAŞI'NDA` and `20. YÜZYILDA` resolve without the source text
   being rewritten, and an unfinished apostrophe (`II. Dünya Savaşı'`) is not
   a suffix, so it no longer establishes ordinal intent.
+- A money amount may write the minor unit after a dot: `2450.75 TL` reads
+  `iki bin dört yüz elli Türk lirası yetmiş beş kuruş`, and `1.5 TL` reads
+  `bir Türk lirası elli kuruş` (one digit names tens). Three digits stay
+  grouping (`1.250 TL`), valid thousands groups such as `12.345.678 TL` are
+  unchanged, and malformed multiple-dot minor notation such as `1.250.75 TL`
+  is not an amount. A dot without a currency label is unchanged: Preserve
+  reports unresolved work, Reject errors, and Fallback reads `bir nokta beş
+  litre`.
 
 ## 0.8.2 - 2026-11-24
 

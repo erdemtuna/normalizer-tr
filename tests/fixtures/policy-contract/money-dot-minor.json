@@ -1,0 +1,5 @@
+[
+  {"id": "money-dot-minor", "class": "money", "text": "Toplam borcunuz 2450.75 TL.", "expected": "Toplam borcunuz iki bin dört yüz elli Türk lirası yetmiş beş kuruş."},
+  {"id": "money-dot-minor-single-digit", "class": "money", "text": "Tutar 1.5 TL.", "expected": "Tutar bir Türk lirası elli kuruş."},
+  {"id": "money-dot-grouping-unchanged", "class": "money", "text": "Kalan bakiye 1.250 TL.", "expected": "Kalan bakiye bin iki yüz elli Türk lirası."}
+]

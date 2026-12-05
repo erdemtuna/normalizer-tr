@@ -28,12 +28,38 @@ pub(crate) struct Amount {
 
 impl Amount {
     pub(crate) fn parse(text: &str) -> Option<Self> {
-        let number = Number::parse_with_padding(text, false, true)?;
+        if let Some(number) = Number::parse_with_padding(text, false, true) {
+            return Self::from_number(&number);
+        }
+        Self::parse_dot_minor(text)
+    }
+
+    fn from_number(number: &Number) -> Option<Self> {
         Some(Self {
             sign: number.sign(),
             major: number.integer(),
             minor: number.minor()?,
         })
+    }
+
+    /// American usage in a money amount: `2450.75` is 2450 major units and 75
+    /// minor units, and a single digit names tens (`1.5` is fifty minor units).
+    /// Three digits stay grouping, so `1.250` is unchanged, and two dots are
+    /// not an amount. The amount is read through the comma form that the
+    /// padding rule already implements.
+    fn parse_dot_minor(text: &str) -> Option<Self> {
+        let mut parts = text.split('.');
+        let whole = parts.next()?;
+        let minor = parts.next()?;
+        if parts.next().is_some()
+            || whole.is_empty()
+            || !(1..=2).contains(&minor.len())
+            || !minor.bytes().all(|byte| byte.is_ascii_digit())
+        {
+            return None;
+        }
+        let number = Number::parse_with_padding(&format!("{whole},{minor}"), false, true)?;
+        Self::from_number(&number)
     }
     pub(crate) fn sign(&self) -> Sign {
         self.sign

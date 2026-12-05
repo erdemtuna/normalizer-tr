@@ -69,7 +69,12 @@ without a leading zero; continuation groups have exactly three digits. Use one
 consistent single separator: ordinary space (U+0020), nonbreaking space (U+00A0)
 or narrow nonbreaking space (U+202F). Mixed separators, invalid group widths and
 excess precision stay whole unresolved amounts. Tabs/newlines are not grouping
-separators, and bare numbers or measurements do not gain space-grouping intent.
+separators, and bare numbers or measurements do not gain space-grouping intent. A dot that cannot be a group
+separator is the minor unit instead: `2450.75 TL` reads `iki bin dört yüz elli
+Türk lirası yetmiş beş kuruş`, and one digit names tens, so `1.5 TL` reads
+`bir Türk lirası elli kuruş`. Three digits stay grouping (`1.250 TL`), two dots
+are not an amount, and a dot without a currency label keeps the quantity
+reading (`1.5 litre` reads `bir nokta beş litre`).
 No global whitespace rewriting is performed.
 
 Approved unit labels are exactly `kg`, `g`, `km`, `m`, `cm`, `mm`, `L`, `mL`,
