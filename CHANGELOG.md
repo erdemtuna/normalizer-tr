@@ -7,6 +7,15 @@ Platform requirements are in the [README](README.md) and
 
 ## Unreleased
 
+### Behavior changes
+
+- Read one compact `N/D` of plain nonnegative integers as `N bölü D`:
+  `1/4` -> `bir bölü dört`. The slash was unresolved and Fallback named it.
+  The reader does not evaluate the division and does not reorder it as a
+  fraction. A suffix belongs to the divisor: `3/4'ten` -> `üç bölü dörtten`.
+  Date, address and rate slashes are unchanged. Leading zeroes, signs,
+  decimals, labels, spaced slashes and longer chains stay unresolved.
+
 ## 0.8.2 - 2026-11-24
 
 Public API signatures, policy defaults and supported platforms are unchanged.

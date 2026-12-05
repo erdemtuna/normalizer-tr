@@ -144,6 +144,10 @@ const GROUPS: &[(&str, &str)] = &[
         "policy-contract/sentence-periods.json",
         include_str!("../fixtures/policy-contract/sentence-periods.json"),
     ),
+    (
+        "policy-contract/compact-division.json",
+        include_str!("../fixtures/policy-contract/compact-division.json"),
+    ),
 ];
 
 pub fn load() -> (Vec<Value>, usize) {
