@@ -7,6 +7,27 @@ Platform requirements are in the [README](README.md) and
 
 ## Unreleased
 
+### Behavior changes
+
+- A closed list of reviewed nouns licenses the ordinal reading after a dotted
+  number: `3. taksiti` -> `üçüncü taksiti`, `12. katında` -> `on ikinci
+  katında`, `2. kez` -> `ikinci kez`, `1. sırada` -> `birinci sırada`,
+  `50. madde` -> `ellinci madde`. `20. kat` moves from `yirmi. kat` to
+  `yirminci kat` for the same reason. The list is closed, so `Toplam 25.
+  ifadesi`, `2026. yıl`, `12. yılında` and `3. kalem` are unchanged.
+- A reviewed ordinal cue keeps its intent when it carries a case ending, and
+  the same bounded context now licenses an Arabic number: `XX. yüzyılda` and
+  `20. yüzyılda` read `yirminci yüzyılda`, `XXI. yüzyılın` reads
+  `yirmi birinci yüzyılın`, and `II. Dünya Savaşı'nda` reads
+  `ikinci Dünya Savaşı'nda`. The accepted cue forms are the six `yüzyıl` case
+  forms and `savaşı` with `''`, `'nda`, `'ndan`, `'na`, `'nı`, `'nın`.
+  `20. yüzyıl` changes from `yirmi. yüzyıl` to `yirminci yüzyıl`; uncued
+  contexts such as `20. kat` and `Toplam 25. ifadesi` are unchanged. Cue
+  matching applies Turkish casing to the base word and the suffix, so
+  `II. DÜNYA SAVAŞI'NDA` and `20. YÜZYILDA` resolve without the source text
+  being rewritten, and an unfinished apostrophe (`II. Dünya Savaşı'`) is not
+  a suffix, so it no longer establishes ordinal intent.
+
 ## 0.8.2 - 2026-11-24
 
 Public API signatures, policy defaults and supported platforms are unchanged.
