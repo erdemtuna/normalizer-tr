@@ -1,0 +1,5 @@
+[
+  {"id": "clock-minute-zero", "class": "mixed", "text": "Kurye saat 09:05'te kapınızda olacak.", "expected": "Kurye saat dokuz sıfır beşte kapınızda olacak."},
+  {"id": "clock-range-between-arasi", "class": "mixed", "text": "Kurye perşembe 09:00-13:00 arası gelecek.", "expected": "Kurye perşembe dokuz ile on üç arası gelecek."},
+  {"id": "clock-range-between-saatleri", "class": "mixed", "text": "Şubemiz 09:00–17:30 saatleri arasında açık.", "expected": "Şubemiz dokuz ile on yedi otuz saatleri arasında açık."}
+]

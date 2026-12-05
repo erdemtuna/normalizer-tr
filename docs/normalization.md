@@ -123,12 +123,15 @@ Clocks are valid 24-hour values using `:` or `.` with a `saat` cue or Time hint.
 A valid locative suffix also establishes dotted-clock intent:
 `14.30'da` -> `on dört otuzda`. Single bare dotted forms remain conservative.
 Clock locative follows the minute, or hour when zero minutes are elided:
-`14.00'te` is valid; `14.00'da` is not. The existing bounded
+`14.00'te` is valid; `14.00'da` is not. Two-digit minutes keep the written zero, so
+`09:05` reads `dokuz sıfır beş` and `09:05'te` reads `dokuz sıfır beşte`. The existing bounded
 date-locative + `saat` + clock-locative frame remains locative-only.
 
 Valid clock ranges establish intent with either separator and a compact or
-spaced hyphen/en dash. `13:00-17:00` reads `on üç ila on yedi`;
-before a following `arasında`, use `ile`. A whole Range hint uses the same rule.
+spaced hyphen/en dash. `13:00-17:00` reads `on üç ila on yedi`; before a
+following `arası`, `arasında`, `arasındaki`, `aralığı` or `aralığında`, use
+`ile`. One word may sit in between: `saatleri arasında` also selects `ile`. A
+whole Range hint uses the same rule.
 Equal/decreasing endpoints retain written order, without guessing a duration,
 next day or timetable validity. Seconds remain unsupported.
 Grouped numeric ranges such as `2.000-3.000 kişi` and a date followed by a
