@@ -9,6 +9,12 @@ Platform requirements are in the [README](README.md) and
 
 ### Behavior changes
 
+- Address neighborhood and avenue aliases read with their possessive form:
+  `Atatürk Mah.` -> `Atatürk mahallesi` and `Bağdat Cd.` -> `Bağdat caddesi`
+  (previously `mahalle` and `cadde`). Street aliases keep `sokak`, written-out
+  `Mahalle` / `Cadde` prose is unchanged, and no other address reading moves.
+  This changes successful normalized text for affected addresses; no public API
+  change is involved.
 - A reviewed ordinal cue keeps its intent when it carries a case ending, and
   the same bounded context now licenses an Arabic number: `XX. yüzyılda` and
   `20. yüzyılda` read `yirminci yüzyılda`, `XXI. yüzyılın` reads
