@@ -25,5 +25,6 @@
   "policy-contract/review-notation-admission.json",
   "policy-contract/standalone-letters.json",
   "policy-contract/telephone-ownership.json",
-  "policy-contract/sentence-periods.json"
+  "policy-contract/sentence-periods.json",
+  "policy-contract/identifier-digit-runs.json"
 ]
