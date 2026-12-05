@@ -184,6 +184,16 @@ impl Quantity {
         }
     }
     pub(crate) fn render(&self) -> Spoken {
+        // A derived amount starts from the derivation head, so the text is built once
+        // and the suffix is applied to the rendered head afterwards.
+        let derived_head = match (self.tail, &self.value) {
+            (Some(QuantityTail::Derivation), QuantityValue::Money(amount, _))
+                if amount.minor() == 0 =>
+            {
+                Some(self.derivation_lexeme())
+            }
+            _ => None,
+        };
         let mut spoken = match &self.value {
             QuantityValue::Number(number) => {
                 let number = numerals::number(number).into_text();
@@ -195,31 +205,27 @@ impl Quantity {
                 Spoken::lexical(&text, self.lexeme.target)
             }
             QuantityValue::Money(amount, currency) => {
-                let tail = match self.tail {
-                    Some(QuantityTail::Nominal(tail)) => tail,
-                    _ => TailInflection::default(),
-                };
-                let (output, target, _) = self.target_tail(tail);
-                let (major, major_tail) = if amount.minor() == 0 {
-                    (output, target)
-                } else {
-                    (self.lexeme.output, self.lexeme.target)
+                let (major, major_tail) = match derived_head {
+                    Some(lexeme) => (lexeme.output, lexeme.target),
+                    None => {
+                        let tail = match self.tail {
+                            Some(QuantityTail::Nominal(tail)) => tail,
+                            _ => TailInflection::default(),
+                        };
+                        let (output, target, _) = self.target_tail(tail);
+                        if amount.minor() == 0 {
+                            (output, target)
+                        } else {
+                            (self.lexeme.output, self.lexeme.target)
+                        }
+                    }
                 };
                 numerals::amount(amount, major, major_tail, currency.minor().target)
             }
         };
         if let Some(tail) = self.tail {
             match tail {
-                QuantityTail::Derivation => {
-                    if let QuantityValue::Money(amount, _) = &self.value
-                        && amount.minor() == 0
-                    {
-                        let lexeme = self.derivation_lexeme();
-                        spoken =
-                            numerals::amount(amount, lexeme.output, lexeme.target, lexeme.target);
-                    }
-                    spoken.inflect(Inflection::Derivation);
-                }
+                QuantityTail::Derivation => spoken.inflect(Inflection::Derivation),
                 QuantityTail::Nominal(tail) => self.target_tail(tail).2.apply(&mut spoken),
             }
         }
