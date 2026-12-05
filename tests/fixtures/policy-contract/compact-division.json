@@ -1,0 +1,5 @@
+[
+  {"id": "compact-division", "class": "expression", "text": "1/4", "expected": "bir bölü dört"},
+  {"id": "compact-division-suffix", "class": "expression", "text": "3/4'ten", "expected": "üç bölü dörtten"},
+  {"id": "compact-division-spaced-unchanged", "class": "expression", "text": "3 / 4", "category": "Unsupported", "fallback": "üç eğik çizgi dört", "fallback_class": "Expression", "strategy": "Literal"}
+]
