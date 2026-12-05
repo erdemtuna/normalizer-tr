@@ -7,6 +7,16 @@ Platform requirements are in the [README](README.md) and
 
 ## Unreleased
 
+### Behavior changes
+
+- A clock keeps the written zero in its minute: `09:05` reads `dokuz sıfır beş`
+  and `09:05'te` reads `dokuz sıfır beşte`. `16:30` is unchanged.
+- A clock range uses `ile` before `arası`, `arasında`, `arasındaki`, `aralığı`
+  or `aralığında`, with one word in between: `09:00-13:00 arası` reads `dokuz
+  ile on üç arası` and `09:00–17:30 saatleri arasında` reads `dokuz ile on yedi
+  otuz saatleri arasında`. Without one of those words the connector stays
+  `ila`.
+
 ## 0.8.2 - 2026-11-24
 
 Public API signatures, policy defaults and supported platforms are unchanged.

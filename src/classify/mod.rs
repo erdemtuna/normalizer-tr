@@ -96,10 +96,11 @@ pub(crate) fn collect(
             };
             let claim = bounds.hint_claim(*hint, detected.as_ref())?;
             let text = &text[claim.range.start..claim.range.end];
-            let following_ile = tokens.get(claim.next).is_some_and(|next| {
-                scan::whitespace_between(source.text(), claim.range.end, next.range.start)
-                    && crate::domain::lexicon::lookup_key(next.text) == "arasında"
-            });
+            let following_ile = crate::classify::temporal::between_follows(
+                source.text(),
+                &tokens,
+                claim.next.saturating_sub(1),
+            );
             let value =
                 readers::hint(text, hint.kind, following_ile).ok_or(NormalizeError::InvalidHint)?;
             index = claim.next;

@@ -71,7 +71,7 @@ fn reusable_temporal_financial_variants() {
         ),
         (
             "01.01.2000'de saat 01:04'te %6'lık KDV 0,5 TRY",
-            "bir Ocak iki binde saat bir dörtte yüzde altılık katma değer vergisi sıfır Türk lirası elli kuruş",
+            "bir Ocak iki binde saat bir sıfır dörtte yüzde altılık katma değer vergisi sıfır Türk lirası elli kuruş",
         ),
         (
             "31.12.2025'te saat 23:59'da %10'luk -0,00 TL",
