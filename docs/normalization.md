@@ -437,7 +437,18 @@ context licenses an Arabic number: `XX. yüzyılda` and `20. yüzyılda` read
 or `'nın`. Cue matching follows Turkish casing, so `II. DÜNYA SAVAŞI'NDA` and
 `20. YÜZYILDA` resolve while the source spelling is left as written, and both
 apostrophe spellings count. An apostrophe with nothing after it is not a
-suffix, so `II. Dünya Savaşı'` and `yüzyıl'` are not cues. Every other
+suffix, so `II. Dünya Savaşı'` and `yüzyıl'` are not cues.
+
+A closed list of nouns establishes the same intent when it follows the
+number, because an ordinal is what a reader writes in front of it:
+`3. taksiti` -> `üçüncü taksiti`, `12. katında` -> `on ikinci katında`,
+`2. kez` -> `ikinci kez`, `1. sırada` -> `birinci sırada`, and `50. madde` ->
+`ellinci madde`. The list holds the endings the noun carries there (`kat`,
+`katı`, `katında`, `taksit`, `taksiti`, `kez`, `sıra`, `sırada`, `seans`,
+`ders`, `madde`, `sınıf`, `sayfa`, `bölüm`, `kademe` and their case forms). It
+is closed on purpose: a lowercase word after a dotted number is not evidence,
+so `Toplam 25. ifadesi`, `2026. yıl`, `12. yılında` and `3. kalem` keep their
+sentence reading. Every other
 following word is not a cue either: `Toplam 25. ifadesi` and `20. kat` keep
 their period and cardinal reading, and `2026. yıl` is unchanged.
 

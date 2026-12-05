@@ -409,6 +409,95 @@ fn unfinished_apostrophe_cues_are_not_ordinal_in_any_policy() {
 }
 
 #[test]
+fn reviewed_ordinal_nouns_establish_ordinal_intent() {
+    let normalizer = Normalizer::new().unwrap();
+    for (input, expected, ordinal) in [
+        (
+            "Kredinizin 3. taksiti gecikmiş.",
+            "Kredinizin üçüncü taksiti gecikmiş.",
+            SourceRange::new(11, 13),
+        ),
+        (
+            "Ofisimiz binanın 12. katında.",
+            "Ofisimiz binanın on ikinci katında.",
+            SourceRange::new(18, 21),
+        ),
+        (
+            "Bu ay sizi 2. kez arıyoruz.",
+            "Bu ay sizi ikinci kez arıyoruz.",
+            SourceRange::new(11, 13),
+        ),
+        (
+            "Başvurunuz 1. sırada.",
+            "Başvurunuz birinci sırada.",
+            SourceRange::new(12, 14),
+        ),
+        ("Bu 50. madde", "Bu ellinci madde", SourceRange::new(3, 6)),
+    ] {
+        for ambiguity_policy in [
+            AmbiguityPolicy::Preserve,
+            AmbiguityPolicy::Reject,
+            AmbiguityPolicy::Fallback,
+        ] {
+            let result = normalizer
+                .normalize(
+                    input,
+                    &NormalizeOptions {
+                        ambiguity_policy,
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            assert!(result.complete(), "{input} {ambiguity_policy:?}");
+            assert_eq!(
+                result.normalized_text(),
+                expected,
+                "{input} {ambiguity_policy:?}"
+            );
+            let segment = result
+                .segments()
+                .iter()
+                .find(|segment| segment.kind() == SegmentKind::Ordinal)
+                .unwrap_or_else(|| panic!("{input} {ambiguity_policy:?}: no ordinal segment"));
+            assert_eq!(segment.range(), ordinal, "{input} {ambiguity_policy:?}");
+        }
+    }
+}
+
+#[test]
+fn nouns_outside_the_reviewed_list_keep_the_sentence_reading() {
+    let normalizer = Normalizer::new().unwrap();
+    let fallback = NormalizeOptions {
+        ambiguity_policy: AmbiguityPolicy::Fallback,
+        ..Default::default()
+    };
+    for (input, expected) in [
+        ("Toplam 25. ifadesi", "Toplam yirmi beş. ifadesi"),
+        ("2026. yıl", "iki bin yirmi altı. yıl"),
+        ("12. yılında", "on iki. yılında"),
+        ("3. kalem", "üç. kalem"),
+        ("7. bölge", "yedi. bölge"),
+    ] {
+        let preserved = normalizer
+            .normalize(input, &NormalizeOptions::default())
+            .unwrap();
+        assert!(
+            !preserved.complete(),
+            "{input}: Preserve must stay unresolved"
+        );
+        assert!(
+            !preserved
+                .segments()
+                .iter()
+                .any(|segment| segment.kind() == SegmentKind::Ordinal),
+            "{input}: no ordinal segment"
+        );
+        let relaxed = normalizer.normalize(input, &fallback).unwrap();
+        assert_eq!(relaxed.normalized_text(), expected, "{input}");
+    }
+}
+
+#[test]
 fn unreviewed_contexts_keep_cardinal_and_letter_readings() {
     let normalizer = Normalizer::new().unwrap();
     let fallback = NormalizeOptions {
@@ -418,7 +507,6 @@ fn unreviewed_contexts_keep_cardinal_and_letter_readings() {
     for (input, expected) in [
         ("Toplam 25. ifadesi", "Toplam yirmi beş. ifadesi"),
         ("25. ifadesi", "yirmi beş. ifadesi"),
-        ("20. kat", "yirmi. kat"),
         ("2026. yıl", "iki bin yirmi altı. yıl"),
         ("IV", "ı ve"),
         ("I.", "ı nokta"),
