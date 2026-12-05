@@ -7,6 +7,14 @@ Platform requirements are in the [README](README.md) and
 
 ## Unreleased
 
+### Behavior changes
+
+- A money amount may write the minor unit after a dot: `2450.75 TL` reads
+  `iki bin dört yüz elli Türk lirası yetmiş beş kuruş`, and `1.5 TL` reads
+  `bir Türk lirası elli kuruş` (one digit names tens). Three digits stay
+  grouping (`1.250 TL`), two dots are not an amount, and a dot without a
+  currency label is unchanged (`1.5 litre`).
+
 ## 0.8.2 - 2026-11-24
 
 Public API signatures, policy defaults and supported platforms are unchanged.
