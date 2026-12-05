@@ -1,0 +1,19 @@
+[
+  {"id": "quantity-derived-gram", "class": "quantity", "text": "5 kg'lık", "expected": "beş kilogramlık", "kind": "Unit"},
+  {"id": "quantity-derived-byte", "class": "quantity", "text": "3 GB'lık", "expected": "üç gigabaytlık", "kind": "Unit"},
+  {"id": "quantity-derived-millisecond", "class": "quantity", "text": "500 ms'lik", "expected": "beş yüz milisaniyelik", "kind": "Unit"},
+  {"id": "unit-millisecond", "class": "quantity", "text": "45 ms", "expected": "kırk beş milisaniye", "kind": "Unit"},
+  {"id": "unit-millisecond-dative", "class": "quantity", "text": "45 ms'ye", "expected": "kırk beş milisaniyeye", "kind": "Unit"},
+  {"id": "money-derived-lira", "class": "money", "text": "100 TL'lik", "expected": "yüz Türk liralık", "kind": "Money"},
+  {"id": "money-derived-lira-minor", "class": "money", "text": "100,50 TL'lik", "expected": "yüz Türk lirası elli kuruşluk", "kind": "Money"},
+  {"id": "money-derived-dollar", "class": "money", "text": "25 USD'lik", "expected": "yirmi beş dolarlık", "kind": "Money"},
+  {"id": "money-derived-euro", "class": "money", "text": "25 €'luk", "expected": "yirmi beş avroluk", "kind": "Money"},
+  {"id": "number-derived-ten", "class": "number", "text": "10'luk", "expected": "onluk", "kind": "Cardinal"},
+  {"id": "number-derived-hundred", "class": "number", "text": "100'lük", "expected": "yüzlük", "kind": "Cardinal"},
+  {"id": "number-derived-with-counter", "class": "number", "text": "30'luk bir indirim", "expected": "otuzluk bir indirim"},
+  {"id": "quantity-derived-plural-chain", "class": "quantity", "text": "5 kg'lıklar", "category": "InvalidExpression", "fallback": "beş kilogram kesme lıklar", "fallback_class": "Quantity", "strategy": "Literal"},
+  {"id": "number-derived-plural-chain", "class": "number", "text": "10'luklar", "category": "InvalidExpression", "fallback": "on kesme luklar", "fallback_class": "Number", "strategy": "Literal"},
+  {"id": "number-derived-fraction", "class": "number", "text": "1,5'lik", "category": "InvalidExpression", "fallback": "bir virgül beş kesme lik", "fallback_class": "Number", "strategy": "Literal"},
+  {"id": "quantity-derived-degree", "class": "quantity", "text": "5 °C'lık", "category": "Unsupported", "fallback": "beş derece Santigrat kesme lık", "fallback_class": "Quantity", "strategy": "Literal"},
+  {"id": "quantity-derived-kilowatt-hour", "class": "quantity", "text": "5 kWh'lik", "category": "Unsupported", "fallback": "beş kilovat saat kesme lik", "fallback_class": "Quantity", "strategy": "Literal"}
+]
