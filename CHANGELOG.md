@@ -9,6 +9,14 @@ Platform requirements are in the [README](README.md) and
 
 ### Behavior changes
 
+- Read a bare degree sign after a number as the unit `derece`: `90°` ->
+  `doksan derece`, `30°'dir` -> `otuz derecedir`. These were unresolved and
+  Fallback read `derece işareti`. `°C` is unchanged, other degree labels
+  stay unresolved, and a degree sign without a number is not a unit.
+  The label also reads before a spaced number: `° 25` ->
+  `yirmi beş derece`.
+- Add the unit label `°F`, read `derece Fahrenhayt`: `68 °F` ->
+  `altmış sekiz derece Fahrenhayt`. It was a recognized unsupported label.
 - Address neighborhood and avenue aliases read with their possessive form:
   `Atatürk Mah.` -> `Atatürk mahallesi` and `Bağdat Cd.` -> `Bağdat caddesi`
   (previously `mahalle` and `cadde`). Street aliases keep `sokak`, written-out

@@ -74,7 +74,7 @@ No global whitespace rewriting is performed.
 
 Approved unit labels are exactly `kg`, `g`, `km`, `m`, `cm`, `mm`, `L`, `mL`,
 `mg`, `µg`, `μg`, `gr`, `ml`, `lt`, `dk`, `sn`, `sa`, `m²`, `cm²`, `km²`, `m³`,
-`°C`, `V`, `kW`, `kWh` and `GB`.
+`°C`, `°F`, `°`, `V`, `kW`, `kWh` and `GB`.
 Aliases are explicit: there is no arbitrary case-folding or NFKC expansion.
 Rates are only `km/sa`, `km/h` and `m/s`. They use written unit order:
 `5 km/sa` -> `beş kilometre saat`, `5 m/s` -> `beş metre saniye`.
@@ -82,10 +82,15 @@ The denominator supplies the suffix tail: `5 km/sa'tir` ->
 `beş kilometre saattir`. This deliberately changes earlier `saatte` /
 `saniyede` readings; see the [0.7.0 migration notes](../CHANGELOG.md#070---2026-10-11).
 Number/label adjacency is supported: `5kg` -> `beş kilogram`.
+A unit label may also precede a spaced number: `° 25` -> `yirmi beş derece`,
+`°F 25` -> `yirmi beş derece Fahrenhayt`. A suffix attaches only to the
+number-first form; `° 25'te` stays unresolved.
 
 | Label | Reading in numeric quantity context |
 |---|---|
 | `°C` | `derece Santigrat` |
+| `°F` | `derece Fahrenhayt` |
+| `°` | `derece` |
 | `V` | `volt` |
 | `kW` | `kilovat` |
 | `kWh` | `kilovat saat` |
