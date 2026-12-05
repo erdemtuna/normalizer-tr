@@ -24,6 +24,10 @@ pub(crate) fn time_spoken(time: Clock) -> Spoken {
         hour
     } else {
         let mut minute = numerals::cardinal(u64::from(time.minute()));
+        if time.minute() < 10 {
+            // Two-digit minutes keep the leading zero: `09:05` is `dokuz sıfır beş`.
+            minute.prefix("sıfır ");
+        }
         minute.prefix(&format!("{} ", hour.into_text()));
         minute
     }
