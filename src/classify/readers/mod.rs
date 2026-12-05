@@ -273,7 +273,7 @@ fn token(ctx: &Context<'_>, index: usize) -> Option<super::Reading> {
                     token.text, class, failure,
                 )),
             })
-            .or_else(|| division(token))
+            .or_else(|| division(ctx, index))
             .or_else(|| Some(automatic_number(token.text)));
     }
     if token.text.starts_with('%') || token.text.chars().any(char::is_numeric) {
@@ -284,7 +284,16 @@ fn token(ctx: &Context<'_>, index: usize) -> Option<super::Reading> {
 
 /// Reads one compact `N/D` as written, like the address reading: it is not evaluated,
 /// reduced or reordered into a fraction. Leading zeroes stay with date-shaped notation.
-fn division(token: Token<'_>) -> Option<super::Reading> {
+/// A slash in the following token belongs to a longer malformed chain, so it stays unresolved.
+fn division(ctx: &Context<'_>, index: usize) -> Option<super::Reading> {
+    let token = ctx.tokens[index];
+    if ctx
+        .tokens
+        .get(index + 1)
+        .is_some_and(|next| next.text.starts_with('/'))
+    {
+        return None;
+    }
     let (dividend, divisor) = token.text.split_once('/')?;
     let plain = |digits: &str| {
         !digits.is_empty()
