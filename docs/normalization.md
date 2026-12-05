@@ -82,6 +82,9 @@ The denominator supplies the suffix tail: `5 km/sa'tir` ->
 `beş kilometre saattir`. This deliberately changes earlier `saatte` /
 `saniyede` readings; see the [0.7.0 migration notes](../CHANGELOG.md#070---2026-10-11).
 Number/label adjacency is supported: `5kg` -> `beş kilogram`.
+A unit label may also precede a spaced number: `° 25` -> `yirmi beş derece`,
+`°F 25` -> `yirmi beş derece Fahrenhayt`. A suffix attaches only to the
+number-first form; `° 25'te` stays unresolved.
 
 | Label | Reading in numeric quantity context |
 |---|---|
