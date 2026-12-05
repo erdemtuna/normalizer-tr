@@ -34,6 +34,17 @@ fn war_cue(text: &str) -> bool {
         })
 }
 
+/// A reviewed noun after the number licenses the ordinal reading for the names a
+/// reader writes in front of an ordinal: `3. taksiti`, `12. katında`, `2. kez`.
+/// The list is closed and holds the endings the noun carries there.
+fn ordinal_noun_cue(text: &str) -> bool {
+    let Some((base, ending)) = split_suffix(text) else {
+        return false;
+    };
+    ending.is_none_or(|ending| !ending.is_empty())
+        && lexicon::ORDINAL_NOUNS.contains(&lexicon::lookup_key(base).as_str())
+}
+
 /// Only a reviewed cue licenses ordinal intent; no general proper-name detector.
 fn ordinal_cue_follows(ctx: &Context<'_>, index: usize) -> bool {
     let text = ctx.text;
@@ -42,6 +53,7 @@ fn ordinal_cue_follows(ctx: &Context<'_>, index: usize) -> bool {
     tokens.get(index + 1).is_some_and(|next| {
         whitespace_between(text, token.range.end, next.range.start)
             && (century_cue(next.text)
+                || ordinal_noun_cue(next.text)
                 || (lexicon::lookup_key(next.text) == "dünya"
                     && tokens.get(index + 2).is_some_and(|last| {
                         war_cue(last.text)

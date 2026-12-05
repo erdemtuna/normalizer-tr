@@ -9,6 +9,12 @@ Platform requirements are in the [README](README.md) and
 
 ### Behavior changes
 
+- A closed list of reviewed nouns licenses the ordinal reading after a dotted
+  number: `3. taksiti` -> `üçüncü taksiti`, `12. katında` -> `on ikinci
+  katında`, `2. kez` -> `ikinci kez`, `1. sırada` -> `birinci sırada`,
+  `50. madde` -> `ellinci madde`. `20. kat` moves from `yirmi. kat` to
+  `yirminci kat` for the same reason. The list is closed, so `Toplam 25.
+  ifadesi`, `2026. yıl`, `12. yılında` and `3. kalem` are unchanged.
 - A reviewed ordinal cue keeps its intent when it carries a case ending, and
   the same bounded context now licenses an Arabic number: `XX. yüzyılda` and
   `20. yüzyılda` read `yirminci yüzyılda`, `XXI. yüzyılın` reads

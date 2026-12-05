@@ -26,5 +26,6 @@
   "policy-contract/standalone-letters.json",
   "policy-contract/telephone-ownership.json",
   "policy-contract/sentence-periods.json",
-  "policy-contract/ordinal-cues.json"
+  "policy-contract/ordinal-cues.json",
+  "policy-contract/ordinal-noun-cues.json"
 ]
