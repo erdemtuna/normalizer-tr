@@ -1,5 +1,8 @@
 //! Compact division read as written, with component source coordinates.
-use normalizer_tr::{AmbiguityPolicy, NormalizeOptions, Normalizer, SegmentKind, SourceRange};
+use normalizer_tr::{
+    AmbiguityPolicy, IssueCategory, NormalizeError, NormalizeOptions, Normalizer, SegmentKind,
+    SourceRange,
+};
 
 fn options(policy: AmbiguityPolicy) -> NormalizeOptions {
     NormalizeOptions {
@@ -88,6 +91,8 @@ fn other_slash_notation_is_not_division() {
         "03/04",
         "1/2/3",
         "3/4/",
+        "3/4 /",
+        "3/4 /5",
         "-3/4",
         "3/-4",
         "1,5/2",
@@ -111,6 +116,75 @@ fn other_slash_notation_is_not_division() {
             .normalize(source, &options(AmbiguityPolicy::Fallback))
             .unwrap();
         assert!(!fallback.normalized_text().contains("bölü"), "{source}");
+    }
+}
+
+#[test]
+fn malformed_slash_continuations_stay_unresolved_in_every_policy() {
+    let n = Normalizer::new().unwrap();
+    for (source, issue_ranges, fallback_ranges, fallback_text) in [
+        (
+            "3/4 /",
+            vec![SourceRange::new(0, 3)],
+            vec![SourceRange::new(0, 3), SourceRange::new(4, 5)],
+            "üç eğik çizgi dört eğik çizgi",
+        ),
+        (
+            "3/4 /5",
+            vec![SourceRange::new(0, 3), SourceRange::new(4, 6)],
+            vec![SourceRange::new(0, 3), SourceRange::new(4, 6)],
+            "üç eğik çizgi dört eğik çizgi beş",
+        ),
+    ] {
+        let preserve = n
+            .normalize(source, &options(AmbiguityPolicy::Preserve))
+            .unwrap();
+        assert_eq!(preserve.normalized_text(), source, "{source}");
+        assert!(!preserve.complete(), "{source}");
+        assert_eq!(
+            preserve
+                .issues()
+                .iter()
+                .map(|issue| (issue.range(), issue.category()))
+                .collect::<Vec<_>>(),
+            issue_ranges
+                .iter()
+                .map(|range| (*range, IssueCategory::InvalidExpression))
+                .collect::<Vec<_>>(),
+            "{source}"
+        );
+        assert!(preserve.fallbacks().is_empty(), "{source}");
+
+        assert_eq!(
+            n.normalize(source, &options(AmbiguityPolicy::Reject)),
+            Err(NormalizeError::Unresolved(preserve.issues().to_vec())),
+            "{source}"
+        );
+
+        let fallback = n
+            .normalize(source, &options(AmbiguityPolicy::Fallback))
+            .unwrap();
+        assert_eq!(fallback.normalized_text(), fallback_text, "{source}");
+        assert!(
+            fallback.complete() && fallback.issues().is_empty(),
+            "{source}"
+        );
+        assert_eq!(
+            fallback
+                .fallbacks()
+                .iter()
+                .map(|record| record.range())
+                .collect::<Vec<_>>(),
+            fallback_ranges,
+            "{source}"
+        );
+        let mut cursor = 0;
+        for segment in fallback.segments() {
+            assert_eq!(segment.range().start(), cursor, "{source}");
+            cursor = segment.range().end();
+            assert!(source.is_char_boundary(cursor), "{source}");
+        }
+        assert_eq!(cursor, source.len(), "{source}");
     }
 }
 
