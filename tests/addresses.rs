@@ -81,6 +81,46 @@ fn goldens(cases: &[(&str, &str)]) {
 }
 
 #[test]
+fn alias_reading_survives_a_malformed_neighbor_field() {
+    let normalizer = Normalizer::new().unwrap();
+    let input = "Adres Atatürk Mah. No:12/4A Kat:3x";
+    let preserved = normalizer
+        .normalize(input, &options(AmbiguityPolicy::Preserve))
+        .unwrap();
+    assert_eq!(
+        preserved.normalized_text(),
+        "Adres Atatürk mahallesi No:12/4A Kat:3x"
+    );
+    assert!(
+        !preserved.complete(),
+        "{input}: the malformed field stays unresolved"
+    );
+    assert_eq!(preserved.issues().len(), 2, "{input}");
+    assert!(
+        preserved
+            .issues()
+            .iter()
+            .all(|issue| issue.range().start() >= 19),
+        "{input}: only the malformed fields are reported"
+    );
+    partition(input, &preserved);
+    assert!(
+        normalizer
+            .normalize(input, &options(AmbiguityPolicy::Reject))
+            .is_err(),
+        "{input}: Reject"
+    );
+    let relaxed = normalizer
+        .normalize(input, &options(AmbiguityPolicy::Fallback))
+        .unwrap();
+    assert_eq!(
+        relaxed.normalized_text(),
+        "Adres Atatürk mahallesi No iki nokta on iki eğik çizgi dört A Kat iki nokta üç x"
+    );
+    partition(input, &relaxed);
+}
+
+#[test]
 fn original_address_examples_are_primary_in_all_policies() {
     goldens(&[
         (
