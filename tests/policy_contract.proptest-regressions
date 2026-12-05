@@ -1,3 +1,4 @@
 # Replays the Windows CI quote-composition counterexample at eb34ff7.
 # Keep deterministic source-based regressions alongside this seed.
 cc cfd63ee3118bf3d884575db8b786566228974988e0dd3d76c637d61589912bc3
+cc 462ef4526038edc56fe3f57c296c6c030e92b96b8117cd6fa3c7ab3580cb5387 # shrinks to indices = [3973555452556439056]

@@ -113,12 +113,6 @@ const UNITS: &[(&str, Lexeme)] = &[
     ("GB", Lexeme::same("gigabayt", BackFlat, Voiceless)),
 ];
 
-/// Reviewed nouns that take an ordinal in front of them, written with the
-/// endings they carry there (`3. taksiti`, `12. katında`, `2. kez`, `1. sırada`).
-///
-/// The list is closed on purpose: a lowercase word after a dotted number is not
-/// enough evidence, so `Toplam 25. ifadesi` and `2026. yıl` keep their sentence
-/// reading. Forms that name a quantity, a year or a plain phrase stay out.
 pub(crate) const ORDINAL_NOUNS: &[&str] = &[
     // floor, installment, time, order of service
     "kat",
@@ -197,6 +191,104 @@ pub(crate) const ORDINAL_NOUNS: &[&str] = &[
     "kademenin",
     "kademeyi",
     "kademedeki",
+];
+
+/// Reviewed words that mark the number after them as an identifier, written with
+/// the endings they carry there: `numaranız`, `poliçe numaranız`, `hesabınıza`.
+///
+/// The list is closed, like the ordinal cue list: a digit string is a value
+/// unless a reader wrote one of these words in front of it.
+pub(crate) const IDENTIFIER_CUES: &[&str] = &[
+    "numara",
+    "numaram",
+    "numaramız",
+    "numaran",
+    "numaranız",
+    "numarası",
+    "numarasını",
+    "numaraya",
+    "numarayla",
+    "no",
+    "nolu",
+    "nolu",
+    "no'lu",
+    "kod",
+    "kodu",
+    "kodum",
+    "kodumuz",
+    "kodun",
+    "kodunuz",
+    "kodu",
+    "kodunu",
+    "koda",
+    "takip",
+    "hesap",
+    "hesab",
+    "hesabı",
+    "hesabım",
+    "hesabımız",
+    "hesabın",
+    "hesabınız",
+    "hesaba",
+    "kimlik",
+    "kimliğ",
+    "kimliği",
+    "kimliğin",
+    "kimliğiniz",
+    "tc",
+    "iban",
+    "fatura",
+    "faturası",
+    "faturamız",
+    "faturanız",
+    "referans",
+    "referansı",
+    "seri",
+    "şifre",
+    "şifrem",
+    "şifremiz",
+    "şifren",
+    "şifreniz",
+    "şifresi",
+    "pin",
+    "pın",
+    "poliçe",
+    "poliçem",
+    "poliçemiz",
+    "poliçen",
+    "poliçeniz",
+    "poliçesi",
+    "kart",
+    "kartı",
+    "kartım",
+    "kartımız",
+    "kartın",
+    "kartınız",
+    "kartımızın",
+    "kartınızın",
+    "başvuru",
+    "başvurum",
+    "başvurumuz",
+    "başvurun",
+    "başvurunuz",
+    "başvurusu",
+    "müşteri",
+    "barkod",
+    "ürün",
+    "abone",
+    "sicil",
+    "dosya",
+    "plaka",
+    "posta",
+];
+
+/// Words that name a quantity, so the number after them is a value even when an
+/// identifier word is also nearby: `kart limiti 25000`, `toplam borç 25000`.
+pub(crate) const QUANTITY_CUES: &[&str] = &[
+    "sayı", "sayısı", "adet", "adedi", "tutar", "tutarı", "borç", "borcu", "borcunuz", "limit",
+    "limiti", "miktar", "miktarı", "bedel", "bedeli", "ücret", "ücreti", "fiyat", "fiyatı",
+    "bakiye", "bakiyesi", "toplam", "toplamı", "değer", "değeri", "prim", "primi", "faiz", "oran",
+    "oranı", "taksit", "taksiti",
 ];
 
 pub(crate) fn unit(symbol: &str) -> Option<Lexeme> {

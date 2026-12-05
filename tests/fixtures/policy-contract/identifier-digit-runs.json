@@ -1,0 +1,5 @@
+[
+  {"id": "identifier-cue-digits", "class": "mixed", "text": "Başvuru numaranız 20261114.", "expected": "Başvuru numaranız iki sıfır iki altı bir bir bir dört."},
+  {"id": "identifier-grouped-digits", "class": "mixed", "text": "Kargo takip numaranız 7340 1129 58.", "expected": "Kargo takip numaranız yedi üç dört sıfır bir bir iki dokuz beş sekiz."},
+  {"id": "identifier-quantity-guard", "class": "mixed", "text": "Müşteri sayısı 25000 oldu.", "expected": "Müşteri sayısı yirmi beş bin oldu."}
+]

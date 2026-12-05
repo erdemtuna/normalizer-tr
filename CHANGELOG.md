@@ -85,6 +85,12 @@ Platform requirements are in the [README](README.md) and
 - Constrain the Python development/build tools' transitive filelock dependency
   to 4.3.0 to address the reported advisories. It is used by
   pip-audit through CacheControl's file cache, not by the installed normalizer.
+- A reviewed identifier word or written groups of four read a long number one
+  digit at a time: `Başvuru numaranız 20261114` reads `iki sıfır iki altı bir bir
+  bir dört` and `7340 1129 58` reads `yedi üç dört sıfır bir bir iki dokuz beş
+  sekiz`. A quantity word wins (`Müşteri sayısı 25000`), space grouping of one
+  amount stays a value (`1 234 567`), and an uncued telephone shape keeps its
+  number reading (`532 123 45 67`).
 
 ## 0.8.2 - 2026-11-24
 
