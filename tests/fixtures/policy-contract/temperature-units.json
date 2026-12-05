@@ -1,0 +1,13 @@
+[
+  {"id": "degree-sign-after-number", "class": "unit", "text": "90°", "expected": "doksan derece", "kind": "Unit"},
+  {"id": "degree-sign-after-number-suffix", "class": "unit", "text": "30°'dir", "expected": "otuz derecedir", "kind": "Unit"},
+  {"id": "degree-sign-before-number", "class": "unit", "text": "° 25", "expected": "yirmi beş derece", "kind": "Unit"},
+  {"id": "degree-fahrenheit-label", "class": "unit", "text": "68 °F", "expected": "altmış sekiz derece Fahrenhayt", "kind": "Unit"},
+  {"id": "degree-fahrenheit-compact", "class": "unit", "text": "20°F", "expected": "yirmi derece Fahrenhayt", "kind": "Unit"},
+  {"id": "degree-fahrenheit-before-number", "class": "unit", "text": "°F 25", "expected": "yirmi beş derece Fahrenhayt", "kind": "Unit"},
+  {"id": "degree-celsius-label-unchanged", "class": "unit", "text": "5 °C", "expected": "beş derece Santigrat", "kind": "Unit"},
+  {"id": "degree-invalid-lowercase-suffix", "class": "quantity", "text": "20°f", "category": "Unsupported", "fallback": "yirmi derece işareti f", "fallback_class": "Quantity", "strategy": "Literal"},
+  {"id": "degree-invalid-identifier-x", "class": "quantity", "text": "5°x", "category": "ProtectedIdentifier", "fallback": "beş derece işareti iks", "fallback_class": "Identifier", "strategy": "Literal"},
+  {"id": "degree-invalid-identifier-n", "class": "quantity", "text": "41°N", "category": "ProtectedIdentifier", "fallback": "dört bir derece işareti ne", "fallback_class": "Identifier", "strategy": "Literal"},
+  {"id": "degree-prefix-suffix-stays-unresolved", "class": "quantity", "text": "° 25'te", "category": "InvalidExpression", "fallback": "derece işareti yirmi beş kesme te", "fallback_class": "Quantity", "strategy": "Literal"}
+]

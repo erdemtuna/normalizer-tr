@@ -27,5 +27,6 @@
   "policy-contract/telephone-ownership.json",
   "policy-contract/sentence-periods.json",
   "policy-contract/address-labels.json",
-  "policy-contract/ordinal-cues.json"
+  "policy-contract/ordinal-cues.json",
+  "policy-contract/temperature-units.json"
 ]
