@@ -72,9 +72,16 @@ excess precision stay whole unresolved amounts. Tabs/newlines are not grouping
 separators, and bare numbers or measurements do not gain space-grouping intent. A dot that cannot be a group
 separator is the minor unit instead: `2450.75 TL` reads `iki bin dört yüz elli
 Türk lirası yetmiş beş kuruş`, and one digit names tens, so `1.5 TL` reads
-`bir Türk lirası elli kuruş`. Three digits stay grouping (`1.250 TL`), two dots
-are not an amount, and a dot without a currency label keeps the quantity
-reading (`1.5 litre` reads `bir nokta beş litre`).
+`bir Türk lirası elli kuruş`. Three digits stay grouping (`1.250 TL`), and
+valid thousands groups such as `12.345.678 TL` are unchanged; malformed
+multiple-dot minor notation such as `1.250.75 TL` stays a whole unresolved
+amount. A dot without a currency label keeps the quantity reading: under
+Fallback, `1.5 litre` reads `bir nokta beş litre`; Preserve reports unresolved
+work and Reject returns an error.
+These formerly-invalid money forms now read under Preserve, Reject and Fallback
+in supported currency context: Preserve becomes complete, Reject returns a
+result instead of `Unresolved`, and the previous issue/fallback diagnostics
+disappear. Public API signatures and existing grouping readings are unchanged.
 No global whitespace rewriting is performed.
 
 Approved unit labels are exactly `kg`, `g`, `km`, `m`, `cm`, `mm`, `L`, `mL`,

@@ -44,8 +44,8 @@ impl Amount {
 
     /// American usage in a money amount: `2450.75` is 2450 major units and 75
     /// minor units, and a single digit names tens (`1.5` is fifty minor units).
-    /// Three digits stay grouping, so `1.250` is unchanged, and two dots are
-    /// not an amount. The amount is read through the comma form that the
+    /// Three digits stay grouping, so `1.250` is unchanged; `1.250.75` is not
+    /// a minor form. The amount is read through the comma form that the
     /// padding rule already implements.
     fn parse_dot_minor(text: &str) -> Option<Self> {
         let mut parts = text.split('.');

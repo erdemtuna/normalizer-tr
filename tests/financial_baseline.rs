@@ -142,6 +142,22 @@ fn grouping_and_quantity_dots_are_not_minor_units() {
         assert_eq!(result.normalized_text(), expected, "{input}");
     }
     // A dot without a currency stays a quantity reading.
+    let preserve = normalizer
+        .normalize("Hacim 1.5 litre", &NormalizeOptions::default())
+        .unwrap();
+    assert!(!preserve.complete());
+    assert_eq!(preserve.normalized_text(), "Hacim 1.5 litre");
+    assert!(
+        normalizer
+            .normalize(
+                "Hacim 1.5 litre",
+                &NormalizeOptions {
+                    ambiguity_policy: AmbiguityPolicy::Reject,
+                    ..Default::default()
+                },
+            )
+            .is_err()
+    );
     let quantity = normalizer
         .normalize(
             "Hacim 1.5 litre",

@@ -1,5 +1,13 @@
 [
   {"id": "money-dot-minor", "class": "money", "text": "Toplam borcunuz 2450.75 TL.", "expected": "Toplam borcunuz iki bin dört yüz elli Türk lirası yetmiş beş kuruş."},
   {"id": "money-dot-minor-single-digit", "class": "money", "text": "Tutar 1.5 TL.", "expected": "Tutar bir Türk lirası elli kuruş."},
-  {"id": "money-dot-grouping-unchanged", "class": "money", "text": "Kalan bakiye 1.250 TL.", "expected": "Kalan bakiye bin iki yüz elli Türk lirası."}
+  {"id": "money-dot-minor-sign", "class": "money", "text": "+1.5 TL", "expected": "artı bir Türk lirası elli kuruş"},
+  {"id": "money-dot-minor-usd", "class": "money", "text": "0.50 USD", "expected": "sıfır dolar elli sent"},
+  {"id": "money-dot-minor-lira-prefix", "class": "money", "text": "₺2450.75", "expected": "iki bin dört yüz elli Türk lirası yetmiş beş kuruş"},
+  {"id": "money-dot-minor-dollar-prefix", "class": "money", "text": "$1.5", "expected": "bir dolar elli sent"},
+  {"id": "money-dot-grouping-unchanged", "class": "money", "text": "Kalan bakiye 1.250 TL.", "expected": "Kalan bakiye bin iki yüz elli Türk lirası."},
+  {"id": "money-dot-malformed-multiple", "class": "money", "text": "1.250.75 TL", "category": "InvalidExpression", "fallback": "bir nokta iki yüz elli nokta yetmiş beş Türk lirası", "fallback_class": "Quantity", "strategy": "Literal"},
+  {"id": "money-dot-three-decimals", "class": "money", "text": "2450.755 TL", "category": "InvalidExpression", "fallback": "iki bin dört yüz elli nokta yedi yüz elli beş Türk lirası", "fallback_class": "Quantity", "strategy": "Literal"},
+  {"id": "money-comma-three-decimals", "class": "money", "text": "1,005 TL", "category": "InvalidExpression", "fallback": "bir virgül sıfır sıfır beş Türk lirası", "fallback_class": "Quantity", "strategy": "Literal"},
+  {"id": "money-dot-minor-suffix", "class": "money", "text": "1.5 EUR'lik", "category": "InvalidExpression", "fallback": "bir nokta beş avro kesme lik", "fallback_class": "Quantity", "strategy": "Literal"}
 ]
