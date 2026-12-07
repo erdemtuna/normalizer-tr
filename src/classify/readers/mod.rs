@@ -284,14 +284,22 @@ fn token(ctx: &Context<'_>, index: usize) -> Option<super::Reading> {
 
 /// Reads one compact `N/D` as written, like the address reading: it is not evaluated,
 /// reduced or reordered into a fraction. Leading zeroes stay with date-shaped notation.
-/// A slash in the following token belongs to a longer malformed chain, so it stays unresolved.
+/// A slash next to the pair in the same source expression belongs to a longer malformed
+/// chain, so it stays unresolved; punctuation starts an independent expression.
 fn division(ctx: &Context<'_>, index: usize) -> Option<super::Reading> {
     let token = ctx.tokens[index];
-    if ctx
-        .tokens
-        .get(index + 1)
-        .is_some_and(|next| next.text.starts_with('/'))
-    {
+    let same_expression =
+        |from: usize, to: usize| ctx.text[from..to].chars().all(char::is_whitespace);
+    let continuations = ctx.tokens.get(index + 1).is_some_and(|next| {
+        next.text.starts_with('/') && same_expression(token.range.end, next.range.start)
+    });
+    let leading = index
+        .checked_sub(1)
+        .and_then(|previous| ctx.tokens.get(previous))
+        .is_some_and(|previous| {
+            previous.text.starts_with('/') && same_expression(previous.range.end, token.range.start)
+        });
+    if continuations || leading {
         return None;
     }
     let (dividend, divisor) = token.text.split_once('/')?;

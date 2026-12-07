@@ -189,6 +189,138 @@ fn malformed_slash_continuations_stay_unresolved_in_every_policy() {
 }
 
 #[test]
+fn slash_neighbors_in_separate_expressions_do_not_veto_division() {
+    let n = Normalizer::new().unwrap();
+    for policy in [AmbiguityPolicy::Preserve, AmbiguityPolicy::Reject] {
+        let r = n.normalize("3/4; /help", &options(policy)).unwrap();
+        assert_eq!(r.normalized_text(), "üç bölü dört; /help", "{policy:?}");
+        assert!(
+            r.complete() && r.issues().is_empty() && r.fallbacks().is_empty(),
+            "{policy:?}"
+        );
+    }
+    let fallback = n
+        .normalize("3/4; /help", &options(AmbiguityPolicy::Fallback))
+        .unwrap();
+    assert_eq!(fallback.normalized_text(), "üç bölü dört; eğik çizgi help");
+    assert!(fallback.complete() && fallback.issues().is_empty());
+    assert_eq!(
+        fallback
+            .fallbacks()
+            .iter()
+            .map(|record| record.range())
+            .collect::<Vec<_>>(),
+        [SourceRange::new(5, 6)]
+    );
+
+    let preserve = n
+        .normalize("3/4; /AB12", &options(AmbiguityPolicy::Preserve))
+        .unwrap();
+    assert_eq!(preserve.normalized_text(), "üç bölü dört; /AB12");
+    assert!(!preserve.complete());
+    assert_eq!(
+        preserve
+            .issues()
+            .iter()
+            .map(|issue| (issue.range(), issue.category()))
+            .collect::<Vec<_>>(),
+        [(SourceRange::new(5, 10), IssueCategory::ProtectedIdentifier)]
+    );
+    assert_eq!(
+        n.normalize("3/4; /AB12", &options(AmbiguityPolicy::Reject)),
+        Err(NormalizeError::Unresolved(preserve.issues().to_vec()))
+    );
+    let fallback = n
+        .normalize("3/4; /AB12", &options(AmbiguityPolicy::Fallback))
+        .unwrap();
+    assert_eq!(
+        fallback.normalized_text(),
+        "üç bölü dört; eğik çizgi a be bir iki"
+    );
+    assert!(fallback.complete() && fallback.issues().is_empty());
+    assert_eq!(
+        fallback
+            .fallbacks()
+            .iter()
+            .map(|record| {
+                (
+                    record.range(),
+                    record.attempted_class(),
+                    record.original_category(),
+                )
+            })
+            .collect::<Vec<_>>(),
+        [(
+            SourceRange::new(5, 10),
+            normalizer_tr::FallbackClass::Identifier,
+            Some(IssueCategory::ProtectedIdentifier)
+        )]
+    );
+
+    let preserve = n
+        .normalize("/ 3/4", &options(AmbiguityPolicy::Preserve))
+        .unwrap();
+    assert_eq!(preserve.normalized_text(), "/ 3/4");
+    assert!(!preserve.complete());
+    assert_eq!(
+        preserve
+            .issues()
+            .iter()
+            .map(|issue| (issue.range(), issue.category()))
+            .collect::<Vec<_>>(),
+        [(SourceRange::new(2, 5), IssueCategory::InvalidExpression)]
+    );
+    assert_eq!(
+        n.normalize("/ 3/4", &options(AmbiguityPolicy::Reject)),
+        Err(NormalizeError::Unresolved(preserve.issues().to_vec()))
+    );
+    let fallback = n
+        .normalize("/ 3/4", &options(AmbiguityPolicy::Fallback))
+        .unwrap();
+    assert_eq!(fallback.normalized_text(), "eğik çizgi üç eğik çizgi dört");
+    assert!(fallback.complete() && fallback.issues().is_empty());
+    assert_eq!(
+        fallback
+            .fallbacks()
+            .iter()
+            .map(|record| record.range())
+            .collect::<Vec<_>>(),
+        [SourceRange::new(0, 1), SourceRange::new(2, 5)]
+    );
+
+    let preserve = n
+        .normalize("3/4, /5", &options(AmbiguityPolicy::Preserve))
+        .unwrap();
+    assert_eq!(preserve.normalized_text(), "üç bölü dört, /5");
+    assert!(!preserve.complete());
+    assert_eq!(
+        preserve
+            .issues()
+            .iter()
+            .map(|issue| (issue.range(), issue.category()))
+            .collect::<Vec<_>>(),
+        [(SourceRange::new(5, 7), IssueCategory::InvalidExpression)]
+    );
+    assert_eq!(
+        n.normalize("3/4, /5", &options(AmbiguityPolicy::Reject)),
+        Err(NormalizeError::Unresolved(preserve.issues().to_vec()))
+    );
+    let fallback = n
+        .normalize("3/4, /5", &options(AmbiguityPolicy::Fallback))
+        .unwrap();
+    assert_eq!(fallback.normalized_text(), "üç bölü dört, eğik çizgi beş");
+    assert!(fallback.complete() && fallback.issues().is_empty());
+    assert_eq!(
+        fallback
+            .fallbacks()
+            .iter()
+            .map(|record| record.range())
+            .collect::<Vec<_>>(),
+        [SourceRange::new(5, 7)]
+    );
+}
+
+#[test]
 fn dates_addresses_and_rates_keep_their_slash_readings() {
     let n = Normalizer::new().unwrap();
     for (source, expected) in [
@@ -203,4 +335,39 @@ fn dates_addresses_and_rates_keep_their_slash_readings() {
         let r = n.normalize(source, &NormalizeOptions::default()).unwrap();
         assert_eq!(r.normalized_text(), expected, "{source}");
     }
+}
+
+#[test]
+fn wrapper_punctuation_closes_the_slash_guard() {
+    let n = Normalizer::new().unwrap();
+    let preserve = n
+        .normalize("(3/4) /5", &options(AmbiguityPolicy::Preserve))
+        .unwrap();
+    assert_eq!(preserve.normalized_text(), "(üç bölü dört) /5");
+    assert!(!preserve.complete());
+    assert_eq!(
+        preserve
+            .issues()
+            .iter()
+            .map(|issue| (issue.range(), issue.category()))
+            .collect::<Vec<_>>(),
+        [(SourceRange::new(6, 8), IssueCategory::InvalidExpression)]
+    );
+    assert_eq!(
+        n.normalize("(3/4) /5", &options(AmbiguityPolicy::Reject)),
+        Err(NormalizeError::Unresolved(preserve.issues().to_vec()))
+    );
+    let fallback = n
+        .normalize("(3/4) /5", &options(AmbiguityPolicy::Fallback))
+        .unwrap();
+    assert_eq!(fallback.normalized_text(), "(üç bölü dört) eğik çizgi beş");
+    assert!(fallback.complete() && fallback.issues().is_empty());
+    assert_eq!(
+        fallback
+            .fallbacks()
+            .iter()
+            .map(|record| record.range())
+            .collect::<Vec<_>>(),
+        [SourceRange::new(6, 8)]
+    );
 }
