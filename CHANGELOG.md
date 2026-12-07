@@ -85,12 +85,16 @@ Platform requirements are in the [README](README.md) and
 - Constrain the Python development/build tools' transitive filelock dependency
   to 4.3.0 to address the reported advisories. It is used by
   pip-audit through CacheControl's file cache, not by the installed normalizer.
-- A reviewed identifier word or written groups of four read a long number one
-  digit at a time: `Başvuru numaranız 20261114` reads `iki sıfır iki altı bir bir
-  bir dört` and `7340 1129 58` reads `yedi üç dört sıfır bir bir iki dokuz beş
-  sekiz`. A quantity word wins (`Müşteri sayısı 25000`), space grouping of one
-  amount stays a value (`1 234 567`), and an uncued telephone shape keeps its
-  number reading (`532 123 45 67`).
+- A reviewed identifier cue reads a four-to-32-digit code or three-to-eight
+  written groups one digit at a time: `PIN 1234` reads `bir iki üç dört`,
+  `Kod 12345` reads `bir iki üç dört beş`, and `Başvuru numaranız 20261114`
+  reads `iki sıfır iki altı bir bir bir dört`. Generic words such as `kart`,
+  `müşteri` and `ürün` do not establish identifier intent. A quantity owner wins
+  (`Kart 250000 TL`, `Ürün 123456 kg'ye`), space grouping of one amount stays a
+  value (`1 234 567`), and an uncued telephone shape keeps its number reading
+  (`532 123 45 67`). Leading zeroes are primary in explicit identifier context:
+  `Müşteri numaranız 004512` now resolves under Preserve and Reject and the
+  former issue/fallback records disappear.
 
 ## 0.8.2 - 2026-11-24
 

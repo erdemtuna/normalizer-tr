@@ -68,7 +68,7 @@ pub(super) fn read(
     if let Some(found) = telephone::read(ctx, index, control)? {
         return Ok(Some(found));
     }
-    Ok(digits::read(ctx, index))
+    digits::read(ctx, index, control)
 }
 
 fn iban_end(
