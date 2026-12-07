@@ -140,7 +140,8 @@ pub(super) fn recognize(
     None
 }
 
-/// `arası` and `arasında` select `ile`; `saatleri arasında` puts one word between.
+/// `arası` and `arasında` select `ile`; one closed intervening word
+/// (`saat`, `saatleri`, `saatlerinde`, `saatlerine`) may sit before it.
 pub(super) fn between_follows(text: &str, tokens: &[Token<'_>], end: usize) -> bool {
     const FAMILY: &[&str] = &["arası", "arasında", "arasındaki", "aralığı", "aralığında"];
     const SKIP: &[&str] = &["saat", "saatleri", "saatlerinde", "saatlerine"];

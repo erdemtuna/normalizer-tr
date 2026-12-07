@@ -668,6 +668,10 @@ fn a_between_phrase_selects_ile_for_a_clock_range() {
             "Mesai 09:00-13:00 olarak duyuruldu.",
             "Mesai dokuz ila on üç olarak duyuruldu.",
         ),
+        (
+            "Aralık 09:00-13:00 zaman aralığında.",
+            "Aralık dokuz ila on üç zaman aralığında.",
+        ),
     ] {
         let result = normalizer
             .normalize(input, &NormalizeOptions::default())

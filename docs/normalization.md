@@ -135,8 +135,9 @@ date-locative + `saat` + clock-locative frame remains locative-only.
 Valid clock ranges establish intent with either separator and a compact or
 spaced hyphen/en dash. `13:00-17:00` reads `on üç ila on yedi`; before a
 following `arası`, `arasında`, `arasındaki`, `aralığı` or `aralığında`, use
-`ile`. One word may sit in between: `saatleri arasında` also selects `ile`. A
-whole Range hint uses the same rule.
+`ile`. The closed intervening set is `saat`, `saatleri`, `saatlerinde` and
+`saatlerine`: `saatleri arasında` also selects `ile`, while `zaman aralığında`
+keeps `ila`. A whole Range hint uses the same rule.
 Equal/decreasing endpoints retain written order, without guessing a duration,
 next day or timetable validity. Seconds remain unsupported.
 Grouped numeric ranges such as `2.000-3.000 kişi` and a date followed by a
