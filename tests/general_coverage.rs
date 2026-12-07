@@ -1,7 +1,7 @@
 //! Current bounded coverage, conservative ambiguity and typed intent.
 use normalizer_tr::{
-    AmbiguityPolicy, Hint, HintKind, NORMALIZER_ID, NormalizeError, NormalizeOptions, Normalizer,
-    SegmentKind, SourceRange,
+    AmbiguityPolicy, FallbackClass, Hint, HintKind, IssueCategory, NORMALIZER_ID, NormalizeError,
+    NormalizeOptions, Normalizer, SegmentKind, SourceRange,
 };
 
 fn complete(input: &str, expected: &str) {
@@ -433,6 +433,23 @@ fn reviewed_ordinal_nouns_establish_ordinal_intent() {
             SourceRange::new(12, 14),
         ),
         ("Bu 50. madde", "Bu ellinci madde", SourceRange::new(3, 6)),
+        ("3. seansa", "üçüncü seansa", SourceRange::new(0, 2)),
+        ("3. derse", "üçüncü derse", SourceRange::new(0, 2)),
+        ("3. maddeye", "üçüncü maddeye", SourceRange::new(0, 2)),
+        ("3. sınıfa", "üçüncü sınıfa", SourceRange::new(0, 2)),
+        ("3. sayfaya", "üçüncü sayfaya", SourceRange::new(0, 2)),
+        ("3. bölüme", "üçüncü bölüme", SourceRange::new(0, 2)),
+        ("3. kademeye", "üçüncü kademeye", SourceRange::new(0, 2)),
+        ("3. seansın", "üçüncü seansın", SourceRange::new(0, 2)),
+        ("3. dersin", "üçüncü dersin", SourceRange::new(0, 2)),
+        ("3. maddenin", "üçüncü maddenin", SourceRange::new(0, 2)),
+        ("3. sınıfın", "üçüncü sınıfın", SourceRange::new(0, 2)),
+        ("3. sayfanın", "üçüncü sayfanın", SourceRange::new(0, 2)),
+        ("3. bölümün", "üçüncü bölümün", SourceRange::new(0, 2)),
+        ("3. kademenin", "üçüncü kademenin", SourceRange::new(0, 2)),
+        ("3. maddeyi", "üçüncü maddeyi", SourceRange::new(0, 2)),
+        ("3. sayfayı", "üçüncü sayfayı", SourceRange::new(0, 2)),
+        ("3. kademeyi", "üçüncü kademeyi", SourceRange::new(0, 2)),
     ] {
         for ambiguity_policy in [
             AmbiguityPolicy::Preserve,
@@ -494,6 +511,130 @@ fn nouns_outside_the_reviewed_list_keep_the_sentence_reading() {
         );
         let relaxed = normalizer.normalize(input, &fallback).unwrap();
         assert_eq!(relaxed.normalized_text(), expected, "{input}");
+    }
+}
+
+#[test]
+fn unreviewed_apostrophe_tails_do_not_license_ordinal_intent() {
+    let normalizer = Normalizer::new().unwrap();
+    for (input, issues, fallback_text, fallbacks) in [
+        (
+            "3. kat'xyz",
+            vec![(IssueCategory::Ambiguous, 0, 2)],
+            "üç. kat'xyz",
+            vec![(0, 2, FallbackClass::Number, IssueCategory::Ambiguous)],
+        ),
+        (
+            "3. kat’xyz",
+            vec![(IssueCategory::Ambiguous, 0, 2)],
+            "üç. kat’xyz",
+            vec![(0, 2, FallbackClass::Number, IssueCategory::Ambiguous)],
+        ),
+        (
+            "3. kat'AB12",
+            vec![
+                (IssueCategory::Ambiguous, 0, 2),
+                (IssueCategory::InvalidExpression, 3, 11),
+            ],
+            "üç. kat kesme a be on iki",
+            vec![
+                (0, 2, FallbackClass::Number, IssueCategory::Ambiguous),
+                (
+                    3,
+                    11,
+                    FallbackClass::Number,
+                    IssueCategory::InvalidExpression,
+                ),
+            ],
+        ),
+        (
+            "3. kat’AB12",
+            vec![
+                (IssueCategory::Ambiguous, 0, 2),
+                (IssueCategory::InvalidExpression, 3, 13),
+            ],
+            "üç. kat kesme a be on iki",
+            vec![
+                (0, 2, FallbackClass::Number, IssueCategory::Ambiguous),
+                (
+                    3,
+                    13,
+                    FallbackClass::Number,
+                    IssueCategory::InvalidExpression,
+                ),
+            ],
+        ),
+    ] {
+        let preserve = normalizer
+            .normalize(input, &NormalizeOptions::default())
+            .unwrap();
+        assert_eq!(preserve.normalized_text(), input, "{input}");
+        assert!(!preserve.complete(), "{input}");
+        assert_eq!(
+            preserve
+                .issues()
+                .iter()
+                .map(|issue| (issue.category(), issue.range().start(), issue.range().end()))
+                .collect::<Vec<_>>(),
+            issues,
+            "{input}"
+        );
+        assert!(
+            !preserve
+                .segments()
+                .iter()
+                .any(|segment| segment.kind() == SegmentKind::Ordinal),
+            "{input}"
+        );
+        assert_eq!(
+            normalizer.normalize(
+                input,
+                &NormalizeOptions {
+                    ambiguity_policy: AmbiguityPolicy::Reject,
+                    ..Default::default()
+                },
+            ),
+            Err(NormalizeError::Unresolved(preserve.issues().to_vec())),
+            "{input}"
+        );
+
+        let fallback = normalizer
+            .normalize(
+                input,
+                &NormalizeOptions {
+                    ambiguity_policy: AmbiguityPolicy::Fallback,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(fallback.normalized_text(), fallback_text, "{input}");
+        assert!(
+            fallback.complete() && fallback.issues().is_empty(),
+            "{input}"
+        );
+        assert_eq!(
+            fallback
+                .fallbacks()
+                .iter()
+                .map(|record| {
+                    (
+                        record.range().start(),
+                        record.range().end(),
+                        record.attempted_class(),
+                        record.original_category().unwrap(),
+                    )
+                })
+                .collect::<Vec<_>>(),
+            fallbacks,
+            "{input}"
+        );
+        assert!(
+            !fallback
+                .segments()
+                .iter()
+                .any(|segment| segment.kind() == SegmentKind::Ordinal),
+            "{input}"
+        );
     }
 }
 

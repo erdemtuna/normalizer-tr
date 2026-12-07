@@ -448,9 +448,10 @@ number, because an ordinal is what a reader writes in front of it:
 `ders`, `madde`, `sınıf`, `sayfa`, `bölüm`, `kademe` and their case forms). It
 is closed on purpose: a lowercase word after a dotted number is not evidence,
 so `Toplam 25. ifadesi`, `2026. yıl`, `12. yılında` and `3. kalem` keep their
-sentence reading. Every other
-following word is not a cue either: `Toplam 25. ifadesi` and `20. kat` keep
-their period and cardinal reading, and `2026. yıl` is unchanged.
+sentence reading. The list holds 67 complete spellings: the simple, possessive,
+dative, accusative, locative, ablative and `ki` forms used with `kat`, `taksit`,
+`kez`, `sıra`, `seans`, `ders`, `madde`, `sınıf`, `sayfa`, `bölüm` and
+`kademe`. An unlisted apostrophe tail such as `3. kat'xyz` is not a cue.
 
 ## Electronic text and symbols
 

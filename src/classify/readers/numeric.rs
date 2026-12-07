@@ -36,13 +36,13 @@ fn war_cue(text: &str) -> bool {
 
 /// A reviewed noun after the number licenses the ordinal reading for the names a
 /// reader writes in front of an ordinal: `3. taksiti`, `12. katında`, `2. kez`.
-/// The list is closed and holds the endings the noun carries there.
+/// The list is closed and holds complete reviewed spellings, so an unlisted
+/// apostrophe tail such as `kat'xyz` is not a cue.
 fn ordinal_noun_cue(text: &str) -> bool {
-    let Some((base, ending)) = split_suffix(text) else {
+    let Some((_base, ending)) = split_suffix(text) else {
         return false;
     };
-    ending.is_none_or(|ending| !ending.is_empty())
-        && lexicon::ORDINAL_NOUNS.contains(&lexicon::lookup_key(base).as_str())
+    ending.is_none() && lexicon::ORDINAL_NOUNS.contains(&lexicon::lookup_key(text).as_str())
 }
 
 /// Only a reviewed cue licenses ordinal intent; no general proper-name detector.
