@@ -450,6 +450,22 @@ fn reviewed_ordinal_nouns_establish_ordinal_intent() {
         ("3. maddeyi", "üçüncü maddeyi", SourceRange::new(0, 2)),
         ("3. sayfayı", "üçüncü sayfayı", SourceRange::new(0, 2)),
         ("3. kademeyi", "üçüncü kademeyi", SourceRange::new(0, 2)),
+        (
+            "3. kattaki ofis",
+            "üçüncü kattaki ofis",
+            SourceRange::new(0, 2),
+        ),
+        (
+            "2. sıradaki kişi",
+            "ikinci sıradaki kişi",
+            SourceRange::new(0, 2),
+        ),
+        ("3. sınıftaki", "üçüncü sınıftaki", SourceRange::new(0, 2)),
+        ("3. sayfadaki", "üçüncü sayfadaki", SourceRange::new(0, 2)),
+        ("3. bölümdeki", "üçüncü bölümdeki", SourceRange::new(0, 2)),
+        ("3. dersteki", "üçüncü dersteki", SourceRange::new(0, 2)),
+        ("3. maddedeki", "üçüncü maddedeki", SourceRange::new(0, 2)),
+        ("3. kademedeki", "üçüncü kademedeki", SourceRange::new(0, 2)),
     ] {
         for ambiguity_policy in [
             AmbiguityPolicy::Preserve,

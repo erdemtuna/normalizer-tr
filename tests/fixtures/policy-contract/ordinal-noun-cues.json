@@ -3,5 +3,7 @@
   {"id": "ordinal-noun-kat", "class": "ordinal", "text": "Ofisimiz binanın 12. katında.", "expected": "Ofisimiz binanın on ikinci katında."},
   {"id": "ordinal-noun-kez", "class": "ordinal", "text": "Bu ay sizi 2. kez arıyoruz.", "expected": "Bu ay sizi ikinci kez arıyoruz."},
   {"id": "ordinal-noun-sira", "class": "ordinal", "text": "Başvurunuz 1. sırada bekliyor.", "expected": "Başvurunuz birinci sırada bekliyor."},
-  {"id": "ordinal-noun-madde", "class": "ordinal", "text": "Bu 50. madde saklıdır.", "expected": "Bu ellinci madde saklıdır."}
+  {"id": "ordinal-noun-madde", "class": "ordinal", "text": "Bu 50. madde saklıdır.", "expected": "Bu ellinci madde saklıdır."},
+  {"id": "ordinal-noun-kattaki", "class": "ordinal", "text": "3. kattaki ofis", "expected": "üçüncü kattaki ofis"},
+  {"id": "ordinal-noun-siradaki", "class": "ordinal", "text": "2. sıradaki kişi", "expected": "ikinci sıradaki kişi"}
 ]

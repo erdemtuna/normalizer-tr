@@ -23,9 +23,10 @@ Platform requirements are in the [README](README.md) and
   `Mahalle` / `Cadde` prose is unchanged, and no other address reading moves.
   This changes successful normalized text for affected addresses; no public API
   change is involved.
-- A closed list of 67 reviewed noun spellings licenses the ordinal reading after
+- A closed list of 75 reviewed noun spellings licenses the ordinal reading after
   a dotted number: `3. taksiti` -> `üçüncü taksiti`, `12. katında` -> `on ikinci
   katında`, `2. kez` -> `ikinci kez`, `1. sırada` -> `birinci sırada`,
+  `3. kattaki` -> `üçüncü kattaki`, `2. sıradaki` -> `ikinci sıradaki`,
   `50. madde` -> `ellinci madde`. `20. kat` moves from `yirmi. kat` to
   `yirminci kat` for the same reason. The list is closed, so `Toplam 25.
   ifadesi`, `2026. yıl`, `12. yılında` and `3. kalem` are unchanged, and an
