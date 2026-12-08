@@ -7,6 +7,9 @@ twine==7.0.0
 pip==26.3
 pip-tools==7.7.0
 
+# Security constraint for pip-audit -> CacheControl[filecache].
+filelock==4.3.0
+
 # Include conditional tool dependencies so one lock covers supported OS/Python versions.
 colorama
 pywin32-ctypes

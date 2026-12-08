@@ -75,6 +75,17 @@ Platform requirements are in the [README](README.md) and
   otuz saatleri arasında`. Without one of those words the connector stays
   `ila`.
 
+### Development tooling and maintenance
+
+- Update the development-only serde_json pin to 1.0.157 for
+  RUSTSEC-2026-0649 / RUSTSEC-2026-0650 and the transitive rustix lock entry
+  to 1.1.6 for RUSTSEC-2026-0486. rustix is reached through proptest's
+  tempfile dependency. Neither crate is a core or Python-binding runtime
+  dependency; public APIs and normalization behavior are unchanged.
+- Constrain the Python development/build tools' transitive filelock dependency
+  to 4.3.0 to address the reported advisories. It is used by
+  pip-audit through CacheControl's file cache, not by the installed normalizer.
+
 ## 0.8.2 - 2026-11-24
 
 Public API signatures, policy defaults and supported platforms are unchanged.
