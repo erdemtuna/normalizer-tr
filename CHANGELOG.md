@@ -23,6 +23,14 @@ Platform requirements are in the [README](README.md) and
   `Mahalle` / `Cadde` prose is unchanged, and no other address reading moves.
   This changes successful normalized text for affected addresses; no public API
   change is involved.
+- A closed list of 75 reviewed noun spellings licenses the ordinal reading after
+  a dotted number: `3. taksiti` -> `üçüncü taksiti`, `12. katında` -> `on ikinci
+  katında`, `2. kez` -> `ikinci kez`, `1. sırada` -> `birinci sırada`,
+  `3. kattaki` -> `üçüncü kattaki`, `2. sıradaki` -> `ikinci sıradaki`,
+  `50. madde` -> `ellinci madde`. `20. kat` moves from `yirmi. kat` to
+  `yirminci kat` for the same reason. The list is closed, so `Toplam 25.
+  ifadesi`, `2026. yıl`, `12. yılında` and `3. kalem` are unchanged, and an
+  unlisted apostrophe tail such as `3. kat'xyz` is not a cue.
 - A reviewed ordinal cue keeps its intent when it carries a case ending, and
   the same bounded context now licenses an Arabic number: `XX. yüzyılda` and
   `20. yüzyılda` read `yirminci yüzyılda`, `XXI. yüzyılın` reads
@@ -30,11 +38,26 @@ Platform requirements are in the [README](README.md) and
   `ikinci Dünya Savaşı'nda`. The accepted cue forms are the six `yüzyıl` case
   forms and `savaşı` with `''`, `'nda`, `'ndan`, `'na`, `'nı`, `'nın`.
   `20. yüzyıl` changes from `yirmi. yüzyıl` to `yirminci yüzyıl`; uncued
-  contexts such as `20. kat` and `Toplam 25. ifadesi` are unchanged. Cue
+  contexts such as `Toplam 25. ifadesi` are unchanged. Cue
   matching applies Turkish casing to the base word and the suffix, so
   `II. DÜNYA SAVAŞI'NDA` and `20. YÜZYILDA` resolve without the source text
   being rewritten, and an unfinished apostrophe (`II. Dünya Savaşı'`) is not
   a suffix, so it no longer establishes ordinal intent.
+- `ms` is an approved unit label: `45 ms` -> `kırk beş milisaniye` and
+  `45 ms'ye` -> `kırk beş milisaniyeye`. It is no longer reported through the
+  unsupported-unit surface, so both policies resolve it.
+- A single `-lik` derivation is admitted on approved quantity and currency
+  readings: `5 kg'lık` -> `beş kilogramlık`, `3 GB'lık` -> `üç gigabaytlık`,
+  `100 TL'lik` -> `yüz Türk liralık`, `100,50 TL'lik` ->
+  `yüz Türk lirası elli kuruşluk`. The written suffix is validated against the
+  label reading and rendered on the spoken head. Multi-word readings (`°C`,
+  `kWh`, rates such as `km/sa`) and longer chains such as `5 kg'lıklar` stay
+  unsupported, and Fallback
+  no longer returns the earlier literal `kesme lık` tail for these sources.
+- A plain count takes the same single derivation: `10'luk` -> `onluk`,
+  `25'lik` -> `yirmi beşlik`, `100'lük` -> `yüzlük` (previously
+  `on kesme luk`). Only an unsigned whole number qualifies, so `-5'lik`,
+  `1,5'luk`, `10'luklar` and `40'ıncılık` stay failed owners.
 - A money amount may write the minor unit after a dot: `2450.75 TL` reads
   `iki bin dört yüz elli Türk lirası yetmiş beş kuruş`, and `1.5 TL` reads
   `bir Türk lirası elli kuruş` (one digit names tens). Three digits stay
