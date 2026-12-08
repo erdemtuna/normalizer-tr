@@ -195,10 +195,14 @@ take (`2/3'si`) leaves the whole expression unresolved. Leading zeroes
 longer chains (`1/2/3`) are not division readings. An incomplete numeric
 fragment on either side keeps the pair unresolved: `1/ 3/4`, `/ 3/4`,
 `3/4 /` and `3/4 /5`. Two adjacent slash pairs with only whitespace form one
-chain, so `1/2 3/4` stays unresolved. Punctuation starts an independent
-expression, and a protected identifier such as `/AB12` does not veto a
-neighbouring pair in either direction: `/AB12 3/4` and `3/4 /AB12` read the
-division. Dates, addresses and electronic addresses keep their own slash rules.
+chain, so `1/2 3/4` stays unresolved; a supported written suffix is part of
+the pair for this check, so `1/2'ye 3/4`, `1/2 3/4'ten` and `1/2'ye 3/4'ten`
+also stay unresolved. Punctuation starts an independent expression, and a
+protected identifier such as `/AB12` does not veto a neighbouring pair in
+either direction: `/AB12 3/4` and `3/4 /AB12` read the division. Dates keep
+temporal ownership and are not slash-chain fragments: `2026/12/31 3/4` and
+`3/4 2026/12/31` read both, including when a Date hint selects an ambiguous
+date. Addresses and electronic addresses keep their own slash rules.
 
 Numeric-only chains use exact numbers. A count-quantity chain contains one
 approved money, measurement or rate operand and otherwise nonnegative integer

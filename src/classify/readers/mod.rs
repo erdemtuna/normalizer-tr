@@ -350,13 +350,17 @@ fn slash_fragment(text: &str) -> bool {
     if text == "/" {
         return true;
     }
-    if !text.contains('/') {
+    let (body, _) = numbers::split_suffix(text).unwrap_or((text, None));
+    if temporal::date(body, true).is_ok() {
         return false;
     }
-    let body = text
+    if !body.contains('/') {
+        return false;
+    }
+    let body = body
         .strip_prefix('/')
-        .or_else(|| text.strip_suffix('/'))
-        .unwrap_or(text);
+        .or_else(|| body.strip_suffix('/'))
+        .unwrap_or(body);
     !body.is_empty()
         && body.bytes().any(|byte| byte.is_ascii_digit())
         && body

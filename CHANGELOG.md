@@ -93,9 +93,10 @@ Platform requirements are in the [README](README.md) and
   decimals, labels, spaced slashes and longer chains stay unresolved. An
   incomplete numeric fragment on either side keeps the pair unresolved
   (`1/ 3/4`, `/ 3/4`), two adjacent slash pairs with only whitespace form one
-  chain (`1/2 3/4`), while punctuation starts an independent expression and
-  a protected `/AB12` does not veto a neighbouring division in either
-  direction.
+  chain (`1/2 3/4`, `1/2'ye 3/4`, `1/2 3/4'ten`), while punctuation starts an
+  independent expression and a protected `/AB12` does not veto a neighbouring
+  division in either direction. A date keeps temporal ownership instead of
+  acting as a slash fragment, so `2026/12/31 3/4` reads both.
 
 ## 0.8.2 - 2026-11-24
 

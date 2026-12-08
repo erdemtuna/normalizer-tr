@@ -1,7 +1,7 @@
 //! Compact division read as written, with component source coordinates.
 use normalizer_tr::{
-    AmbiguityPolicy, FallbackClass, IssueCategory, NormalizeError, NormalizeOptions, Normalizer,
-    SegmentKind, SourceRange,
+    AmbiguityPolicy, FallbackClass, Hint, HintKind, IssueCategory, NormalizeError,
+    NormalizeOptions, Normalizer, SegmentKind, SourceRange,
 };
 
 fn options(policy: AmbiguityPolicy) -> NormalizeOptions {
@@ -499,6 +499,141 @@ fn slash_fragments_are_symmetric_in_both_directions() {
             ),
         ]
     );
+}
+
+#[test]
+fn supported_suffixes_join_the_slash_chain() {
+    let n = Normalizer::new().unwrap();
+    for (source, fallback, left, right) in [
+        (
+            "1/2'ye 3/4",
+            "bir eğik çizgi iki kesme ye üç eğik çizgi dört",
+            (0, 6),
+            (7, 10),
+        ),
+        (
+            "1/2 3/4'ten",
+            "bir eğik çizgi iki üç eğik çizgi dört kesme ten",
+            (0, 3),
+            (4, 11),
+        ),
+        (
+            "1/2'ye 3/4'ten",
+            "bir eğik çizgi iki kesme ye üç eğik çizgi dört kesme ten",
+            (0, 6),
+            (7, 14),
+        ),
+    ] {
+        let preserve = n
+            .normalize(source, &options(AmbiguityPolicy::Preserve))
+            .unwrap();
+        assert_eq!(preserve.normalized_text(), source);
+        assert!(!preserve.complete());
+        assert_eq!(
+            preserve
+                .issues()
+                .iter()
+                .map(|issue| (issue.range(), issue.category()))
+                .collect::<Vec<_>>(),
+            [
+                (
+                    SourceRange::new(left.0, left.1),
+                    IssueCategory::InvalidExpression
+                ),
+                (
+                    SourceRange::new(right.0, right.1),
+                    IssueCategory::InvalidExpression
+                ),
+            ],
+            "{source}"
+        );
+        assert_eq!(
+            n.normalize(source, &options(AmbiguityPolicy::Reject)),
+            Err(NormalizeError::Unresolved(preserve.issues().to_vec())),
+            "{source}"
+        );
+        let fallback_result = n
+            .normalize(source, &options(AmbiguityPolicy::Fallback))
+            .unwrap();
+        assert_eq!(fallback_result.normalized_text(), fallback, "{source}");
+        assert!(fallback_result.complete() && fallback_result.issues().is_empty());
+        assert_eq!(
+            fallback_result
+                .fallbacks()
+                .iter()
+                .map(|record| record.range())
+                .collect::<Vec<_>>(),
+            [
+                SourceRange::new(left.0, left.1),
+                SourceRange::new(right.0, right.1),
+            ],
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn date_neighbors_keep_temporal_ownership() {
+    let n = Normalizer::new().unwrap();
+    for (source, expected) in [
+        (
+            "2026/12/31 3/4",
+            "otuz bir Aralık iki bin yirmi altı üç bölü dört",
+        ),
+        (
+            "3/4 2026/12/31",
+            "üç bölü dört otuz bir Aralık iki bin yirmi altı",
+        ),
+    ] {
+        for policy in [
+            AmbiguityPolicy::Preserve,
+            AmbiguityPolicy::Reject,
+            AmbiguityPolicy::Fallback,
+        ] {
+            let result = n.normalize(source, &options(policy)).unwrap();
+            assert!(
+                result.complete() && result.issues().is_empty(),
+                "{source} {policy:?}"
+            );
+            assert_eq!(result.normalized_text(), expected, "{source} {policy:?}");
+        }
+    }
+    for (source, hint_range, expected) in [
+        (
+            "03/04/2026 3/4",
+            (0, 10),
+            "üç Nisan iki bin yirmi altı üç bölü dört",
+        ),
+        (
+            "3/4 03/04/2026",
+            (4, 14),
+            "üç bölü dört üç Nisan iki bin yirmi altı",
+        ),
+    ] {
+        for policy in [
+            AmbiguityPolicy::Preserve,
+            AmbiguityPolicy::Reject,
+            AmbiguityPolicy::Fallback,
+        ] {
+            let result = n
+                .normalize(
+                    source,
+                    &NormalizeOptions {
+                        ambiguity_policy: policy,
+                        hints: vec![Hint::new(
+                            SourceRange::new(hint_range.0, hint_range.1),
+                            HintKind::Date,
+                        )],
+                    },
+                )
+                .unwrap();
+            assert!(
+                result.complete() && result.issues().is_empty(),
+                "{source} {policy:?}"
+            );
+            assert_eq!(result.normalized_text(), expected, "{source} {policy:?}");
+        }
+    }
 }
 
 #[test]
