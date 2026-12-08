@@ -35,6 +35,21 @@ Platform requirements are in the [README](README.md) and
   `II. DÜNYA SAVAŞI'NDA` and `20. YÜZYILDA` resolve without the source text
   being rewritten, and an unfinished apostrophe (`II. Dünya Savaşı'`) is not
   a suffix, so it no longer establishes ordinal intent.
+- `ms` is an approved unit label: `45 ms` -> `kırk beş milisaniye` and
+  `45 ms'ye` -> `kırk beş milisaniyeye`. It is no longer reported through the
+  unsupported-unit surface, so both policies resolve it.
+- A single `-lik` derivation is admitted on approved quantity and currency
+  readings: `5 kg'lık` -> `beş kilogramlık`, `3 GB'lık` -> `üç gigabaytlık`,
+  `100 TL'lik` -> `yüz Türk liralık`, `100,50 TL'lik` ->
+  `yüz Türk lirası elli kuruşluk`. The written suffix is validated against the
+  label reading and rendered on the spoken head. Multi-word readings (`°C`,
+  `kWh`, rates such as `km/sa`) and longer chains such as `5 kg'lıklar` stay
+  unsupported, and Fallback
+  no longer returns the earlier literal `kesme lık` tail for these sources.
+- A plain count takes the same single derivation: `10'luk` -> `onluk`,
+  `25'lik` -> `yirmi beşlik`, `100'lük` -> `yüzlük` (previously
+  `on kesme luk`). Only an unsigned whole number qualifies, so `-5'lik`,
+  `1,5'luk`, `10'luklar` and `40'ıncılık` stay failed owners.
 
 ## 0.8.2 - 2026-11-24
 
