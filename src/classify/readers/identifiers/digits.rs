@@ -3,8 +3,8 @@ use super::super::quantities;
 use super::super::scan::{spaced_compound, whitespace_between};
 use super::{Context, IdentifierMatch};
 use crate::{
-    NormalizeError, WorkControl, classify::boundaries::quantity_tail, domain::lexicon,
-    interpretation::Value, notation::split_suffix,
+    NormalizeError, WorkControl, classify::boundaries::quantity_tail, classify::context::cue_key,
+    domain::lexicon, interpretation::Value, notation::split_suffix,
 };
 
 /// A cued identifier code can be this short (`PIN 1234`, `Kod 12345`).
@@ -86,13 +86,13 @@ fn cue_precedes(ctx: &Context<'_>, index: usize) -> bool {
         cursor -= 1;
         visited += 1;
         let previous = tokens[cursor];
-        if !whitespace_between(text, previous.range.end, tokens[cursor + 1].range.start) {
+        if !cue_gap(text, previous.range.end, tokens[cursor + 1].range.start) {
             break;
         }
         if !previous.text.chars().any(char::is_alphabetic) {
             continue;
         }
-        let key = lexicon::lookup_key(previous.text);
+        let key = cue_key(previous.text);
         if lexicon::QUANTITY_CUES.contains(&key.as_str()) {
             return false;
         }
@@ -101,6 +101,13 @@ fn cue_precedes(ctx: &Context<'_>, index: usize) -> bool {
         }
     }
     false
+}
+
+fn cue_gap(text: &str, start: usize, end: usize) -> bool {
+    start < end
+        && text[start..end]
+            .chars()
+            .all(|ch| ch.is_whitespace() || ch == ':')
 }
 
 /// A following quantity, measurement or compound owns the whole source, so the

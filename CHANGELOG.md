@@ -88,7 +88,8 @@ Platform requirements are in the [README](README.md) and
 - A reviewed identifier cue reads a four-to-32-digit code or three-to-eight
   written groups one digit at a time: `PIN 1234` reads `bir iki üç dört`,
   `Kod 12345` reads `bir iki üç dört beş`, and `Başvuru numaranız 20261114`
-  reads `iki sıfır iki altı bir bir bir dört`. Generic words such as `kart`,
+  reads `iki sıfır iki altı bir bir bir dört`; a colon on the cue does not
+  block it (`Kod: 1234`, `PIN: 1234`). Generic words such as `kart`,
   `müşteri` and `ürün` do not establish identifier intent. A quantity owner wins
   (`Kart 250000 TL`, `Ürün 123456 kg'ye`), including unsupported unit surfaces
   and compounds (`Kod 123456 oz`, `Kod 123456 / 7`), space grouping of one

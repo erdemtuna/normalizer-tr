@@ -933,6 +933,14 @@ fn identifier_cues_read_the_digits_one_by_one() {
         ),
         ("PIN 1234", "PIN bir iki üç dört"),
         ("Kod 12345", "Kod bir iki üç dört beş"),
+        ("Kod: 1234", "Kod: bir iki üç dört"),
+        ("PIN: 1234", "PIN: bir iki üç dört"),
+        (
+            "Numara: 1234567890",
+            "Numara: bir iki üç dört beş altı yedi sekiz dokuz sıfır",
+        ),
+        ("Kod : 1234", "Kod : bir iki üç dört"),
+        ("Müşteri sayısı: 25000", "Müşteri sayısı: yirmi beş bin"),
         ("Hesabınıza 1234", "Hesabınıza bir iki üç dört"),
         ("IBAN 123456", "iban bir iki üç dört beş altı"),
         (

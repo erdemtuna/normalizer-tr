@@ -3,6 +3,7 @@
   {"id": "identifier-grouped-digits", "class": "mixed", "text": "Kargo takip numaranız 7340 1129 58.", "expected": "Kargo takip numaranız yedi üç dört sıfır bir bir iki dokuz beş sekiz."},
   {"id": "identifier-four-digit-pin", "class": "mixed", "text": "PIN 1234", "expected": "PIN bir iki üç dört"},
   {"id": "identifier-five-digit-code", "class": "mixed", "text": "Kod 12345", "expected": "Kod bir iki üç dört beş"},
+  {"id": "identifier-colon-cue", "class": "mixed", "text": "Kod: 1234", "expected": "Kod: bir iki üç dört"},
   {"id": "identifier-leading-zero", "class": "mixed", "text": "Müşteri numaranız 004512", "expected": "Müşteri numaranız sıfır sıfır dört beş bir iki"},
   {"id": "identifier-sentence-period", "class": "mixed", "text": "Kod 7340 1129 58. 42", "expected": "Kod yedi üç dört sıfır bir bir iki dokuz beş sekiz. kırk iki"},
   {"id": "identifier-single-period", "class": "mixed", "text": "PIN 1234. 42", "expected": "PIN bir iki üç dört. kırk iki"},

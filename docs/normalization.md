@@ -45,7 +45,9 @@ The cue must sit within three words of the number, and the number must be one
 code of four to 32 digits or three to eight written groups of four:
 
 - `PIN 1234` -> `bir iki üç dört`, `Kod 12345` -> `bir iki üç dört beş`, and
-  `Başvuru numaranız 20261114` -> `iki sıfır iki altı bir bir bir dört`.
+  `Başvuru numaranız 20261114` -> `iki sıfır iki altı bir bir bir dört`. A
+  colon on the cue is punctuation, not part of the word: `Kod: 1234` and
+  `PIN: 1234` keep the digit reading.
 - `Kargo takip numaranız 7340 1129 58` -> `yedi üç dört sıfır bir bir iki
   dokuz beş sekiz`. A run holds three to eight groups and at most 32 digits,
   and every group but the last has four digits.
