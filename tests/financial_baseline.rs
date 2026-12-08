@@ -86,3 +86,86 @@ fn reusable_temporal_financial_variants() {
         assert!(result.complete(), "{input}: {:?}", result.issues());
     }
 }
+
+#[test]
+fn dot_minor_money_reads_the_kurus_that_american_usage_writes() {
+    let normalizer = Normalizer::new().unwrap();
+    for (input, expected) in [
+        (
+            "Toplam borcunuz 2450.75 TL.",
+            "Toplam borcunuz iki bin dört yüz elli Türk lirası yetmiş beş kuruş.",
+        ),
+        ("Tutar 1.5 TL.", "Tutar bir Türk lirası elli kuruş."),
+        ("Tutar 0.50 TL.", "Tutar sıfır Türk lirası elli kuruş."),
+    ] {
+        for policy in [
+            AmbiguityPolicy::Preserve,
+            AmbiguityPolicy::Reject,
+            AmbiguityPolicy::Fallback,
+        ] {
+            let result = normalizer
+                .normalize(
+                    input,
+                    &NormalizeOptions {
+                        ambiguity_policy: policy,
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            assert!(result.complete(), "{input} {policy:?}");
+            assert_eq!(result.normalized_text(), expected, "{input} {policy:?}");
+        }
+    }
+}
+
+#[test]
+fn grouping_and_quantity_dots_are_not_minor_units() {
+    let normalizer = Normalizer::new().unwrap();
+    for (input, expected) in [
+        (
+            "Kalan bakiye 1.250 TL.",
+            "Kalan bakiye bin iki yüz elli Türk lirası.",
+        ),
+        (
+            "Kalan bakiye 1.250,50 TL.",
+            "Kalan bakiye bin iki yüz elli Türk lirası elli kuruş.",
+        ),
+        (
+            "Tutar 12.345.678 TL.",
+            "Tutar on iki milyon üç yüz kırk beş bin altı yüz yetmiş sekiz Türk lirası.",
+        ),
+    ] {
+        let result = normalizer
+            .normalize(input, &NormalizeOptions::default())
+            .unwrap();
+        assert!(result.complete(), "{input}");
+        assert_eq!(result.normalized_text(), expected, "{input}");
+    }
+    // A dot without a currency stays a quantity reading.
+    let preserve = normalizer
+        .normalize("Hacim 1.5 litre", &NormalizeOptions::default())
+        .unwrap();
+    assert!(!preserve.complete());
+    assert_eq!(preserve.normalized_text(), "Hacim 1.5 litre");
+    assert!(
+        normalizer
+            .normalize(
+                "Hacim 1.5 litre",
+                &NormalizeOptions {
+                    ambiguity_policy: AmbiguityPolicy::Reject,
+                    ..Default::default()
+                },
+            )
+            .is_err()
+    );
+    let quantity = normalizer
+        .normalize(
+            "Hacim 1.5 litre",
+            &NormalizeOptions {
+                ambiguity_policy: AmbiguityPolicy::Fallback,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(quantity.normalized_text(), "Hacim bir nokta beş litre");
+}

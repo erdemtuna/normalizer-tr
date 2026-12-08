@@ -54,7 +54,6 @@ fn isolated_parser_never_accepts_extra_marker_operator_or_malformed_grouping() {
         "25*2 TL",
         "1 23 TL",
         "001 234 TL",
-        "1.23 TL",
         "1,005 TL",
         "5 kgfoo",
         "TL 25'm",
@@ -65,6 +64,11 @@ fn isolated_parser_never_accepts_extra_marker_operator_or_malformed_grouping() {
     ] {
         assert!(Quantity::parse_operand(source).is_err(), "{source}");
     }
+    // A dot before one or two digits names the minor unit, not a group.
+    assert!(
+        Quantity::parse_operand("1.23 TL").is_ok(),
+        "1.23 TL is one lira and twenty three kuruş"
+    );
     assert_eq!(
         Quantity::parse_operand("25 TL'leri").unwrap_err(),
         IssueCategory::Ambiguous
