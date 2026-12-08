@@ -876,3 +876,73 @@ fn malformed_new_hints_do_not_legalize_values_or_partial_ranges() {
         assert_eq!(r, Err(NormalizeError::InvalidHint), "{input}");
     }
 }
+
+#[test]
+fn clock_minutes_keep_their_leading_zero() {
+    let normalizer = Normalizer::new().unwrap();
+    for (input, expected) in [
+        (
+            "Kurye saat 09:05'te kapınızda olacak.",
+            "Kurye saat dokuz sıfır beşte kapınızda olacak.",
+        ),
+        (
+            "Saat 09:07'de başlayacak.",
+            "Saat dokuz sıfır yedide başlayacak.",
+        ),
+        ("Saat 10:05'te görüşelim.", "Saat on sıfır beşte görüşelim."),
+    ] {
+        for ambiguity_policy in [
+            AmbiguityPolicy::Preserve,
+            AmbiguityPolicy::Reject,
+            AmbiguityPolicy::Fallback,
+        ] {
+            let result = normalizer
+                .normalize(
+                    input,
+                    &NormalizeOptions {
+                        ambiguity_policy,
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            assert!(result.complete(), "{input} {ambiguity_policy:?}");
+            assert_eq!(
+                result.normalized_text(),
+                expected,
+                "{input} {ambiguity_policy:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_between_phrase_selects_ile_for_a_clock_range() {
+    let normalizer = Normalizer::new().unwrap();
+    for (input, expected) in [
+        (
+            "Kurye perşembe 09:00-13:00 arası gelecek.",
+            "Kurye perşembe dokuz ile on üç arası gelecek.",
+        ),
+        (
+            "Şubemiz 09:00–17:30 saatleri arasında açık.",
+            "Şubemiz dokuz ile on yedi otuz saatleri arasında açık.",
+        ),
+        (
+            "Açılış 09:00-13:00 saatleri aralığında.",
+            "Açılış dokuz ile on üç saatleri aralığında.",
+        ),
+        (
+            "Mesai 09:00-13:00 olarak duyuruldu.",
+            "Mesai dokuz ila on üç olarak duyuruldu.",
+        ),
+        (
+            "Aralık 09:00-13:00 zaman aralığında.",
+            "Aralık dokuz ila on üç zaman aralığında.",
+        ),
+    ] {
+        let result = normalizer
+            .normalize(input, &NormalizeOptions::default())
+            .unwrap();
+        assert_eq!(result.normalized_text(), expected, "{input}");
+    }
+}

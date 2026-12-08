@@ -140,6 +140,31 @@ pub(super) fn recognize(
     None
 }
 
+/// `arası` and `arasında` select `ile`; one closed intervening word
+/// (`saat`, `saatleri`, `saatlerinde`, `saatlerine`) may sit before it.
+pub(super) fn between_follows(text: &str, tokens: &[Token<'_>], end: usize) -> bool {
+    const FAMILY: &[&str] = &["arası", "arasında", "arasındaki", "aralığı", "aralığında"];
+    const SKIP: &[&str] = &["saat", "saatleri", "saatlerinde", "saatlerine"];
+    let Some(following) = tokens.get(end + 1) else {
+        return false;
+    };
+    if !whitespace_between(text, tokens[end].range.end, following.range.start) {
+        return false;
+    }
+    let key = cue_key(following.text);
+    if FAMILY.contains(&key.as_str()) {
+        return true;
+    }
+    if !SKIP.contains(&key.as_str()) {
+        return false;
+    }
+    // `saatleri arasında` puts one word between the range and the phrase.
+    tokens.get(end + 2).is_some_and(|phrase| {
+        whitespace_between(text, following.range.end, phrase.range.start)
+            && FAMILY.contains(&cue_key(phrase.text).as_str())
+    })
+}
+
 pub(super) fn range_hint(text: &str, following_ile: bool) -> Option<Value> {
     Some(Value::ClockRange(ClockRange::parse(text, following_ile)?))
 }
@@ -188,10 +213,7 @@ pub(super) fn range(text: &str, tokens: &[Token<'_>], index: usize) -> Option<(R
         end += 1;
     }
     let source = &text[first.range.start..tokens[end].range.end];
-    let ile = tokens.get(end + 1).is_some_and(|following| {
-        whitespace_between(text, tokens[end].range.end, following.range.start)
-            && cue_key(following.text) == "arasında"
-    });
+    let ile = between_follows(text, tokens, end);
     Some((
         match range_hint(source, ile) {
             Some(value) => Reading::Resolved(value),
