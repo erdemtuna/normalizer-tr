@@ -90,9 +90,13 @@ Platform requirements are in the [README](README.md) and
   `Kod 12345` reads `bir iki üç dört beş`, and `Başvuru numaranız 20261114`
   reads `iki sıfır iki altı bir bir bir dört`; a colon on the cue does not
   block it (`Kod: 1234`, `PIN: 1234`). Generic words such as `kart`,
-  `müşteri` and `ürün` do not establish identifier intent. A quantity owner wins
-  (`Kart 250000 TL`, `Ürün 123456 kg'ye`), including unsupported unit surfaces
-  and compounds (`Kod 123456 oz`, `Kod 123456 / 7`), space grouping of one
+  `müşteri` and `ürün` do not establish identifier intent; a bare account or
+  invoice noun is not a cue either, so `Hesabınıza 1234 yatırıldı.`,
+  `Fatura tutarınız 250000` and `Hesap bakiyeniz 250000` keep amount readings.
+  A quantity owner wins (`Kart 250000 TL`, `Ürün 123456 kg'ye`), including
+  unsupported unit surfaces and compounds (`Kod 123456 oz`, `Kod 123456 / 7`),
+  and the grouped path checks its terminal group the same way
+  (`Kod 7340 1129 58 oz` keeps `58 oz` over `[14,19)`). Space grouping of one
   amount stays a value (`1 234 567`), and an uncued telephone shape keeps its
   number reading (`532 123 45 67`). A terminal period stays outside the Digits
   claim and ends both single and grouped codes, so `PIN 1234. 42` and

@@ -53,7 +53,7 @@ pub(super) fn read(
         let Some((end, joined, _)) = run(ctx, index, control)? else {
             return Ok(None);
         };
-        if quantity_follows(ctx, end) {
+        if owner_claims(ctx, end) {
             return Ok(None);
         }
         let source_end = tokens[end].range.end - usize::from(tokens[end].text.ends_with('.'));

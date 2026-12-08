@@ -52,18 +52,25 @@ code of four to 32 digits or three to eight written groups of four:
   dokuz beş sekiz`. A run holds three to eight groups and at most 32 digits,
   and every group but the last has four digits.
 
-The cue list is closed: `numara`, `kod`, `pin`, `şifre`, `hesap`, `takip`,
-`kimlik`, `fatura`, `referans`, `poliçe`, `başvuru`, `barkod`, `abone`, `sicil`,
-`dosya`, `plaka`, `posta` and the endings they carry there. Generic words such
-as `kart`, `müşteri` and `ürün` do not establish identifier intent.
+The cue list is closed: `numara`, `kod`, `pin`, `şifre`, `takip`, `kimlik`,
+`referans`, `poliçe`, `başvuru`, `barkod`, `abone`, `sicil`, `dosya`, `plaka`,
+`posta` and the endings they carry there. Generic words such
+as `kart`, `müşteri` and `ürün` do not establish identifier intent. A generic
+account or invoice noun is not a cue by itself either: `Hesap numaranız 123456`
+and `Hesap kodunuz 118734` read digit by digit, while `Hesabınıza 1234
+yatırıldı.`, `Fatura tutarınız 250000` and `Hesap bakiyeniz 250000` keep their
+amount readings.
 
 A quantity owner wins even when a cue is nearby: `Kart 250000 TL` stays money,
 `Ürün 123456 kg'ye` stays one invalid quantity owner over `[7,19)`, and
 `7340 1129 58 TL` stays one invalid amount. The same admission covers
 unsupported unit surfaces and compounds, so `Kod 123456 oz`, `Kod 123456 cm^2`
 and `Kod 123456 / 7` each keep one unsupported owner instead of splitting the
-number into Digits. The space grouping of one amount (`1 234 567`) and an
-uncued telephone shape (`532 123 45 67`) keep their readings.
+number into Digits. The grouped path checks its terminal group the same way:
+`Kod 7340 1129 58 oz` keeps `58 oz` as the Unsupported owner over `[14,19)`,
+and `Kod 7340 1129 58 / 7` keeps the whole terminal expression. The space
+grouping of one amount (`1 234 567`) and an uncued telephone shape
+(`532 123 45 67`) keep their readings.
 
 A trailing sentence period stays outside the Digits claim and ends both a
 single code and a grouped run. `PIN 1234. 42` claims `[4,8)`, and

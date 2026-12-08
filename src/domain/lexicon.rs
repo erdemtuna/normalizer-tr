@@ -200,10 +200,11 @@ pub(crate) const ORDINAL_NOUNS: &[&str] = &[
 ];
 
 /// Reviewed words that mark the number after them as an identifier, written with
-/// the endings they carry there: `numaranız`, `poliçe numaranız`, `hesabınıza`.
+/// the endings they carry there: `numaranız`, `poliçe numaranız`, `hesap kodunuz`.
 ///
 /// The list is closed, like the ordinal cue list: a digit string is a value
-/// unless a reader wrote one of these words in front of it.
+/// unless a reader wrote one of these words in front of it. Generic account and
+/// invoice nouns are not cues on their own; the explicit number/code word is.
 pub(crate) const IDENTIFIER_CUES: &[&str] = &[
     "numara",
     "numaram",
@@ -226,14 +227,6 @@ pub(crate) const IDENTIFIER_CUES: &[&str] = &[
     "kodunu",
     "koda",
     "takip",
-    "hesap",
-    "hesabı",
-    "hesabım",
-    "hesabımız",
-    "hesabın",
-    "hesabınız",
-    "hesabınıza",
-    "hesaba",
     "kimlik",
     "kimliği",
     "kimliğin",
@@ -241,10 +234,6 @@ pub(crate) const IDENTIFIER_CUES: &[&str] = &[
     "tc",
     "iban",
     "ıban",
-    "fatura",
-    "faturası",
-    "faturamız",
-    "faturanız",
     "referans",
     "referansı",
     "seri",
