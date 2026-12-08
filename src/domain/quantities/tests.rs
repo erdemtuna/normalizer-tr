@@ -29,6 +29,11 @@ fn product_leaf_parser_owns_every_valid_quantity_surface_and_tail() {
         ("5km/sa'tir", "beş kilometre saattir"),
         ("5 m/s'mdir", "beş metre saniyemdir"),
         ("kg'larımızda 5", "beş kilogramlarımızda"),
+        ("5 kg'lık", "beş kilogramlık"),
+        ("3 GB'lık", "üç gigabaytlık"),
+        ("100 TL'lik", "yüz Türk liralık"),
+        ("45 ms'ye", "kırk beş milisaniyeye"),
+        ("500 ms'lik", "beş yüz milisaniyelik"),
     ] {
         let quantity =
             Quantity::parse_operand(source).unwrap_or_else(|error| panic!("{source}: {error:?}"));
@@ -49,7 +54,6 @@ fn isolated_parser_never_accepts_extra_marker_operator_or_malformed_grouping() {
         "25*2 TL",
         "1 23 TL",
         "001 234 TL",
-        "1.23 TL",
         "1,005 TL",
         "5 kgfoo",
         "TL 25'm",
@@ -60,6 +64,11 @@ fn isolated_parser_never_accepts_extra_marker_operator_or_malformed_grouping() {
     ] {
         assert!(Quantity::parse_operand(source).is_err(), "{source}");
     }
+    // A dot before one or two digits names the minor unit, not a group.
+    assert!(
+        Quantity::parse_operand("1.23 TL").is_ok(),
+        "1.23 TL is one lira and twenty three kuruş"
+    );
     assert_eq!(
         Quantity::parse_operand("25 TL'leri").unwrap_err(),
         IssueCategory::Ambiguous

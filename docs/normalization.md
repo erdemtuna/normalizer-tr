@@ -69,11 +69,23 @@ without a leading zero; continuation groups have exactly three digits. Use one
 consistent single separator: ordinary space (U+0020), nonbreaking space (U+00A0)
 or narrow nonbreaking space (U+202F). Mixed separators, invalid group widths and
 excess precision stay whole unresolved amounts. Tabs/newlines are not grouping
-separators, and bare numbers or measurements do not gain space-grouping intent.
+separators, and bare numbers or measurements do not gain space-grouping intent. A dot that cannot be a group
+separator is the minor unit instead: `2450.75 TL` reads `iki bin dört yüz elli
+Türk lirası yetmiş beş kuruş`, and one digit names tens, so `1.5 TL` reads
+`bir Türk lirası elli kuruş`. Three digits stay grouping (`1.250 TL`), and
+valid thousands groups such as `12.345.678 TL` are unchanged; malformed
+multiple-dot minor notation such as `1.250.75 TL` stays a whole unresolved
+amount. A dot without a currency label keeps the quantity reading: under
+Fallback, `1.5 litre` reads `bir nokta beş litre`; Preserve reports unresolved
+work and Reject returns an error.
+These formerly-invalid money forms now read under Preserve, Reject and Fallback
+in supported currency context: Preserve becomes complete, Reject returns a
+result instead of `Unresolved`, and the previous issue/fallback diagnostics
+disappear. Public API signatures and existing grouping readings are unchanged.
 No global whitespace rewriting is performed.
 
 Approved unit labels are exactly `kg`, `g`, `km`, `m`, `cm`, `mm`, `L`, `mL`,
-`mg`, `µg`, `μg`, `gr`, `ml`, `lt`, `dk`, `sn`, `sa`, `m²`, `cm²`, `km²`, `m³`,
+`mg`, `µg`, `μg`, `gr`, `ml`, `lt`, `dk`, `sn`, `ms`, `sa`, `m²`, `cm²`, `km²`, `m³`,
 `°C`, `°F`, `°`, `V`, `kW`, `kWh` and `GB`.
 Aliases are explicit: there is no arbitrary case-folding or NFKC expansion.
 Rates are only `km/sa`, `km/h` and `m/s`. They use written unit order:
@@ -94,12 +106,29 @@ number-first form; `° 25'te` stays unresolved.
 | `V` | `volt` |
 | `kW` | `kilovat` |
 | `kWh` | `kilovat saat` |
+| `ms` | `milisaniye` |
 | `GB` | `gigabayt` |
 
 Bare symbols do not become unit readings. Supported case families are validated
 against the approved spoken names: `75 kW'tan` -> `yetmiş beş kilovattan`;
 `10 kWh'ten` -> `on kilovat saatten`. `KW`/`kw`, arbitrary suffix chains and
 unapproved units remain unsupported.
+
+A single `-lik` derivation is admitted on an approved reading:
+`5 kg'lık` -> `beş kilogramlık`, `3 GB'lık` -> `üç gigabaytlık`, `100 TL'lik` ->
+`yüz Türk liralık`, `100,50 TL'lik` -> `yüz Türk lirası elli kuruşluk`,
+`45 ms'lik` -> `kırk beş milisaniyelik`. The suffix is validated against the
+label's approved reading and rendered on the spoken head, so `TL'lik` keeps its
+written front vowel while the expanded `Türk lira` takes `lık`. Readings that
+own more than one word (`°C`, `kWh`, rates such as `km/sa`) and any longer
+suffix chain stay unsupported: `5 °C'lik`, `5 km/sa'lik` and `5 kg'lıklar`
+remain whole failed owners.
+
+A plain count takes the same single derivation on its own reading:
+`10'luk` -> `onluk`, `25'lik` -> `yirmi beşlik`, `100'lük` -> `yüzlük`,
+`30'luk bir indirim` -> `otuzluk bir indirim`. Only an unsigned whole number
+qualifies, so `-5'lik`, `1,5'luk` and the chain `10'luklar` stay failed
+owners, and an ordinal keeps its own suffix family (`40'ıncılık` is not read).
 
 Numeric ranges keep exact endpoint order and use compact or spaced `-` / `–` plus an
 approved unit or `kişi`, `adet`, `gün`, `yaş` context, or a whole Range hint. Bare `10-15`,
@@ -441,9 +470,23 @@ context licenses an Arabic number: `XX. yüzyılda` and `20. yüzyılda` read
 or `'nın`. Cue matching follows Turkish casing, so `II. DÜNYA SAVAŞI'NDA` and
 `20. YÜZYILDA` resolve while the source spelling is left as written, and both
 apostrophe spellings count. An apostrophe with nothing after it is not a
-suffix, so `II. Dünya Savaşı'` and `yüzyıl'` are not cues. Every other
-following word is not a cue either: `Toplam 25. ifadesi` and `20. kat` keep
-their period and cardinal reading, and `2026. yıl` is unchanged.
+suffix, so `II. Dünya Savaşı'` and `yüzyıl'` are not cues.
+
+A closed list of nouns establishes the same intent when it follows the
+number, because an ordinal is what a reader writes in front of it:
+`3. taksiti` -> `üçüncü taksiti`, `12. katında` -> `on ikinci katında`,
+`2. kez` -> `ikinci kez`, `1. sırada` -> `birinci sırada`, and `50. madde` ->
+`ellinci madde`. The list holds the endings the noun carries there (`kat`,
+`katı`, `katında`, `taksit`, `taksiti`, `kez`, `sıra`, `sırada`, `seans`,
+`ders`, `madde`, `sınıf`, `sayfa`, `bölüm`, `kademe` and their case forms). It
+is closed on purpose: a lowercase word after a dotted number is not evidence,
+so `Toplam 25. ifadesi`, `2026. yıl`, `12. yılında` and `3. kalem` keep their
+sentence reading. The list holds 75 complete spellings: the simple, possessive,
+dative, accusative, locative, ablative and `ki` forms used with `kat`, `taksit`,
+`kez`, `sıra`, `seans`, `ders`, `madde`, `sınıf`, `sayfa`, `bölüm` and
+`kademe`, including locative `-ki` forms such as `kattaki`, `sıradaki`,
+`sınıftaki`, `sayfadaki`, `bölümdeki`, `dersteki`, `maddedeki` and
+`kademedeki`. An unlisted apostrophe tail such as `3. kat'xyz` is not a cue.
 
 ## Electronic text and symbols
 

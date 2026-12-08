@@ -29,5 +29,8 @@
   "policy-contract/address-labels.json",
   "policy-contract/ordinal-cues.json",
   "policy-contract/temperature-units.json",
+  "policy-contract/quantity-derived-tails.json",
+  "policy-contract/ordinal-noun-cues.json",
+  "policy-contract/money-dot-minor.json",
   "policy-contract/temporal-minutes-and-between.json"
 ]
