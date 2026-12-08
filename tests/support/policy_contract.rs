@@ -157,6 +157,10 @@ const GROUPS: &[(&str, &str)] = &[
         include_str!("../fixtures/policy-contract/temperature-units.json"),
     ),
     (
+        "policy-contract/quantity-derived-tails.json",
+        include_str!("../fixtures/policy-contract/quantity-derived-tails.json"),
+    ),
+    (
         "policy-contract/ordinal-noun-cues.json",
         include_str!("../fixtures/policy-contract/ordinal-noun-cues.json"),
     ),
