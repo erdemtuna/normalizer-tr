@@ -192,8 +192,13 @@ fraction: `3/4` -> `üç bölü dört`, `24/7` -> `yirmi dört bölü yedi`. A s
 belongs to the divisor: `3/4'ü` -> `üç bölü dördü`; a suffix the divisor cannot
 take (`2/3'si`) leaves the whole expression unresolved. Leading zeroes
 (`03/04`), signs, decimals, grouping, labels (`3/4 kg`), spaced slashes and
-longer chains (`1/2/3`) are not division readings. Dates, addresses and
-electronic addresses keep their own slash rules.
+longer chains (`1/2/3`) are not division readings. An incomplete numeric
+fragment on either side keeps the pair unresolved: `1/ 3/4`, `/ 3/4`,
+`3/4 /` and `3/4 /5`. Two adjacent slash pairs with only whitespace form one
+chain, so `1/2 3/4` stays unresolved. Punctuation starts an independent
+expression, and a protected identifier such as `/AB12` does not veto a
+neighbouring pair in either direction: `/AB12 3/4` and `3/4 /AB12` read the
+division. Dates, addresses and electronic addresses keep their own slash rules.
 
 Numeric-only chains use exact numbers. A count-quantity chain contains one
 approved money, measurement or rate operand and otherwise nonnegative integer

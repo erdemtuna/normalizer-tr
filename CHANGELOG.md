@@ -90,7 +90,12 @@ Platform requirements are in the [README](README.md) and
   The reader does not evaluate the division and does not reorder it as a
   fraction. A suffix belongs to the divisor: `3/4'ten` -> `üç bölü dörtten`.
   Date, address and rate slashes are unchanged. Leading zeroes, signs,
-  decimals, labels, spaced slashes and longer chains stay unresolved.
+  decimals, labels, spaced slashes and longer chains stay unresolved. An
+  incomplete numeric fragment on either side keeps the pair unresolved
+  (`1/ 3/4`, `/ 3/4`), two adjacent slash pairs with only whitespace form one
+  chain (`1/2 3/4`), while punctuation starts an independent expression and
+  a protected `/AB12` does not veto a neighbouring division in either
+  direction.
 
 ## 0.8.2 - 2026-11-24
 

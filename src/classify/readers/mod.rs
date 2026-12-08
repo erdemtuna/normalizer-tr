@@ -291,13 +291,13 @@ fn division(ctx: &Context<'_>, index: usize) -> Option<super::Reading> {
     let same_expression =
         |from: usize, to: usize| ctx.text[from..to].chars().all(char::is_whitespace);
     let continuations = ctx.tokens.get(index + 1).is_some_and(|next| {
-        next.text.starts_with('/') && same_expression(token.range.end, next.range.start)
+        slash_fragment(next.text) && same_expression(token.range.end, next.range.start)
     });
     let leading = index
         .checked_sub(1)
         .and_then(|previous| ctx.tokens.get(previous))
         .is_some_and(|previous| {
-            previous.text.starts_with('/') && same_expression(previous.range.end, token.range.start)
+            slash_fragment(previous.text) && same_expression(previous.range.end, token.range.start)
         });
     if continuations || leading {
         return None;
@@ -342,6 +342,26 @@ fn division(ctx: &Context<'_>, index: usize) -> Option<super::Reading> {
             component(slash + 1, token.range.end, ComponentValue::Numeric(divisor)),
         ],
     })))
+}
+
+/// A numeric slash fragment, not a protected identifier that happens to start
+/// with `/`: `1/`, `/5`, `3/4` and a lone `/` join a slash chain; `/AB12` does not.
+fn slash_fragment(text: &str) -> bool {
+    if text == "/" {
+        return true;
+    }
+    if !text.contains('/') {
+        return false;
+    }
+    let body = text
+        .strip_prefix('/')
+        .or_else(|| text.strip_suffix('/'))
+        .unwrap_or(text);
+    !body.is_empty()
+        && body.bytes().any(|byte| byte.is_ascii_digit())
+        && body
+            .chars()
+            .all(|ch| ch.is_ascii_digit() || matches!(ch, '+' | '-' | ',' | '.' | '–' | '/'))
 }
 
 fn automatic_number(source: &str) -> super::Reading {

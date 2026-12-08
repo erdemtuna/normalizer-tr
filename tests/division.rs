@@ -1,7 +1,7 @@
 //! Compact division read as written, with component source coordinates.
 use normalizer_tr::{
-    AmbiguityPolicy, IssueCategory, NormalizeError, NormalizeOptions, Normalizer, SegmentKind,
-    SourceRange,
+    AmbiguityPolicy, FallbackClass, IssueCategory, NormalizeError, NormalizeOptions, Normalizer,
+    SegmentKind, SourceRange,
 };
 
 fn options(policy: AmbiguityPolicy) -> NormalizeOptions {
@@ -369,5 +369,237 @@ fn wrapper_punctuation_closes_the_slash_guard() {
             .map(|record| record.range())
             .collect::<Vec<_>>(),
         [SourceRange::new(6, 8)]
+    );
+}
+
+#[test]
+fn plain_numeric_neighbor_does_not_veto_division() {
+    let n = Normalizer::new().unwrap();
+    for source in ["5 3/4", "1 1/2"] {
+        for policy in [
+            AmbiguityPolicy::Preserve,
+            AmbiguityPolicy::Reject,
+            AmbiguityPolicy::Fallback,
+        ] {
+            let result = n.normalize(source, &options(policy)).unwrap();
+            assert!(
+                result.complete() && result.issues().is_empty(),
+                "{source} {policy:?}"
+            );
+            assert_eq!(
+                result.normalized_text(),
+                match source {
+                    "5 3/4" => "beş üç bölü dört",
+                    _ => "bir bir bölü iki",
+                },
+                "{source} {policy:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn slash_fragments_are_symmetric_in_both_directions() {
+    let n = Normalizer::new().unwrap();
+
+    let preserve = n
+        .normalize("3/4 /AB12", &options(AmbiguityPolicy::Preserve))
+        .unwrap();
+    assert_eq!(preserve.normalized_text(), "üç bölü dört /AB12");
+    assert!(!preserve.complete());
+    assert_eq!(
+        preserve
+            .issues()
+            .iter()
+            .map(|issue| (issue.range(), issue.category()))
+            .collect::<Vec<_>>(),
+        [(SourceRange::new(4, 9), IssueCategory::ProtectedIdentifier)]
+    );
+    assert_eq!(
+        n.normalize("3/4 /AB12", &options(AmbiguityPolicy::Reject)),
+        Err(NormalizeError::Unresolved(preserve.issues().to_vec()))
+    );
+    let fallback = n
+        .normalize("3/4 /AB12", &options(AmbiguityPolicy::Fallback))
+        .unwrap();
+    assert_eq!(
+        fallback.normalized_text(),
+        "üç bölü dört eğik çizgi a be bir iki"
+    );
+    assert!(fallback.complete() && fallback.issues().is_empty());
+    assert_eq!(
+        fallback
+            .fallbacks()
+            .iter()
+            .map(|record| {
+                (
+                    record.range(),
+                    record.attempted_class(),
+                    record.original_category(),
+                )
+            })
+            .collect::<Vec<_>>(),
+        [(
+            SourceRange::new(4, 9),
+            FallbackClass::Identifier,
+            Some(IssueCategory::ProtectedIdentifier)
+        )]
+    );
+
+    let preserve = n
+        .normalize("1/2 3/4", &options(AmbiguityPolicy::Preserve))
+        .unwrap();
+    assert_eq!(preserve.normalized_text(), "1/2 3/4");
+    assert!(!preserve.complete());
+    assert_eq!(
+        preserve
+            .issues()
+            .iter()
+            .map(|issue| (issue.range(), issue.category()))
+            .collect::<Vec<_>>(),
+        [
+            (SourceRange::new(0, 3), IssueCategory::InvalidExpression),
+            (SourceRange::new(4, 7), IssueCategory::InvalidExpression),
+        ]
+    );
+    assert_eq!(
+        n.normalize("1/2 3/4", &options(AmbiguityPolicy::Reject)),
+        Err(NormalizeError::Unresolved(preserve.issues().to_vec()))
+    );
+    let fallback = n
+        .normalize("1/2 3/4", &options(AmbiguityPolicy::Fallback))
+        .unwrap();
+    assert_eq!(
+        fallback.normalized_text(),
+        "bir eğik çizgi iki üç eğik çizgi dört"
+    );
+    assert!(fallback.complete() && fallback.issues().is_empty());
+    assert_eq!(
+        fallback
+            .fallbacks()
+            .iter()
+            .map(|record| {
+                (
+                    record.range(),
+                    record.attempted_class(),
+                    record.original_category(),
+                )
+            })
+            .collect::<Vec<_>>(),
+        [
+            (
+                SourceRange::new(0, 3),
+                FallbackClass::Number,
+                Some(IssueCategory::InvalidExpression)
+            ),
+            (
+                SourceRange::new(4, 7),
+                FallbackClass::Number,
+                Some(IssueCategory::InvalidExpression)
+            ),
+        ]
+    );
+}
+
+#[test]
+fn numeric_fragments_join_the_chain_but_protected_owners_do_not() {
+    let n = Normalizer::new().unwrap();
+
+    let preserve = n
+        .normalize("1/ 3/4", &options(AmbiguityPolicy::Preserve))
+        .unwrap();
+    assert_eq!(preserve.normalized_text(), "1/ 3/4");
+    assert!(!preserve.complete());
+    assert_eq!(
+        preserve
+            .issues()
+            .iter()
+            .map(|issue| (issue.range(), issue.category()))
+            .collect::<Vec<_>>(),
+        [
+            (SourceRange::new(0, 2), IssueCategory::InvalidExpression),
+            (SourceRange::new(3, 6), IssueCategory::InvalidExpression),
+        ]
+    );
+    assert_eq!(
+        n.normalize("1/ 3/4", &options(AmbiguityPolicy::Reject)),
+        Err(NormalizeError::Unresolved(preserve.issues().to_vec()))
+    );
+    let fallback = n
+        .normalize("1/ 3/4", &options(AmbiguityPolicy::Fallback))
+        .unwrap();
+    assert_eq!(
+        fallback.normalized_text(),
+        "bir eğik çizgi üç eğik çizgi dört"
+    );
+    assert!(fallback.complete() && fallback.issues().is_empty());
+    assert_eq!(
+        fallback
+            .fallbacks()
+            .iter()
+            .map(|record| {
+                (
+                    record.range(),
+                    record.attempted_class(),
+                    record.original_category(),
+                )
+            })
+            .collect::<Vec<_>>(),
+        [
+            (
+                SourceRange::new(0, 2),
+                FallbackClass::Number,
+                Some(IssueCategory::InvalidExpression)
+            ),
+            (
+                SourceRange::new(3, 6),
+                FallbackClass::Number,
+                Some(IssueCategory::InvalidExpression)
+            ),
+        ]
+    );
+
+    let preserve = n
+        .normalize("/AB12 3/4", &options(AmbiguityPolicy::Preserve))
+        .unwrap();
+    assert_eq!(preserve.normalized_text(), "/AB12 üç bölü dört");
+    assert!(!preserve.complete());
+    assert_eq!(
+        preserve
+            .issues()
+            .iter()
+            .map(|issue| (issue.range(), issue.category()))
+            .collect::<Vec<_>>(),
+        [(SourceRange::new(0, 5), IssueCategory::ProtectedIdentifier)]
+    );
+    assert_eq!(
+        n.normalize("/AB12 3/4", &options(AmbiguityPolicy::Reject)),
+        Err(NormalizeError::Unresolved(preserve.issues().to_vec()))
+    );
+    let fallback = n
+        .normalize("/AB12 3/4", &options(AmbiguityPolicy::Fallback))
+        .unwrap();
+    assert_eq!(
+        fallback.normalized_text(),
+        "eğik çizgi a be bir iki üç bölü dört"
+    );
+    assert!(fallback.complete() && fallback.issues().is_empty());
+    assert_eq!(
+        fallback
+            .fallbacks()
+            .iter()
+            .map(|record| {
+                (
+                    record.range(),
+                    record.attempted_class(),
+                    record.original_category(),
+                )
+            })
+            .collect::<Vec<_>>(),
+        [(
+            SourceRange::new(0, 5),
+            FallbackClass::Identifier,
+            Some(IssueCategory::ProtectedIdentifier)
+        )]
     );
 }
