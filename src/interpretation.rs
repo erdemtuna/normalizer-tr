@@ -19,8 +19,9 @@ pub(crate) enum Value {
     Numeric(Numeric),
     Digits(String),
     /// Digits read one by one because the source is an identifier, not a value.
-    /// The flag keeps a sentence period that the last group carries.
-    IdentifierDigits(String, bool),
+    /// A sentence period stays outside the source claim and is emitted as
+    /// punctuation.
+    IdentifierDigits(String),
     Percent(Number, Option<PercentTail>),
     Date(Date, DateTail),
     Time(Clock, bool),

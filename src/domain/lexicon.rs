@@ -113,6 +113,12 @@ const UNITS: &[(&str, Lexeme)] = &[
     ("GB", Lexeme::same("gigabayt", BackFlat, Voiceless)),
 ];
 
+/// Reviewed nouns that take an ordinal in front of them, written with the
+/// endings they carry there (`3. taksiti`, `12. katında`, `2. kez`, `1. sırada`).
+///
+/// The list is closed on purpose: a lowercase word after a dotted number is not
+/// enough evidence, so `Toplam 25. ifadesi` and `2026. yıl` keep their sentence
+/// reading. Forms that name a quantity, a year or a plain phrase stay out.
 pub(crate) const ORDINAL_NOUNS: &[&str] = &[
     // floor, installment, time, order of service
     "kat",
@@ -210,7 +216,6 @@ pub(crate) const IDENTIFIER_CUES: &[&str] = &[
     "numarayla",
     "no",
     "nolu",
-    "nolu",
     "no'lu",
     "kod",
     "kodu",
@@ -218,25 +223,24 @@ pub(crate) const IDENTIFIER_CUES: &[&str] = &[
     "kodumuz",
     "kodun",
     "kodunuz",
-    "kodu",
     "kodunu",
     "koda",
     "takip",
     "hesap",
-    "hesab",
     "hesabı",
     "hesabım",
     "hesabımız",
     "hesabın",
     "hesabınız",
+    "hesabınıza",
     "hesaba",
     "kimlik",
-    "kimliğ",
     "kimliği",
     "kimliğin",
     "kimliğiniz",
     "tc",
     "iban",
+    "ıban",
     "fatura",
     "faturası",
     "faturamız",

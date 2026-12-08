@@ -58,7 +58,7 @@ pub(super) fn read(
         }
         let source_end = tokens[end].range.end - usize::from(tokens[end].text.ends_with('.'));
         return Ok(Some(IdentifierMatch {
-            attempt: (Ok(Value::IdentifierDigits(joined, false)), end),
+            attempt: (Ok(Value::IdentifierDigits(joined)), end),
             source_end,
         }));
     }
@@ -67,10 +67,7 @@ pub(super) fn read(
     }
     if (MIN_DIGITS..=MAX_DIGITS).contains(&digits_only.len()) {
         return Ok(Some(IdentifierMatch {
-            attempt: (
-                Ok(Value::IdentifierDigits(digits_only.to_owned(), false)),
-                index,
-            ),
+            attempt: (Ok(Value::IdentifierDigits(digits_only.to_owned())), index),
             source_end: token.range.end - usize::from(period),
         }));
     }
