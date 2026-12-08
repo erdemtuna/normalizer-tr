@@ -5,6 +5,8 @@
   {"id": "identifier-five-digit-code", "class": "mixed", "text": "Kod 12345", "expected": "Kod bir iki üç dört beş"},
   {"id": "identifier-leading-zero", "class": "mixed", "text": "Müşteri numaranız 004512", "expected": "Müşteri numaranız sıfır sıfır dört beş bir iki"},
   {"id": "identifier-sentence-period", "class": "mixed", "text": "Kod 7340 1129 58. 42", "expected": "Kod yedi üç dört sıfır bir bir iki dokuz beş sekiz. kırk iki"},
+  {"id": "identifier-single-period", "class": "mixed", "text": "PIN 1234. 42", "expected": "PIN bir iki üç dört. kırk iki"},
+  {"id": "identifier-two-group-run", "class": "mixed", "text": "Kod 1234 5678", "expected": "Kod bin iki yüz otuz dört beş bin altı yüz yetmiş sekiz"},
   {"id": "identifier-quantity-owner", "class": "mixed", "text": "Kod 250000 TL", "expected": "Kod iki yüz elli bin Türk lirası"},
   {"id": "identifier-quantity-guard", "class": "mixed", "text": "Müşteri sayısı 25000 oldu.", "expected": "Müşteri sayısı yirmi beş bin oldu."}
 ]

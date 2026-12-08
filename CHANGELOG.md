@@ -90,9 +90,13 @@ Platform requirements are in the [README](README.md) and
   `Kod 12345` reads `bir iki üç dört beş`, and `Başvuru numaranız 20261114`
   reads `iki sıfır iki altı bir bir bir dört`. Generic words such as `kart`,
   `müşteri` and `ürün` do not establish identifier intent. A quantity owner wins
-  (`Kart 250000 TL`, `Ürün 123456 kg'ye`), space grouping of one amount stays a
-  value (`1 234 567`), and an uncued telephone shape keeps its number reading
-  (`532 123 45 67`). Leading zeroes are primary in explicit identifier context:
+  (`Kart 250000 TL`, `Ürün 123456 kg'ye`), including unsupported unit surfaces
+  and compounds (`Kod 123456 oz`, `Kod 123456 / 7`), space grouping of one
+  amount stays a value (`1 234 567`), and an uncued telephone shape keeps its
+  number reading (`532 123 45 67`). A terminal period stays outside the Digits
+  claim and ends both single and grouped codes, so `PIN 1234. 42` and
+  `Kod 7340 1129 58. 42` keep the identifier and leave the period as
+  punctuation. Leading zeroes are primary in explicit identifier context:
   `Müşteri numaranız 004512` now resolves under Preserve and Reject and the
   former issue/fallback records disappear.
 

@@ -1,5 +1,6 @@
 //! Identifier digits: a cued number that a reader says one digit at a time.
-use super::super::scan::whitespace_between;
+use super::super::quantities;
+use super::super::scan::{spaced_compound, whitespace_between};
 use super::{Context, IdentifierMatch};
 use crate::{
     NormalizeError, WorkControl, classify::boundaries::quantity_tail, domain::lexicon,
@@ -28,37 +29,49 @@ pub(super) fn read(
     let tokens = ctx.tokens;
     let token = tokens[index];
     let source = token.text;
+    if !source.bytes().any(|byte| byte.is_ascii_digit()) {
+        return Ok(None);
+    }
     if split_suffix(source).is_some_and(|(_, ending)| ending.is_some()) {
         return Ok(None);
     }
     let Some((digits_only, period)) = numbers(source) else {
         return Ok(None);
     };
-    if !cue_precedes(ctx, index) {
+    let grouped = !period
+        && tokens.get(index + 1).is_some_and(|next| {
+            group(next.text).is_some()
+                && whitespace_between(text, token.range.end, next.range.start)
+        });
+    if digits_only.len() < MIN_DIGITS && !grouped {
         return Ok(None);
     }
-    let grouped = tokens.get(index + 1).is_some_and(|next| {
-        group(next.text).is_some() && whitespace_between(text, token.range.end, next.range.start)
-    });
+    if !cue_precedes(ctx, index) || owner_claims(ctx, index) {
+        return Ok(None);
+    }
     if grouped {
-        let Some((end, joined, period)) = run(ctx, index, control)? else {
+        let Some((end, joined, _)) = run(ctx, index, control)? else {
             return Ok(None);
         };
         if quantity_follows(ctx, end) {
             return Ok(None);
         }
+        let source_end = tokens[end].range.end - usize::from(tokens[end].text.ends_with('.'));
         return Ok(Some(IdentifierMatch {
-            attempt: (Ok(Value::IdentifierDigits(joined, period)), end),
-            source_end: tokens[end].range.end,
+            attempt: (Ok(Value::IdentifierDigits(joined, false)), end),
+            source_end,
         }));
     }
-    if (MIN_DIGITS..=MAX_DIGITS).contains(&digits_only.len()) && !quantity_follows(ctx, index) {
+    if interior_group_start(ctx, index) {
+        return Ok(None);
+    }
+    if (MIN_DIGITS..=MAX_DIGITS).contains(&digits_only.len()) {
         return Ok(Some(IdentifierMatch {
             attempt: (
-                Ok(Value::IdentifierDigits(digits_only.to_owned(), period)),
+                Ok(Value::IdentifierDigits(digits_only.to_owned(), false)),
                 index,
             ),
-            source_end: token.range.end,
+            source_end: token.range.end - usize::from(period),
         }));
     }
     Ok(None)
@@ -91,6 +104,25 @@ fn cue_precedes(ctx: &Context<'_>, index: usize) -> bool {
         }
     }
     false
+}
+
+/// A following quantity, measurement or compound owns the whole source, so the
+/// digit reading must not claim its number first.
+fn owner_claims(ctx: &Context<'_>, index: usize) -> bool {
+    quantities::read(ctx, index).is_some()
+        || spaced_compound(ctx.text, ctx.tokens, index).is_some()
+        || quantity_follows(ctx, index)
+}
+
+/// A token that continues a group already started before it, unless the
+/// previous group ends the sentence. This keeps `Kod 1234 5678` from certifying
+/// its second group after the run itself was rejected.
+fn interior_group_start(ctx: &Context<'_>, index: usize) -> bool {
+    index.checked_sub(1).is_some_and(|previous| {
+        let previous = ctx.tokens[previous];
+        group(previous.text).is_some_and(|(_, period)| !period)
+            && whitespace_between(ctx.text, previous.range.end, ctx.tokens[index].range.start)
+    })
 }
 
 /// All digits, after a sentence period, at any length.
@@ -126,10 +158,7 @@ fn run(
     if group(tokens[index].text).is_none() {
         return Ok(None);
     }
-    if index > 0
-        && group(tokens[index - 1].text).is_some()
-        && whitespace_between(text, tokens[index - 1].range.end, tokens[index].range.start)
-    {
+    if interior_group_start(ctx, index) {
         return Ok(None);
     }
     let mut cursor = index;

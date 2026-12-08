@@ -57,10 +57,18 @@ as `kart`, `müşteri` and `ürün` do not establish identifier intent.
 
 A quantity owner wins even when a cue is nearby: `Kart 250000 TL` stays money,
 `Ürün 123456 kg'ye` stays one invalid quantity owner over `[7,19)`, and
-`7340 1129 58 TL` stays one invalid amount. The space grouping of one amount
-(`1 234 567`) and an uncued telephone shape (`532 123 45 67`) keep their
-readings. A trailing sentence period stays outside the digits and ends a
-grouped run, so `Kod 7340 1129 58. 42` reads the code and then `kırk iki`.
+`7340 1129 58 TL` stays one invalid amount. The same admission covers
+unsupported unit surfaces and compounds, so `Kod 123456 oz`, `Kod 123456 cm^2`
+and `Kod 123456 / 7` each keep one unsupported owner instead of splitting the
+number into Digits. The space grouping of one amount (`1 234 567`) and an
+uncued telephone shape (`532 123 45 67`) keep their readings.
+
+A trailing sentence period stays outside the Digits claim and ends both a
+single code and a grouped run. `PIN 1234. 42` claims `[4,8)`, and
+`Kod 7340 1129 58. 42` claims `[4,16)`; the period remains punctuation. The
+following independent number does not invalidate the identifier, and a
+rejected two-group run such as `Kod 1234 5678` does not certify its suffix as
+a standalone code.
 
 In an explicit identifier context, leading zeroes are primary readings:
 `Müşteri numaranız 004512` reads `sıfır sıfır dört beş bir iki` under Preserve,

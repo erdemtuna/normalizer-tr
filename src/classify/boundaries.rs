@@ -56,7 +56,11 @@ impl<'a> Boundaries<'a> {
     ) -> Result<Claim, NormalizeError> {
         let mut claim = self.claim(start, end)?;
         if source_end < claim.range.end {
-            return Err(NormalizeError::Internal);
+            if source_end + 1 != claim.range.end || !self.tokens[end].text.ends_with('.') {
+                return Err(NormalizeError::Internal);
+            }
+            claim.range.end = source_end;
+            return Ok(claim);
         }
         if source_end > claim.range.end {
             let next = self.next_at(source_end);
