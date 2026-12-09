@@ -1028,6 +1028,125 @@ fn generic_account_and_invoice_words_do_not_imply_identifier_digits() {
 }
 
 #[test]
+fn identifier_digits_need_an_explicit_field_word() {
+    let normalizer = Normalizer::new().unwrap();
+    // A generic domain noun does not certify a code. The word that sits in
+    // front of the number keeps its value reading, so an amount stays an amount.
+    for (input, expected, number) in [
+        (
+            "Başvuru ücretiniz 250000",
+            "Başvuru ücretiniz iki yüz elli bin",
+            SourceRange::new(20, 26),
+        ),
+        (
+            "Başvuru ücretiniz: 250000",
+            "Başvuru ücretiniz: iki yüz elli bin",
+            SourceRange::new(21, 27),
+        ),
+        (
+            "Poliçe priminiz 250000",
+            "Poliçe priminiz iki yüz elli bin",
+            SourceRange::new(17, 23),
+        ),
+        (
+            "Başvuru sayınız 250000",
+            "Başvuru sayınız iki yüz elli bin",
+            SourceRange::new(19, 25),
+        ),
+        (
+            "Abone bedeliniz 250000",
+            "Abone bedeliniz iki yüz elli bin",
+            SourceRange::new(16, 22),
+        ),
+        (
+            "Poliçe 20261114",
+            "Poliçe yirmi milyon iki yüz altmış bir bin yüz on dört",
+            SourceRange::new(8, 16),
+        ),
+        (
+            "Başvuru 20261114",
+            "Başvuru yirmi milyon iki yüz altmış bir bin yüz on dört",
+            SourceRange::new(9, 17),
+        ),
+    ] {
+        for policy in [
+            AmbiguityPolicy::Preserve,
+            AmbiguityPolicy::Reject,
+            AmbiguityPolicy::Fallback,
+        ] {
+            let result = normalizer
+                .normalize(
+                    input,
+                    &NormalizeOptions {
+                        ambiguity_policy: policy,
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            assert_eq!(result.normalized_text(), expected, "{input} {policy:?}");
+            assert!(
+                result.complete() && result.issues().is_empty() && result.fallbacks().is_empty(),
+                "{input} {policy:?}"
+            );
+            assert!(
+                !result
+                    .segments()
+                    .iter()
+                    .any(|segment| segment.kind() == SegmentKind::Digits),
+                "{input} {policy:?}"
+            );
+            let value = result
+                .segments()
+                .iter()
+                .find(|segment| segment.range() == number)
+                .expect("the number keeps one segment");
+            assert_eq!(value.kind(), SegmentKind::Cardinal, "{input} {policy:?}");
+        }
+    }
+    // An explicit field word keeps the digit reading.
+    for (input, expected, digits) in [
+        (
+            "Hesap numaranız 123456",
+            "Hesap numaranız bir iki üç dört beş altı",
+            SourceRange::new(17, 23),
+        ),
+        (
+            "Hesap kodunuz 118734",
+            "Hesap kodunuz bir bir sekiz yedi üç dört",
+            SourceRange::new(14, 20),
+        ),
+        ("PIN 1234", "PIN bir iki üç dört", SourceRange::new(4, 8)),
+    ] {
+        for policy in [
+            AmbiguityPolicy::Preserve,
+            AmbiguityPolicy::Reject,
+            AmbiguityPolicy::Fallback,
+        ] {
+            let result = normalizer
+                .normalize(
+                    input,
+                    &NormalizeOptions {
+                        ambiguity_policy: policy,
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            assert_eq!(result.normalized_text(), expected, "{input} {policy:?}");
+            assert!(
+                result.complete() && result.issues().is_empty() && result.fallbacks().is_empty(),
+                "{input} {policy:?}"
+            );
+            let segment = result
+                .segments()
+                .iter()
+                .find(|segment| segment.range() == digits)
+                .expect("the code has one segment");
+            assert_eq!(segment.kind(), SegmentKind::Digits, "{input} {policy:?}");
+        }
+    }
+}
+
+#[test]
 fn a_between_phrase_selects_ile_for_a_clock_range() {
     let normalizer = Normalizer::new().unwrap();
     for (input, expected) in [

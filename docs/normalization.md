@@ -52,14 +52,21 @@ code of four to 32 digits or three to eight written groups of four:
   dokuz beş sekiz`. A run holds three to eight groups and at most 32 digits,
   and every group but the last has four digits.
 
-The cue list is closed: `numara`, `kod`, `pin`, `şifre`, `takip`, `kimlik`,
-`referans`, `poliçe`, `başvuru`, `barkod`, `abone`, `sicil`, `dosya`, `plaka`,
-`posta` and the endings they carry there. Generic words such
-as `kart`, `müşteri` and `ürün` do not establish identifier intent. A generic
-account or invoice noun is not a cue by itself either: `Hesap numaranız 123456`
-and `Hesap kodunuz 118734` read digit by digit, while `Hesabınıza 1234
-yatırıldı.`, `Fatura tutarınız 250000` and `Hesap bakiyeniz 250000` keep their
-amount readings.
+The cue list is closed and holds explicit number, code and account fields:
+`numara`, `kod`, `no`, `pin`, `şifre`, `kimlik`, `tc`, `iban`, `referans`,
+`seri`, `barkod`, `sicil`, `dosya`, `plaka` and the endings they carry there.
+Generic words such as `kart`, `müşteri` and `ürün` do not establish identifier
+intent. A generic account or invoice noun is not a cue by itself either:
+`Hesap numaranız 123456` and `Hesap kodunuz 118734` read digit by digit, while
+`Hesabınıza 1234 yatırıldı.`, `Fatura tutarınız 250000` and `Hesap bakiyeniz
+250000` keep their amount readings. The same rule covers the generic domain
+nouns `başvuru`, `poliçe`, `abone`, `takip` and `posta`: they support a nearby
+explicit field (`Başvuru numaranız 20261114`, `Kargo takip numaranız 7340 1129
+58`) but they do not certify a code on their own. `Başvuru 20261114` and
+`Poliçe 20261114` read as cardinals, and `Başvuru ücretiniz 250000`,
+`Poliçe priminiz 250000`, `Başvuru sayınız 250000` and `Abone bedeliniz 250000`
+keep the amount reading because the word in front of the number names a
+quantity.
 
 A quantity owner wins even when a cue is nearby: `Kart 250000 TL` stays money,
 `Ürün 123456 kg'ye` stays one invalid quantity owner over `[7,19)`, and

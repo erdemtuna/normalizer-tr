@@ -93,6 +93,12 @@ Platform requirements are in the [README](README.md) and
   `müşteri` and `ürün` do not establish identifier intent; a bare account or
   invoice noun is not a cue either, so `Hesabınıza 1234 yatırıldı.`,
   `Fatura tutarınız 250000` and `Hesap bakiyeniz 250000` keep amount readings.
+  The generic domain nouns `başvuru`, `poliçe`, `abone`, `takip` and `posta`
+  work the same way: they support an explicit field
+  (`Başvuru numaranız 20261114`) but do not certify a code, so
+  `Poliçe 20261114` stays a cardinal and `Başvuru ücretiniz 250000`,
+  `Poliçe priminiz 250000`, `Başvuru sayınız 250000` and
+  `Abone bedeliniz 250000` keep the amount reading.
   A quantity owner wins (`Kart 250000 TL`, `Ürün 123456 kg'ye`), including
   unsupported unit surfaces and compounds (`Kod 123456 oz`, `Kod 123456 / 7`),
   and the grouped path checks its terminal group the same way

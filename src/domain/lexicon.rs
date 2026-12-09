@@ -200,11 +200,14 @@ pub(crate) const ORDINAL_NOUNS: &[&str] = &[
 ];
 
 /// Reviewed words that mark the number after them as an identifier, written with
-/// the endings they carry there: `numaranız`, `poliçe numaranız`, `hesap kodunuz`.
+/// the endings they carry there: `numaranız`, `hesap kodunuz`, `PIN`.
 ///
 /// The list is closed, like the ordinal cue list: a digit string is a value
-/// unless a reader wrote one of these words in front of it. Generic account and
-/// invoice nouns are not cues on their own; the explicit number/code word is.
+/// unless a reader wrote one of these words in front of it. Only an explicit
+/// number, code or account field is a cue. A generic domain noun (`başvuru`,
+/// `poliçe`, `abone`, `takip`, `posta`) supports such a field but does not
+/// establish identifier intent on its own: `Başvuru numaranız 20261114` reads
+/// digit by digit, while `Başvuru ücretiniz 250000` stays an amount.
 pub(crate) const IDENTIFIER_CUES: &[&str] = &[
     "numara",
     "numaram",
@@ -226,7 +229,6 @@ pub(crate) const IDENTIFIER_CUES: &[&str] = &[
     "kodunuz",
     "kodunu",
     "koda",
-    "takip",
     "kimlik",
     "kimliği",
     "kimliğin",
@@ -245,24 +247,10 @@ pub(crate) const IDENTIFIER_CUES: &[&str] = &[
     "şifresi",
     "pin",
     "pın",
-    "poliçe",
-    "poliçem",
-    "poliçemiz",
-    "poliçen",
-    "poliçeniz",
-    "poliçesi",
-    "başvuru",
-    "başvurum",
-    "başvurumuz",
-    "başvurun",
-    "başvurunuz",
-    "başvurusu",
     "barkod",
-    "abone",
     "sicil",
     "dosya",
     "plaka",
-    "posta",
 ];
 
 /// Words that name a quantity, so the number after them is a value even when an

@@ -12,5 +12,8 @@
   {"id": "identifier-single-period", "class": "mixed", "text": "PIN 1234. 42", "expected": "PIN bir iki üç dört. kırk iki"},
   {"id": "identifier-two-group-run", "class": "mixed", "text": "Kod 1234 5678", "expected": "Kod bin iki yüz otuz dört beş bin altı yüz yetmiş sekiz"},
   {"id": "identifier-quantity-owner", "class": "mixed", "text": "Kod 250000 TL", "expected": "Kod iki yüz elli bin Türk lirası"},
-  {"id": "identifier-quantity-guard", "class": "mixed", "text": "Müşteri sayısı 25000 oldu.", "expected": "Müşteri sayısı yirmi beş bin oldu."}
+  {"id": "identifier-quantity-guard", "class": "mixed", "text": "Müşteri sayısı 25000 oldu.", "expected": "Müşteri sayısı yirmi beş bin oldu."},
+  {"id": "identifier-inflected-quantity-amount", "class": "mixed", "text": "Başvuru ücretiniz 250000", "expected": "Başvuru ücretiniz iki yüz elli bin"},
+  {"id": "identifier-inflected-quantity-amount-colon", "class": "mixed", "text": "Başvuru ücretiniz: 250000", "expected": "Başvuru ücretiniz: iki yüz elli bin"},
+  {"id": "identifier-generic-noun-only", "class": "mixed", "text": "Poliçe 20261114", "expected": "Poliçe yirmi milyon iki yüz altmış bir bin yüz on dört"}
 ]
