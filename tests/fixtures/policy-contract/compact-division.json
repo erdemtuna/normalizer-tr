@@ -1,5 +1,8 @@
 [
   {"id": "compact-division", "class": "expression", "text": "1/4", "expected": "bir bölü dört"},
   {"id": "compact-division-suffix", "class": "expression", "text": "3/4'ten", "expected": "üç bölü dörtten"},
-  {"id": "compact-division-spaced-unchanged", "class": "expression", "text": "3 / 4", "category": "Unsupported", "fallback": "üç eğik çizgi dört", "fallback_class": "Expression", "strategy": "Literal"}
+  {"id": "compact-division-spaced-unchanged", "class": "expression", "text": "3 / 4", "category": "Unsupported", "fallback": "üç eğik çizgi dört", "fallback_class": "Expression", "strategy": "Literal"},
+  {"id": "compact-division-attached-address-neighbour", "class": "expression", "text": "adres: No:12/4 3/4", "expected": "adres: bina numarası on iki, daire numarası dört üç bölü dört"},
+  {"id": "compact-division-spaced-address-neighbour", "class": "expression", "text": "adres: No: 12/4 3/4", "expected": "adres: bina numarası on iki, daire numarası dört üç bölü dört"},
+  {"id": "compact-division-accepted-hint-neighbour", "class": "expression", "text": "/12 3/4", "hint": {"kind": "digits", "start": 0, "end": 3}, "expected": "bir iki üç bölü dört"}
 ]

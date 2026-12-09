@@ -58,6 +58,9 @@ pub(crate) fn collect(
     let mut candidates = Vec::new();
     let mut index = 0;
     let mut hint_index = 0;
+    // A settled owner (address field, accepted hint, resolved reading) ends the
+    // slash chain when it is behind the division that follows it.
+    let mut settled_end = 0;
     while index < tokens.len() {
         control.check()?;
         let address = if address_fields
@@ -81,6 +84,7 @@ pub(crate) fn collect(
         let ctx = Context {
             text: &text[..source_end],
             tokens: &tokens[..end],
+            settled_end,
         };
         let detected = address.as_ref().map(|field| Claim {
             range: field.range,
@@ -104,6 +108,7 @@ pub(crate) fn collect(
             let value =
                 readers::hint(text, hint.kind, following_ile).ok_or(NormalizeError::InvalidHint)?;
             index = claim.next;
+            settled_end = claim.range.end;
             push(&mut candidates, claim, Reading::Resolved(value))?;
             hint_index += 1;
             continue;
@@ -119,6 +124,7 @@ pub(crate) fn collect(
                 return Err(NormalizeError::InvalidHint);
             }
             index = bounds.next_at(field.range.end);
+            settled_end = field.range.end;
             push(
                 &mut candidates,
                 Claim {
@@ -132,6 +138,9 @@ pub(crate) fn collect(
                 return Err(NormalizeError::InvalidHint);
             }
             index = claim.next;
+            if matches!(&reading, Reading::Resolved(_)) {
+                settled_end = claim.range.end;
+            }
             push(&mut candidates, claim, reading)?;
         } else {
             index += 1;

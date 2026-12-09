@@ -202,7 +202,14 @@ protected identifier such as `/AB12` does not veto a neighbouring pair in
 either direction: `/AB12 3/4` and `3/4 /AB12` read the division. Dates keep
 temporal ownership and are not slash-chain fragments: `2026/12/31 3/4` and
 `3/4 2026/12/31` read both, including when a Date hint selects an ambiguous
-date. Addresses and electronic addresses keep their own slash rules.
+date. Addresses and electronic addresses keep their own slash rules. A source
+range that another owner has already claimed is not slash context either, so
+the attached and the spaced address field read the same pair after them:
+`adres: No:12/4 3/4` and `adres: No: 12/4 3/4` both end with `üç bölü dört`,
+and an accepted Digits hint does not veto the pair that follows it
+(`/12 3/4` with a hint on `/12` reads `bir iki üç bölü dört`). An unresolved
+numeric fragment is not a claimed owner, so `1/ 3/4` stays one malformed
+chain.
 
 Numeric-only chains use exact numbers. A count-quantity chain contains one
 approved money, measurement or rate operand and otherwise nonnegative integer

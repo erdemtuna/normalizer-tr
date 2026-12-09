@@ -9,6 +9,12 @@ Platform requirements are in the [README](README.md) and
 
 ### Behavior changes
 
+- A claimed source owner no longer vetoes the compact division that follows
+  it, so the attached and the spaced address field read the same pair:
+  `adres: No: 12/4 3/4` now reads `... daire numarası dört üç bölü dört`
+  where it returned `InvalidExpression` over `[16,19)` in Preserve and Reject.
+  An accepted Digits hint behaves the same way (`/12 3/4`). An unresolved
+  numeric fragment still joins the chain, so `1/ 3/4` is unchanged.
 - Read a bare degree sign after a number as the unit `derece`: `90°` ->
   `doksan derece`, `30°'dir` -> `otuz derecedir`. These were unresolved and
   Fallback read `derece işareti`. `°C` is unchanged, other degree labels

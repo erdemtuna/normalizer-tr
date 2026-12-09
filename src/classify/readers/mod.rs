@@ -31,6 +31,10 @@ pub(super) type Attempt = (Result<Value, IssueCategory>, usize);
 pub(super) struct Context<'a> {
     pub(super) text: &'a str,
     pub(super) tokens: &'a [Token<'a>],
+    /// Source end of the last settled claim. A token inside a settled claim is
+    /// not unresolved slash context: the address `No: 12/4` must not veto the
+    /// independent `3/4` that follows it.
+    pub(super) settled_end: usize,
 }
 
 impl Context<'_> {
@@ -296,6 +300,7 @@ fn division(ctx: &Context<'_>, index: usize) -> Option<super::Reading> {
     let leading = index
         .checked_sub(1)
         .and_then(|previous| ctx.tokens.get(previous))
+        .filter(|previous| previous.range.start >= ctx.settled_end)
         .is_some_and(|previous| {
             slash_fragment(previous.text) && same_expression(previous.range.end, token.range.start)
         });

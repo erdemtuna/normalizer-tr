@@ -738,3 +738,94 @@ fn numeric_fragments_join_the_chain_but_protected_owners_do_not() {
         )]
     );
 }
+
+#[test]
+fn the_same_pair_reads_after_an_attached_and_a_spaced_address_field() {
+    let n = Normalizer::new().unwrap();
+    let expected = "adres: bina numarası on iki, daire numarası dört üç bölü dört";
+    for source in ["adres: No:12/4 3/4", "adres: No: 12/4 3/4"] {
+        for policy in [
+            AmbiguityPolicy::Preserve,
+            AmbiguityPolicy::Reject,
+            AmbiguityPolicy::Fallback,
+        ] {
+            let r = n.normalize(source, &options(policy)).unwrap();
+            assert_eq!(r.normalized_text(), expected, "{source} {policy:?}");
+            assert!(
+                r.complete() && r.issues().is_empty() && r.fallbacks().is_empty(),
+                "{source} {policy:?}"
+            );
+            let mut cursor = 0;
+            for segment in r.segments() {
+                assert_eq!(segment.range().start(), cursor, "{source}");
+                cursor = segment.range().end();
+                assert!(source.is_char_boundary(cursor), "{source}");
+            }
+            assert_eq!(cursor, source.len(), "{source}");
+        }
+    }
+}
+
+#[test]
+fn an_accepted_disjoint_hint_does_not_veto_the_pair_after_it() {
+    let n = Normalizer::new().unwrap();
+    let source = "/12 3/4";
+    for policy in [
+        AmbiguityPolicy::Preserve,
+        AmbiguityPolicy::Reject,
+        AmbiguityPolicy::Fallback,
+    ] {
+        let mut options = options(policy);
+        options
+            .hints
+            .push(Hint::new(SourceRange::new(0, 3), HintKind::Digits));
+        let r = n.normalize(source, &options).unwrap();
+        assert_eq!(r.normalized_text(), "bir iki üç bölü dört", "{policy:?}");
+        assert!(
+            r.complete() && r.issues().is_empty() && r.fallbacks().is_empty(),
+            "{policy:?}"
+        );
+    }
+}
+
+#[test]
+fn an_unresolved_numeric_fragment_still_joins_the_chain() {
+    let n = Normalizer::new().unwrap();
+    let source = "1/ 3/4";
+    let preserve = n
+        .normalize(source, &options(AmbiguityPolicy::Preserve))
+        .unwrap();
+    assert_eq!(preserve.normalized_text(), source);
+    assert!(!preserve.complete());
+    assert_eq!(
+        preserve
+            .issues()
+            .iter()
+            .map(|issue| (issue.range(), issue.category()))
+            .collect::<Vec<_>>(),
+        [
+            (SourceRange::new(0, 2), IssueCategory::InvalidExpression),
+            (SourceRange::new(3, 6), IssueCategory::InvalidExpression),
+        ]
+    );
+    assert_eq!(
+        n.normalize(source, &options(AmbiguityPolicy::Reject)),
+        Err(NormalizeError::Unresolved(preserve.issues().to_vec()))
+    );
+    let fallback = n
+        .normalize(source, &options(AmbiguityPolicy::Fallback))
+        .unwrap();
+    assert_eq!(
+        fallback.normalized_text(),
+        "bir eğik çizgi üç eğik çizgi dört"
+    );
+    assert!(fallback.complete() && fallback.issues().is_empty());
+    assert_eq!(
+        fallback
+            .fallbacks()
+            .iter()
+            .map(|record| record.range())
+            .collect::<Vec<_>>(),
+        [SourceRange::new(0, 2), SourceRange::new(3, 6)]
+    );
+}
