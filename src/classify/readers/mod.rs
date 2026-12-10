@@ -28,6 +28,22 @@ use crate::{
 
 pub(super) type Attempt = (Result<Value, IssueCategory>, usize);
 
+pub(super) struct BlockedDivision<'a> {
+    text: &'a str,
+    range: SourceRange,
+    continuation: SourceRange,
+}
+
+impl BlockedDivision<'_> {
+    pub(super) fn resolve(self, accepted: SourceRange) -> Option<super::Reading> {
+        (accepted.start >= self.range.end
+            && accepted.start <= self.continuation.start
+            && accepted.end >= self.continuation.end)
+            .then(|| division_value(self.text, self.range))
+            .flatten()
+    }
+}
+
 pub(super) struct Context<'a> {
     pub(super) text: &'a str,
     pub(super) tokens: &'a [Token<'a>],
@@ -84,13 +100,14 @@ pub(super) fn hint(text: &str, kind: HintKind, following_ile: bool) -> Option<Va
 }
 
 /// Fixed precedence. Some(Err) seals a matched invalid span; only None continues.
-pub(super) fn read(
-    ctx: &Context<'_>,
+pub(super) fn read<'a>(
+    ctx: &Context<'a>,
     index: usize,
     bounds: &Boundaries<'_>,
     control: &WorkControl,
+    blocked_division: Option<&mut Option<BlockedDivision<'a>>>,
 ) -> Result<Option<(super::Reading, Claim)>, NormalizeError> {
-    let reading = existing(ctx, index, bounds, control)?;
+    let reading = existing(ctx, index, bounds, control, blocked_division)?;
     let eligible = match &reading {
         None => true,
         Some((super::Reading::Unresolved(finding), claim)) => {
@@ -117,11 +134,12 @@ pub(super) fn read(
     Ok(reading)
 }
 
-fn existing(
-    ctx: &Context<'_>,
+fn existing<'a>(
+    ctx: &Context<'a>,
     index: usize,
     bounds: &Boundaries<'_>,
     control: &WorkControl,
+    blocked_division: Option<&mut Option<BlockedDivision<'a>>>,
 ) -> Result<Option<(super::Reading, Claim)>, NormalizeError> {
     let claim = |(reading, end): (super::Reading, usize)| {
         bounds.claim(index, end).map(|claim| (reading, claim))
@@ -219,7 +237,7 @@ fn existing(
             unsupported_quantity(ctx, index)
                 .map(|attempt| annotate(attempt, FallbackClass::Quantity))
         })
-        .or_else(|| token(ctx, index).map(|reading| (reading, index)))
+        .or_else(|| token(ctx, index, blocked_division).map(|reading| (reading, index)))
         .map(claim)
         .transpose()
 }
@@ -258,7 +276,11 @@ fn unsupported_quantity(ctx: &Context<'_>, index: usize) -> Option<Attempt> {
     None
 }
 
-fn token(ctx: &Context<'_>, index: usize) -> Option<super::Reading> {
+fn token<'a>(
+    ctx: &Context<'a>,
+    index: usize,
+    blocked_division: Option<&mut Option<BlockedDivision<'a>>>,
+) -> Option<super::Reading> {
     let token = ctx.tokens[index];
     let unresolved = |class, category| {
         super::Reading::Unresolved(UnresolvedFinding::unresolved(token.text, class, category))
@@ -277,7 +299,7 @@ fn token(ctx: &Context<'_>, index: usize) -> Option<super::Reading> {
                     token.text, class, failure,
                 )),
             })
-            .or_else(|| division(ctx, index))
+            .or_else(|| division(ctx, index, blocked_division))
             .or_else(|| Some(automatic_number(token.text)));
     }
     if token.text.starts_with('%') || token.text.chars().any(char::is_numeric) {
@@ -290,11 +312,15 @@ fn token(ctx: &Context<'_>, index: usize) -> Option<super::Reading> {
 /// reduced or reordered into a fraction. Leading zeroes stay with date-shaped notation.
 /// A slash next to the pair in the same source expression belongs to a longer malformed
 /// chain, so it stays unresolved; punctuation starts an independent expression.
-fn division(ctx: &Context<'_>, index: usize) -> Option<super::Reading> {
+fn division<'a>(
+    ctx: &Context<'a>,
+    index: usize,
+    blocked: Option<&mut Option<BlockedDivision<'a>>>,
+) -> Option<super::Reading> {
     let token = ctx.tokens[index];
     let same_expression =
         |from: usize, to: usize| ctx.text[from..to].chars().all(char::is_whitespace);
-    let continuations = ctx.tokens.get(index + 1).is_some_and(|next| {
+    let continuation = ctx.tokens.get(index + 1).filter(|next| {
         slash_fragment(next.text) && same_expression(token.range.end, next.range.start)
     });
     let leading = index
@@ -304,10 +330,26 @@ fn division(ctx: &Context<'_>, index: usize) -> Option<super::Reading> {
         .is_some_and(|previous| {
             slash_fragment(previous.text) && same_expression(previous.range.end, token.range.start)
         });
-    if continuations || leading {
+    if leading {
         return None;
     }
-    let (dividend, divisor) = token.text.split_once('/')?;
+    if let Some(next) = continuation {
+        // The original left boundary is clear. Only a subsequently admitted
+        // owner of this exact right neighbour may remove its slash veto.
+        if let Some(blocked) = blocked {
+            *blocked = Some(BlockedDivision {
+                text: token.text,
+                range: token.range,
+                continuation: next.range,
+            });
+        }
+        return None;
+    }
+    division_value(token.text, token.range)
+}
+
+fn division_value(text: &str, range: SourceRange) -> Option<super::Reading> {
+    let (dividend, divisor) = text.split_once('/')?;
     let plain = |digits: &str| {
         !digits.is_empty()
             && digits.len() <= 15
@@ -322,7 +364,7 @@ fn division(ctx: &Context<'_>, index: usize) -> Option<super::Reading> {
     if divisor.kind() != SegmentKind::Cardinal {
         return None;
     }
-    let start = token.range.start;
+    let start = range.start;
     let slash = start + dividend.len();
     let component = |from, to, value| Component {
         range: SourceRange::new(from, to),
@@ -344,7 +386,7 @@ fn division(ctx: &Context<'_>, index: usize) -> Option<super::Reading> {
                     text: " bölü ".to_owned(),
                 },
             ),
-            component(slash + 1, token.range.end, ComponentValue::Numeric(divisor)),
+            component(slash + 1, range.end, ComponentValue::Numeric(divisor)),
         ],
     })))
 }

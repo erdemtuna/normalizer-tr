@@ -7,7 +7,7 @@ mod symbols;
 mod temporal;
 
 use crate::{
-    Hint, LimitKind, MAX_CANDIDATES, NormalizeError, SourceRange, WorkControl,
+    Hint, HintKind, LimitKind, MAX_CANDIDATES, NormalizeError, SourceRange, WorkControl,
     resources::Resources, source_map::SourceMap,
 };
 use boundaries::{Boundaries, Claim, overlaps_hint};
@@ -55,14 +55,16 @@ pub(crate) fn collect(
             (field, start)
         })
         .peekable();
-    let mut candidates = Vec::new();
+    let mut candidates: Vec<Candidate> = Vec::new();
     let mut index = 0;
     let mut hint_index = 0;
+    let mut blocked_division: Option<(usize, readers::BlockedDivision<'_>)> = None;
     // A settled owner (address field, accepted hint, resolved reading) ends the
     // slash chain when it is behind the division that follows it.
     let mut settled_end = 0;
     while index < tokens.len() {
         control.check()?;
+        let previous_division = blocked_division.take();
         let address = if address_fields
             .peek()
             .is_some_and(|(field, _)| field.range.start == tokens[index].range.start)
@@ -96,7 +98,7 @@ pub(crate) fn collect(
         {
             let detected = match detected {
                 Some(claim) => Some(claim),
-                None => readers::read(&ctx, index, &bounds, control)?.map(|(_, claim)| claim),
+                None => readers::read(&ctx, index, &bounds, control, None)?.map(|(_, claim)| claim),
             };
             let claim = bounds.hint_claim(*hint, detected.as_ref())?;
             let text = &text[claim.range.start..claim.range.end];
@@ -107,6 +109,15 @@ pub(crate) fn collect(
             );
             let value =
                 readers::hint(text, hint.kind, following_ile).ok_or(NormalizeError::InvalidHint)?;
+            if hint.kind == HintKind::Digits
+                && let Some((previous, blocked)) = previous_division
+                && let Some(reading) = blocked.resolve(claim.range)
+            {
+                candidates
+                    .get_mut(previous)
+                    .ok_or(NormalizeError::Internal)?
+                    .reading = reading;
+            }
             index = claim.next;
             settled_end = claim.range.end;
             push(&mut candidates, claim, Reading::Resolved(value))?;
@@ -119,6 +130,10 @@ pub(crate) fn collect(
         {
             return Err(NormalizeError::InvalidHint);
         }
+        let mut blocked = None;
+        let capture_division = hints
+            .get(hint_index)
+            .is_some_and(|hint| hint.kind == HintKind::Digits);
         if let Some(field) = address {
             if overlaps_hint(hints, field.range) {
                 return Err(NormalizeError::InvalidHint);
@@ -133,7 +148,13 @@ pub(crate) fn collect(
                 },
                 field.reading,
             )?;
-        } else if let Some((reading, claim)) = readers::read(&ctx, index, &bounds, control)? {
+        } else if let Some((reading, claim)) = readers::read(
+            &ctx,
+            index,
+            &bounds,
+            control,
+            capture_division.then_some(&mut blocked),
+        )? {
             if overlaps_hint(hints, claim.range) {
                 return Err(NormalizeError::InvalidHint);
             }
@@ -141,6 +162,7 @@ pub(crate) fn collect(
             if matches!(&reading, Reading::Resolved(_)) {
                 settled_end = claim.range.end;
             }
+            blocked_division = blocked.map(|blocked| (candidates.len(), blocked));
             push(&mut candidates, claim, reading)?;
         } else {
             index += 1;

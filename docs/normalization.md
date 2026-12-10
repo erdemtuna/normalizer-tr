@@ -265,7 +265,12 @@ range that another owner has already claimed is not slash context either, so
 the attached and the spaced address field read the same pair after them:
 `adres: No:12/4 3/4` and `adres: No: 12/4 3/4` both end with `üç bölü dört`,
 and an accepted Digits hint does not veto the pair that follows it
-(`/12 3/4` with a hint on `/12` reads `bir iki üç bölü dört`). An unresolved
+(`/12 3/4` with a hint on `/12` reads `bir iki üç bölü dört`). An accepted
+independent Digits hint also bounds the pair before it: `3/4 /12` with a
+hint on `/12` reads `üç bölü dört bir iki`, and `3/4 /12 5/6` reads both
+pairs. The hint keeps its own source range; partial or owner-cutting hints
+still fail with `InvalidHint`. This does not clear an unresolved numeric
+fragment on the other side of a pair. An unresolved
 numeric fragment is not a claimed owner, so `1/ 3/4` stays one malformed
 chain.
 

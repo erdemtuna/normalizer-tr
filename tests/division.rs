@@ -789,6 +789,207 @@ fn an_accepted_disjoint_hint_does_not_veto_the_pair_after_it() {
 }
 
 #[test]
+fn accepted_following_digits_hints_bound_only_their_own_source() {
+    let n = Normalizer::new().unwrap();
+    for (source, prefix, tail) in [
+        ("3/4 /12", "", ""),
+        ("3/4 /12 5/6", "", " beş bölü altı"),
+        ("ö 3/4 /12", "ö ", ""),
+        ("o\u{308} 3/4 /12", "o\u{308} ", ""),
+    ] {
+        let start = prefix.len();
+        let hint_range = SourceRange::new(start + 4, start + 7);
+        for policy in [
+            AmbiguityPolicy::Preserve,
+            AmbiguityPolicy::Reject,
+            AmbiguityPolicy::Fallback,
+        ] {
+            let r = n
+                .normalize(
+                    source,
+                    &NormalizeOptions {
+                        ambiguity_policy: policy,
+                        hints: vec![Hint::new(hint_range, HintKind::Digits)],
+                    },
+                )
+                .unwrap();
+            assert_eq!(
+                r.normalized_text(),
+                format!("{prefix}üç bölü dört bir iki{tail}")
+            );
+            assert!(r.complete() && r.issues().is_empty() && r.fallbacks().is_empty());
+            assert!(!r.fallback_used());
+            let parts: Vec<_> = r
+                .segments()
+                .iter()
+                .filter(|s| s.range().start() >= start && s.range().end() <= start + 7)
+                .map(|s| (s.range(), s.kind(), s.text(), s.rule_id()))
+                .collect();
+            assert_eq!(
+                parts,
+                [
+                    (
+                        SourceRange::new(start, start + 1),
+                        SegmentKind::Cardinal,
+                        "üç",
+                        "number"
+                    ),
+                    (
+                        SourceRange::new(start + 1, start + 2),
+                        SegmentKind::Symbol,
+                        " bölü ",
+                        "expression.division"
+                    ),
+                    (
+                        SourceRange::new(start + 2, start + 3),
+                        SegmentKind::Cardinal,
+                        "dört",
+                        "number"
+                    ),
+                    (
+                        SourceRange::new(start + 3, start + 4),
+                        SegmentKind::Verbatim,
+                        " ",
+                        "source.verbatim"
+                    ),
+                    (hint_range, SegmentKind::Digits, "bir iki", "digits.hint"),
+                ]
+            );
+            let mut cursor = 0;
+            for segment in r.segments() {
+                assert_eq!(segment.range().start(), cursor);
+                cursor = segment.range().end();
+                assert!(source.is_char_boundary(cursor));
+            }
+            assert_eq!(cursor, source.len());
+        }
+    }
+}
+
+#[test]
+fn following_hint_does_not_hide_cancellation_or_expired_deadlines() {
+    let n = Normalizer::new().unwrap();
+    for policy in [
+        AmbiguityPolicy::Preserve,
+        AmbiguityPolicy::Reject,
+        AmbiguityPolicy::Fallback,
+    ] {
+        let cancelled = normalizer_tr::WorkControl::default();
+        cancelled.cancel();
+        let expired = normalizer_tr::WorkControl::new(Some(std::time::Instant::now()));
+        for control in [cancelled, expired] {
+            assert_eq!(
+                n.normalize_controlled(
+                    "3/4 /12",
+                    &NormalizeOptions {
+                        ambiguity_policy: policy,
+                        hints: vec![Hint::new(SourceRange::new(4, 7), HintKind::Digits)],
+                    },
+                    &control
+                ),
+                Err(NormalizeError::Cancelled)
+            );
+        }
+    }
+}
+
+#[test]
+fn following_hints_do_not_bypass_admission_or_the_original_left_boundary() {
+    let n = Normalizer::new().unwrap();
+    for policy in [
+        AmbiguityPolicy::Preserve,
+        AmbiguityPolicy::Reject,
+        AmbiguityPolicy::Fallback,
+    ] {
+        for (source, start, end, kind) in [
+            ("3/4 /12", 5, 7, HintKind::Digits),
+            ("3/4 /12", 0, 1, HintKind::Digits),
+            ("3/4 /12", 4, 7, HintKind::Cardinal),
+            ("adres No:12/4 Daire:7", 9, 13, HintKind::Digits),
+            ("3/4 2026/12/31", 4, 8, HintKind::Digits),
+            ("3/4 /AB12", 7, 9, HintKind::Digits),
+        ] {
+            assert_eq!(
+                n.normalize(
+                    source,
+                    &NormalizeOptions {
+                        ambiguity_policy: policy,
+                        hints: vec![Hint::new(SourceRange::new(start, end), kind)],
+                    }
+                ),
+                Err(NormalizeError::InvalidHint),
+                "{source} {policy:?}"
+            );
+        }
+        let source = "1/ 3/4 /12";
+        let result = n.normalize(
+            source,
+            &NormalizeOptions {
+                ambiguity_policy: policy,
+                hints: vec![Hint::new(SourceRange::new(7, 10), HintKind::Digits)],
+            },
+        );
+        if policy == AmbiguityPolicy::Reject {
+            let Err(NormalizeError::Unresolved(issues)) = result else {
+                panic!("{result:?}")
+            };
+            assert_eq!(
+                issues
+                    .iter()
+                    .map(|i| (i.range(), i.category()))
+                    .collect::<Vec<_>>(),
+                [
+                    (SourceRange::new(0, 2), IssueCategory::InvalidExpression),
+                    (SourceRange::new(3, 6), IssueCategory::InvalidExpression),
+                ]
+            );
+        } else {
+            let r = result.unwrap();
+            assert_eq!(
+                r.normalized_text(),
+                if policy == AmbiguityPolicy::Fallback {
+                    "bir eğik çizgi üç eğik çizgi dört bir iki"
+                } else {
+                    "1/ 3/4 bir iki"
+                }
+            );
+            let ranges = [SourceRange::new(0, 2), SourceRange::new(3, 6)];
+            if policy == AmbiguityPolicy::Fallback {
+                assert!(r.complete() && r.issues().is_empty());
+                assert_eq!(
+                    r.fallbacks()
+                        .iter()
+                        .map(|f| (
+                            f.range(),
+                            f.attempted_class(),
+                            f.reason(),
+                            f.original_category(),
+                            f.strategy()
+                        ))
+                        .collect::<Vec<_>>(),
+                    ranges.map(|range| (
+                        range,
+                        FallbackClass::Number,
+                        normalizer_tr::FallbackReason::InvalidForm,
+                        Some(IssueCategory::InvalidExpression),
+                        normalizer_tr::FallbackStrategy::Literal
+                    ))
+                );
+            } else {
+                assert!(!r.complete() && r.fallbacks().is_empty());
+                assert_eq!(
+                    r.issues()
+                        .iter()
+                        .map(|i| (i.range(), i.category()))
+                        .collect::<Vec<_>>(),
+                    ranges.map(|range| (range, IssueCategory::InvalidExpression))
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn an_unresolved_numeric_fragment_still_joins_the_chain() {
     let n = Normalizer::new().unwrap();
     let source = "1/ 3/4";

@@ -9,6 +9,13 @@ Platform requirements are in the [README](README.md) and
 
 ### Behavior changes
 
+- An accepted independent following Digits hint no longer vetoes compact
+  division: `3/4 /12` with hint `[4,7)` now reads `üç bölü dört bir iki`
+  under all policies, complete with no issues or fallbacks. Previously
+  Preserve left `3/4` unresolved, Reject failed, and Fallback read it
+  literally with an InvalidExpression diagnostic. The hint retains `[4,7)`;
+  the preceding pair now emits primary division components. Unhinted slash
+  chains, invalid hints and unrelated source ownership are unchanged.
 - The reviewed quantity forms `ücretiniz`, `bedeliniz` and `sayınız` override
   a preceding identifier cue: `Kimlik ücretiniz 250000`, `Dosya bedeliniz 250000`
   and `Referans sayınız 250000` now read `iki yüz elli bin` instead of individual
