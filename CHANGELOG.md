@@ -7,6 +7,13 @@ Platform requirements are in the [README](README.md) and
 
 ## Unreleased
 
+## 0.9.0 - 2026-12-10
+
+Public API signatures, policy defaults and supported platforms are unchanged.
+Package and build identity becomes `0.9.0`, including `normalizer-tr/0.9.0`.
+Normalized text changes for the inputs listed below, so consumers that cache
+audio or keep golden or snapshot outputs should regenerate them.
+
 ### Behavior changes
 
 - An accepted independent following Digits hint no longer vetoes compact
@@ -94,22 +101,6 @@ Platform requirements are in the [README](README.md) and
   ile on üç arası` and `09:00–17:30 saatleri arasında` reads `dokuz ile on yedi
   otuz saatleri arasında`. Without one of those words the connector stays
   `ila`.
-
-### Development tooling and maintenance
-
-- Replace the yanked optional Serde 1.0.229 pin with 1.0.230 and align its
-  core/derive lock entries, restoring fresh consumer dependency resolution.
-  The feature remains optional; public APIs and normalization behavior are
-  unchanged. Compare locked historical/head Serde API snapshots in CI while
-  separately requiring fresh head-consumer resolution.
-- Update the development-only serde_json pin to 1.0.157 for
-  RUSTSEC-2026-0649 / RUSTSEC-2026-0650 and the transitive rustix lock entry
-  to 1.1.6 for RUSTSEC-2026-0486. rustix is reached through proptest's
-  tempfile dependency. Neither crate is a core or Python-binding runtime
-  dependency; public APIs and normalization behavior are unchanged.
-- Constrain the Python development/build tools' transitive filelock dependency
-  to 4.3.0 to address the reported advisories. It is used by
-  pip-audit through CacheControl's file cache, not by the installed normalizer.
 - A reviewed identifier cue reads a four-to-32-digit code or three-to-eight
   written groups one digit at a time: `PIN 1234` reads `bir iki üç dört`,
   `Kod 12345` reads `bir iki üç dört beş`, and `Başvuru numaranız 20261114`
@@ -147,6 +138,34 @@ Platform requirements are in the [README](README.md) and
   independent expression and a protected `/AB12` does not veto a neighbouring
   division in either direction. A date keeps temporal ownership instead of
   acting as a slash fragment, so `2026/12/31 3/4` reads both.
+
+### Performance and known limits
+
+The following-hint division change
+([#87](https://github.com/erdemtuna/normalizer-tr/issues/87)) was measured on
+the hosted paired
+[performance workflow](https://github.com/erdemtuna/normalizer-tr/actions/runs/48533391751).
+Some equivalent workloads were slower in all three repetitions: 512-byte
+`unnamed-family` Reject by about 1.10-1.13x p95 and 4096-byte `address-fields`
+Preserve by about 1.07-1.09x p95. Long malformed 32 KiB inputs and zero- or
+256-hint inputs stayed around 0.99-1.01x median p95, with no growing rescan
+signal in those inputs. No performance-neutrality or latency guarantee is claimed.
+
+### Development tooling and maintenance
+
+- Replace the yanked optional Serde 1.0.229 pin with 1.0.230 and align its
+  core/derive lock entries, restoring fresh consumer dependency resolution.
+  The feature remains optional; public APIs and normalization behavior are
+  unchanged. Compare locked historical/head Serde API snapshots in CI while
+  separately requiring fresh head-consumer resolution.
+- Update the development-only serde_json pin to 1.0.157 for
+  RUSTSEC-2026-0649 / RUSTSEC-2026-0650 and the transitive rustix lock entry
+  to 1.1.6 for RUSTSEC-2026-0486. rustix is reached through proptest's
+  tempfile dependency. Neither crate is a core or Python-binding runtime
+  dependency; public APIs and normalization behavior are unchanged.
+- Constrain the Python development/build tools' transitive filelock dependency
+  to 4.3.0 to address the reported advisories. It is used by
+  pip-audit through CacheControl's file cache, not by the installed normalizer.
 
 ## 0.8.2 - 2026-11-24
 
