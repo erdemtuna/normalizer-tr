@@ -9,6 +9,13 @@ Platform requirements are in the [README](README.md) and
 
 ### Behavior changes
 
+- An accepted independent following Digits hint no longer vetoes compact
+  division: `3/4 /12` with hint `[4,7)` now reads `üç bölü dört bir iki`
+  under all policies, complete with no issues or fallbacks. Previously
+  Preserve left `3/4` unresolved, Reject failed, and Fallback read it
+  literally with an InvalidExpression diagnostic. The hint retains `[4,7)`;
+  the preceding pair now emits primary division components. Unhinted slash
+  chains, invalid hints and unrelated source ownership are unchanged.
 - A claimed source owner no longer vetoes the compact division that follows
   it, so the attached and the spaced address field read the same pair:
   `adres: No: 12/4 3/4` now reads `... daire numarası dört üç bölü dört`
