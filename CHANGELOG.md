@@ -80,7 +80,8 @@ Platform requirements are in the [README](README.md) and
 - Replace the yanked optional Serde 1.0.229 pin with 1.0.230 and align its
   core/derive lock entries, restoring fresh consumer dependency resolution.
   The feature remains optional; public APIs and normalization behavior are
-  unchanged.
+  unchanged. Compare locked historical/head Serde API snapshots in CI while
+  separately requiring fresh head-consumer resolution.
 - Update the development-only serde_json pin to 1.0.157 for
   RUSTSEC-2026-0649 / RUSTSEC-2026-0650 and the transitive rustix lock entry
   to 1.1.6 for RUSTSEC-2026-0486. rustix is reached through proptest's
