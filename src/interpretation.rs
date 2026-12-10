@@ -18,6 +18,10 @@ pub(crate) enum Value {
     Composite(crate::domain::composite::Composite),
     Numeric(Numeric),
     Digits(String),
+    /// Digits read one by one because the source is an identifier, not a value.
+    /// A sentence period stays outside the source claim and is emitted as
+    /// punctuation.
+    IdentifierDigits(String),
     Percent(Number, Option<PercentTail>),
     Date(Date, DateTail),
     Time(Clock, bool),

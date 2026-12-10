@@ -38,6 +38,11 @@ pub(crate) fn render(value: &Value) -> Result<(SegmentKind, &'static str, String
         Value::Composite(_) => return Err(NormalizeError::Internal),
         Value::Numeric(number) => (number.kind(), "number", number.render().into_text()),
         Value::Digits(text) => (SegmentKind::Digits, "digits.hint", numerals::digits(text)),
+        Value::IdentifierDigits(text) => (
+            SegmentKind::Digits,
+            "digits.identifier",
+            numerals::digits(text),
+        ),
         Value::Date(date, tail) => {
             let mut spoken = date_spoken(*date);
             tail.apply(&mut spoken);

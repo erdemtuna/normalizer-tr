@@ -1,4 +1,5 @@
 //! IBAN admission and protected identifier coordination.
+mod digits;
 mod telephone;
 
 use super::super::scan::{Token, whitespace_between};
@@ -64,7 +65,10 @@ pub(super) fn read(
             source_end: tokens[end].range.end,
         }));
     }
-    telephone::read(ctx, index, control)
+    if let Some(found) = telephone::read(ctx, index, control)? {
+        return Ok(Some(found));
+    }
+    digits::read(ctx, index, control)
 }
 
 fn iban_end(

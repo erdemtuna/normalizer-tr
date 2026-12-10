@@ -96,6 +96,31 @@ Platform requirements are in the [README](README.md) and
 - Constrain the Python development/build tools' transitive filelock dependency
   to 4.3.0 to address the reported advisories. It is used by
   pip-audit through CacheControl's file cache, not by the installed normalizer.
+- A reviewed identifier cue reads a four-to-32-digit code or three-to-eight
+  written groups one digit at a time: `PIN 1234` reads `bir iki üç dört`,
+  `Kod 12345` reads `bir iki üç dört beş`, and `Başvuru numaranız 20261114`
+  reads `iki sıfır iki altı bir bir bir dört`; a colon on the cue does not
+  block it (`Kod: 1234`, `PIN: 1234`). Generic words such as `kart`,
+  `müşteri` and `ürün` do not establish identifier intent; a bare account or
+  invoice noun is not a cue either, so `Hesabınıza 1234 yatırıldı.`,
+  `Fatura tutarınız 250000` and `Hesap bakiyeniz 250000` keep amount readings.
+  The generic domain nouns `başvuru`, `poliçe`, `abone`, `takip` and `posta`
+  work the same way: they support an explicit field
+  (`Başvuru numaranız 20261114`) but do not certify a code, so
+  `Poliçe 20261114` stays a cardinal and `Başvuru ücretiniz 250000`,
+  `Poliçe priminiz 250000`, `Başvuru sayınız 250000` and
+  `Abone bedeliniz 250000` keep the amount reading.
+  A quantity owner wins (`Kart 250000 TL`, `Ürün 123456 kg'ye`), including
+  unsupported unit surfaces and compounds (`Kod 123456 oz`, `Kod 123456 / 7`),
+  and the grouped path checks its terminal group the same way
+  (`Kod 7340 1129 58 oz` keeps `58 oz` over `[14,19)`). Space grouping of one
+  amount stays a value (`1 234 567`), and an uncued telephone shape keeps its
+  number reading (`532 123 45 67`). A terminal period stays outside the Digits
+  claim and ends both single and grouped codes, so `PIN 1234. 42` and
+  `Kod 7340 1129 58. 42` keep the identifier and leave the period as
+  punctuation. Leading zeroes are primary in explicit identifier context:
+  `Müşteri numaranız 004512` now resolves under Preserve and Reject and the
+  former issue/fallback records disappear.
 - Read one compact `N/D` of plain nonnegative integers as `N bölü D`:
   `1/4` -> `bir bölü dört`. The slash was unresolved and Fallback named it.
   The reader does not evaluate the division and does not reorder it as a

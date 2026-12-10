@@ -916,6 +916,237 @@ fn clock_minutes_keep_their_leading_zero() {
 }
 
 #[test]
+fn identifier_cues_read_the_digits_one_by_one() {
+    let normalizer = Normalizer::new().unwrap();
+    for (input, expected) in [
+        (
+            "Başvuru numaranız 20261114.",
+            "Başvuru numaranız iki sıfır iki altı bir bir bir dört.",
+        ),
+        (
+            "Kargo takip numaranız 7340 1129 58.",
+            "Kargo takip numaranız yedi üç dört sıfır bir bir iki dokuz beş sekiz.",
+        ),
+        (
+            "Hesap kodunuz 118734",
+            "Hesap kodunuz bir bir sekiz yedi üç dört",
+        ),
+        ("PIN 1234", "PIN bir iki üç dört"),
+        ("Kod 12345", "Kod bir iki üç dört beş"),
+        ("Kod: 1234", "Kod: bir iki üç dört"),
+        ("PIN: 1234", "PIN: bir iki üç dört"),
+        (
+            "Numara: 1234567890",
+            "Numara: bir iki üç dört beş altı yedi sekiz dokuz sıfır",
+        ),
+        ("Kod : 1234", "Kod : bir iki üç dört"),
+        ("Müşteri sayısı: 25000", "Müşteri sayısı: yirmi beş bin"),
+        (
+            "Hesap numaranız 123456",
+            "Hesap numaranız bir iki üç dört beş altı",
+        ),
+        (
+            "Fatura numaranız 123456",
+            "Fatura numaranız bir iki üç dört beş altı",
+        ),
+        ("IBAN 123456", "iban bir iki üç dört beş altı"),
+        (
+            "Müşteri numaranız 004512",
+            "Müşteri numaranız sıfır sıfır dört beş bir iki",
+        ),
+    ] {
+        for ambiguity_policy in [
+            AmbiguityPolicy::Preserve,
+            AmbiguityPolicy::Reject,
+            AmbiguityPolicy::Fallback,
+        ] {
+            let result = normalizer
+                .normalize(
+                    input,
+                    &NormalizeOptions {
+                        ambiguity_policy,
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            assert!(result.complete(), "{input} {ambiguity_policy:?}");
+            assert_eq!(
+                result.normalized_text(),
+                expected,
+                "{input} {ambiguity_policy:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn generic_account_and_invoice_words_do_not_imply_identifier_digits() {
+    let normalizer = Normalizer::new().unwrap();
+    for (input, expected) in [
+        (
+            "Hesabınıza 1234 yatırıldı.",
+            "Hesabınıza bin iki yüz otuz dört yatırıldı.",
+        ),
+        (
+            "Fatura tutarınız 250000",
+            "Fatura tutarınız iki yüz elli bin",
+        ),
+        (
+            "Fatura tutarınız: 250000",
+            "Fatura tutarınız: iki yüz elli bin",
+        ),
+        ("Hesap bakiyeniz 250000", "Hesap bakiyeniz iki yüz elli bin"),
+    ] {
+        for policy in [
+            AmbiguityPolicy::Preserve,
+            AmbiguityPolicy::Reject,
+            AmbiguityPolicy::Fallback,
+        ] {
+            let result = normalizer
+                .normalize(
+                    input,
+                    &NormalizeOptions {
+                        ambiguity_policy: policy,
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            assert!(
+                result.complete() && result.issues().is_empty(),
+                "{input} {policy:?}"
+            );
+            assert_eq!(result.normalized_text(), expected, "{input} {policy:?}");
+            assert!(
+                !result
+                    .segments()
+                    .iter()
+                    .any(|segment| segment.kind() == SegmentKind::Digits),
+                "{input} {policy:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn identifier_digits_need_an_explicit_field_word() {
+    let normalizer = Normalizer::new().unwrap();
+    // A generic domain noun does not certify a code. The word that sits in
+    // front of the number keeps its value reading, so an amount stays an amount.
+    for (input, expected, number) in [
+        (
+            "Başvuru ücretiniz 250000",
+            "Başvuru ücretiniz iki yüz elli bin",
+            SourceRange::new(20, 26),
+        ),
+        (
+            "Başvuru ücretiniz: 250000",
+            "Başvuru ücretiniz: iki yüz elli bin",
+            SourceRange::new(21, 27),
+        ),
+        (
+            "Poliçe priminiz 250000",
+            "Poliçe priminiz iki yüz elli bin",
+            SourceRange::new(17, 23),
+        ),
+        (
+            "Başvuru sayınız 250000",
+            "Başvuru sayınız iki yüz elli bin",
+            SourceRange::new(19, 25),
+        ),
+        (
+            "Abone bedeliniz 250000",
+            "Abone bedeliniz iki yüz elli bin",
+            SourceRange::new(16, 22),
+        ),
+        (
+            "Poliçe 20261114",
+            "Poliçe yirmi milyon iki yüz altmış bir bin yüz on dört",
+            SourceRange::new(8, 16),
+        ),
+        (
+            "Başvuru 20261114",
+            "Başvuru yirmi milyon iki yüz altmış bir bin yüz on dört",
+            SourceRange::new(9, 17),
+        ),
+    ] {
+        for policy in [
+            AmbiguityPolicy::Preserve,
+            AmbiguityPolicy::Reject,
+            AmbiguityPolicy::Fallback,
+        ] {
+            let result = normalizer
+                .normalize(
+                    input,
+                    &NormalizeOptions {
+                        ambiguity_policy: policy,
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            assert_eq!(result.normalized_text(), expected, "{input} {policy:?}");
+            assert!(
+                result.complete() && result.issues().is_empty() && result.fallbacks().is_empty(),
+                "{input} {policy:?}"
+            );
+            assert!(
+                !result
+                    .segments()
+                    .iter()
+                    .any(|segment| segment.kind() == SegmentKind::Digits),
+                "{input} {policy:?}"
+            );
+            let value = result
+                .segments()
+                .iter()
+                .find(|segment| segment.range() == number)
+                .expect("the number keeps one segment");
+            assert_eq!(value.kind(), SegmentKind::Cardinal, "{input} {policy:?}");
+        }
+    }
+    // An explicit field word keeps the digit reading.
+    for (input, expected, digits) in [
+        (
+            "Hesap numaranız 123456",
+            "Hesap numaranız bir iki üç dört beş altı",
+            SourceRange::new(17, 23),
+        ),
+        (
+            "Hesap kodunuz 118734",
+            "Hesap kodunuz bir bir sekiz yedi üç dört",
+            SourceRange::new(14, 20),
+        ),
+        ("PIN 1234", "PIN bir iki üç dört", SourceRange::new(4, 8)),
+    ] {
+        for policy in [
+            AmbiguityPolicy::Preserve,
+            AmbiguityPolicy::Reject,
+            AmbiguityPolicy::Fallback,
+        ] {
+            let result = normalizer
+                .normalize(
+                    input,
+                    &NormalizeOptions {
+                        ambiguity_policy: policy,
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            assert_eq!(result.normalized_text(), expected, "{input} {policy:?}");
+            assert!(
+                result.complete() && result.issues().is_empty() && result.fallbacks().is_empty(),
+                "{input} {policy:?}"
+            );
+            let segment = result
+                .segments()
+                .iter()
+                .find(|segment| segment.range() == digits)
+                .expect("the code has one segment");
+            assert_eq!(segment.kind(), SegmentKind::Digits, "{input} {policy:?}");
+        }
+    }
+}
+
+#[test]
 fn a_between_phrase_selects_ile_for_a_clock_range() {
     let normalizer = Normalizer::new().unwrap();
     for (input, expected) in [
@@ -944,5 +1175,558 @@ fn a_between_phrase_selects_ile_for_a_clock_range() {
             .normalize(input, &NormalizeOptions::default())
             .unwrap();
         assert_eq!(result.normalized_text(), expected, "{input}");
+    }
+}
+
+#[test]
+fn values_and_telephone_shapes_keep_their_reading() {
+    let normalizer = Normalizer::new().unwrap();
+    for (input, expected) in [
+        (
+            "Müşteri sayısı 25000 oldu.",
+            "Müşteri sayısı yirmi beş bin oldu.",
+        ),
+        ("Kart limiti 25000 lira.", "Kart limiti yirmi beş bin lira."),
+        (
+            "532 123 45 67'den",
+            "beş yüz otuz iki yüz yirmi üç kırk beş altmış yediden",
+        ),
+    ] {
+        let result = normalizer
+            .normalize(input, &NormalizeOptions::default())
+            .unwrap();
+        assert_eq!(result.normalized_text(), expected, "{input}");
+    }
+}
+
+#[test]
+fn quantity_owners_win_over_identifier_cues() {
+    let normalizer = Normalizer::new().unwrap();
+    for policy in [
+        AmbiguityPolicy::Preserve,
+        AmbiguityPolicy::Reject,
+        AmbiguityPolicy::Fallback,
+    ] {
+        let result = normalizer
+            .normalize(
+                "Kod 250000 TL",
+                &NormalizeOptions {
+                    ambiguity_policy: policy,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert!(result.complete(), "Kod 250000 TL {policy:?}");
+        assert_eq!(
+            result.normalized_text(),
+            "Kod iki yüz elli bin Türk lirası",
+            "{policy:?}"
+        );
+        assert!(
+            !result
+                .segments()
+                .iter()
+                .any(|segment| segment.kind() == SegmentKind::Digits),
+            "Kod 250000 TL {policy:?}"
+        );
+    }
+
+    for (input, range, fallback_text) in [
+        (
+            "Kod 123456 kg'ye",
+            SourceRange::new(4, 16),
+            "Kod yüz yirmi üç bin dört yüz elli altı kilogram kesme ye",
+        ),
+        (
+            "Kargo takip numaranız 7340 1129 58 TL",
+            SourceRange::new(23, 38),
+            "Kargo takip numaranız yedi bin üç yüz kırk bin yüz yirmi dokuz elli sekiz Türk lirası",
+        ),
+    ] {
+        let preserve = normalizer
+            .normalize(input, &NormalizeOptions::default())
+            .unwrap();
+        assert_eq!(preserve.normalized_text(), input, "{input}");
+        assert!(!preserve.complete(), "{input}");
+        assert_eq!(
+            preserve
+                .issues()
+                .iter()
+                .map(|issue| (issue.range(), issue.category()))
+                .collect::<Vec<_>>(),
+            [(range, IssueCategory::InvalidExpression)],
+            "{input}"
+        );
+        assert!(
+            !preserve
+                .segments()
+                .iter()
+                .any(|segment| segment.kind() == SegmentKind::Digits),
+            "{input}"
+        );
+        assert_eq!(
+            normalizer.normalize(
+                input,
+                &NormalizeOptions {
+                    ambiguity_policy: AmbiguityPolicy::Reject,
+                    ..Default::default()
+                },
+            ),
+            Err(NormalizeError::Unresolved(preserve.issues().to_vec())),
+            "{input}"
+        );
+        let fallback = normalizer
+            .normalize(
+                input,
+                &NormalizeOptions {
+                    ambiguity_policy: AmbiguityPolicy::Fallback,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(fallback.normalized_text(), fallback_text, "{input}");
+        assert!(
+            fallback.complete() && fallback.issues().is_empty(),
+            "{input}"
+        );
+        assert_eq!(
+            fallback
+                .fallbacks()
+                .iter()
+                .map(|record| {
+                    (
+                        record.range(),
+                        record.attempted_class(),
+                        record.original_category(),
+                    )
+                })
+                .collect::<Vec<_>>(),
+            [(
+                range,
+                FallbackClass::Quantity,
+                Some(IssueCategory::InvalidExpression)
+            )],
+            "{input}"
+        );
+    }
+}
+
+#[test]
+fn grouped_identifier_stops_at_the_sentence_period() {
+    let normalizer = Normalizer::new().unwrap();
+    for policy in [
+        AmbiguityPolicy::Preserve,
+        AmbiguityPolicy::Reject,
+        AmbiguityPolicy::Fallback,
+    ] {
+        let result = normalizer
+            .normalize(
+                "Kod 7340 1129 58. 42",
+                &NormalizeOptions {
+                    ambiguity_policy: policy,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert!(
+            result.complete() && result.issues().is_empty(),
+            "{policy:?}"
+        );
+        assert_eq!(
+            result.normalized_text(),
+            "Kod yedi üç dört sıfır bir bir iki dokuz beş sekiz. kırk iki",
+            "{policy:?}"
+        );
+        let digits: Vec<_> = result
+            .segments()
+            .iter()
+            .filter(|segment| segment.kind() == SegmentKind::Digits)
+            .map(|segment| segment.range())
+            .collect();
+        assert_eq!(digits, [SourceRange::new(4, 16)], "{policy:?}");
+    }
+}
+
+#[test]
+fn identifier_quantity_and_compound_owners_stay_atomic() {
+    let normalizer = Normalizer::new().unwrap();
+    for (input, range, fallback_text, class) in [
+        (
+            "Kod 123456 oz",
+            SourceRange::new(4, 13),
+            "Kod yüz yirmi üç bin dört yüz elli altı oz",
+            FallbackClass::Quantity,
+        ),
+        (
+            "Kod 123456 cl",
+            SourceRange::new(4, 13),
+            "Kod yüz yirmi üç bin dört yüz elli altı cl",
+            FallbackClass::Quantity,
+        ),
+        (
+            "Kod 123456 cm^2",
+            SourceRange::new(4, 15),
+            "Kod yüz yirmi üç bin dört yüz elli altı santimetre şapka işareti iki",
+            FallbackClass::Quantity,
+        ),
+        (
+            "Kod 123456 / 7",
+            SourceRange::new(4, 14),
+            "Kod yüz yirmi üç bin dört yüz elli altı eğik çizgi yedi",
+            FallbackClass::Expression,
+        ),
+    ] {
+        let preserve = normalizer
+            .normalize(input, &NormalizeOptions::default())
+            .unwrap();
+        assert_eq!(preserve.normalized_text(), input, "{input}");
+        assert!(!preserve.complete(), "{input}");
+        assert_eq!(
+            preserve
+                .issues()
+                .iter()
+                .map(|issue| (issue.range(), issue.category()))
+                .collect::<Vec<_>>(),
+            [(range, IssueCategory::Unsupported)],
+            "{input}"
+        );
+        assert!(
+            !preserve
+                .segments()
+                .iter()
+                .any(|segment| segment.kind() == SegmentKind::Digits),
+            "{input}"
+        );
+        assert_eq!(
+            normalizer.normalize(
+                input,
+                &NormalizeOptions {
+                    ambiguity_policy: AmbiguityPolicy::Reject,
+                    ..Default::default()
+                },
+            ),
+            Err(NormalizeError::Unresolved(preserve.issues().to_vec())),
+            "{input}"
+        );
+        let fallback = normalizer
+            .normalize(
+                input,
+                &NormalizeOptions {
+                    ambiguity_policy: AmbiguityPolicy::Fallback,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(fallback.normalized_text(), fallback_text, "{input}");
+        assert!(
+            fallback.complete() && fallback.issues().is_empty(),
+            "{input}"
+        );
+        assert_eq!(
+            fallback
+                .fallbacks()
+                .iter()
+                .map(|record| {
+                    (
+                        record.range(),
+                        record.attempted_class(),
+                        record.original_category(),
+                    )
+                })
+                .collect::<Vec<_>>(),
+            [(range, class, Some(IssueCategory::Unsupported))],
+            "{input}"
+        );
+    }
+}
+
+#[test]
+fn grouped_identifier_terminal_owner_stays_atomic() {
+    let normalizer = Normalizer::new().unwrap();
+    for (input, preserve_text, range, fallback_text, class) in [
+        (
+            "Kod 7340 1129 58 oz",
+            "Kod yedi bin üç yüz kırk bin yüz yirmi dokuz 58 oz",
+            SourceRange::new(14, 19),
+            "Kod yedi bin üç yüz kırk bin yüz yirmi dokuz elli sekiz oz",
+            FallbackClass::Quantity,
+        ),
+        (
+            "Kod 7340 1129 58 cl",
+            "Kod yedi bin üç yüz kırk bin yüz yirmi dokuz 58 cl",
+            SourceRange::new(14, 19),
+            "Kod yedi bin üç yüz kırk bin yüz yirmi dokuz elli sekiz cl",
+            FallbackClass::Quantity,
+        ),
+        (
+            "Kod 7340 1129 58 cm^2",
+            "Kod yedi bin üç yüz kırk bin yüz yirmi dokuz 58 cm^2",
+            SourceRange::new(14, 21),
+            "Kod yedi bin üç yüz kırk bin yüz yirmi dokuz elli sekiz santimetre şapka işareti iki",
+            FallbackClass::Quantity,
+        ),
+        (
+            "Kod 7340 1129 58 / 7",
+            "Kod yedi bin üç yüz kırk bin yüz yirmi dokuz 58 / 7",
+            SourceRange::new(14, 20),
+            "Kod yedi bin üç yüz kırk bin yüz yirmi dokuz elli sekiz eğik çizgi yedi",
+            FallbackClass::Expression,
+        ),
+        (
+            "Kod 7340 1129 58 = 7",
+            "Kod yedi bin üç yüz kırk bin yüz yirmi dokuz 58 = 7",
+            SourceRange::new(14, 20),
+            "Kod yedi bin üç yüz kırk bin yüz yirmi dokuz elli sekiz eşittir yedi",
+            FallbackClass::Expression,
+        ),
+        (
+            "Kod 7340 1129 58 + 7",
+            "Kod yedi bin üç yüz kırk bin yüz yirmi dokuz 58 + 7",
+            SourceRange::new(14, 20),
+            "Kod yedi bin üç yüz kırk bin yüz yirmi dokuz elli sekiz artı yedi",
+            FallbackClass::Expression,
+        ),
+        (
+            "Kod 7340 1129 58 - 7",
+            "Kod yedi bin üç yüz kırk bin yüz yirmi dokuz 58 - 7",
+            SourceRange::new(14, 20),
+            "Kod yedi bin üç yüz kırk bin yüz yirmi dokuz elli sekiz tire yedi",
+            FallbackClass::Expression,
+        ),
+    ] {
+        let preserve = normalizer
+            .normalize(input, &NormalizeOptions::default())
+            .unwrap();
+        assert_eq!(preserve.normalized_text(), preserve_text, "{input}");
+        assert!(!preserve.complete(), "{input}");
+        assert_eq!(
+            preserve
+                .issues()
+                .iter()
+                .map(|issue| (issue.range(), issue.category()))
+                .collect::<Vec<_>>(),
+            [(range, IssueCategory::Unsupported)],
+            "{input}"
+        );
+        assert!(
+            !preserve
+                .segments()
+                .iter()
+                .any(|segment| segment.kind() == SegmentKind::Digits),
+            "{input}"
+        );
+        assert_eq!(
+            normalizer.normalize(
+                input,
+                &NormalizeOptions {
+                    ambiguity_policy: AmbiguityPolicy::Reject,
+                    ..Default::default()
+                },
+            ),
+            Err(NormalizeError::Unresolved(preserve.issues().to_vec())),
+            "{input}"
+        );
+        let fallback = normalizer
+            .normalize(
+                input,
+                &NormalizeOptions {
+                    ambiguity_policy: AmbiguityPolicy::Fallback,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(fallback.normalized_text(), fallback_text, "{input}");
+        assert!(
+            fallback.complete() && fallback.issues().is_empty(),
+            "{input}"
+        );
+        assert_eq!(
+            fallback
+                .fallbacks()
+                .iter()
+                .map(|record| {
+                    (
+                        record.range(),
+                        record.attempted_class(),
+                        record.original_category(),
+                    )
+                })
+                .collect::<Vec<_>>(),
+            [(range, class, Some(IssueCategory::Unsupported))],
+            "{input}"
+        );
+    }
+}
+
+#[test]
+fn single_code_sentence_period_stays_outside_the_claim() {
+    let normalizer = Normalizer::new().unwrap();
+    for (input, expected, range) in [
+        (
+            "PIN 1234. 42",
+            "PIN bir iki üç dört. kırk iki",
+            SourceRange::new(4, 8),
+        ),
+        (
+            "Kod 12345. 42",
+            "Kod bir iki üç dört beş. kırk iki",
+            SourceRange::new(4, 9),
+        ),
+        (
+            "Kod 20261114. 42",
+            "Kod iki sıfır iki altı bir bir bir dört. kırk iki",
+            SourceRange::new(4, 12),
+        ),
+    ] {
+        for policy in [
+            AmbiguityPolicy::Preserve,
+            AmbiguityPolicy::Reject,
+            AmbiguityPolicy::Fallback,
+        ] {
+            let result = normalizer
+                .normalize(
+                    input,
+                    &NormalizeOptions {
+                        ambiguity_policy: policy,
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            assert!(
+                result.complete() && result.issues().is_empty(),
+                "{input} {policy:?}"
+            );
+            assert_eq!(result.normalized_text(), expected, "{input} {policy:?}");
+            let digits: Vec<_> = result
+                .segments()
+                .iter()
+                .filter(|segment| segment.kind() == SegmentKind::Digits)
+                .map(|segment| segment.range())
+                .collect();
+            assert_eq!(digits, [range], "{input} {policy:?}");
+        }
+    }
+}
+
+#[test]
+fn rejected_two_group_run_does_not_certify_its_suffix() {
+    let normalizer = Normalizer::new().unwrap();
+    for policy in [
+        AmbiguityPolicy::Preserve,
+        AmbiguityPolicy::Reject,
+        AmbiguityPolicy::Fallback,
+    ] {
+        let result = normalizer
+            .normalize(
+                "Kod 1234 5678",
+                &NormalizeOptions {
+                    ambiguity_policy: policy,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert!(
+            result.complete() && result.issues().is_empty(),
+            "{policy:?}"
+        );
+        assert_eq!(
+            result.normalized_text(),
+            "Kod bin iki yüz otuz dört beş bin altı yüz yetmiş sekiz",
+            "{policy:?}"
+        );
+        assert!(
+            !result
+                .segments()
+                .iter()
+                .any(|segment| segment.kind() == SegmentKind::Digits),
+            "{policy:?}"
+        );
+    }
+
+    let preserve = normalizer
+        .normalize("Kod 1234 5678.", &NormalizeOptions::default())
+        .unwrap();
+    assert_eq!(
+        preserve.normalized_text(),
+        "Kod bin iki yüz otuz dört 5678."
+    );
+    assert!(!preserve.complete());
+    assert_eq!(
+        preserve
+            .issues()
+            .iter()
+            .map(|issue| (issue.range(), issue.category()))
+            .collect::<Vec<_>>(),
+        [(SourceRange::new(9, 14), IssueCategory::Ambiguous)]
+    );
+    assert_eq!(
+        normalizer.normalize(
+            "Kod 1234 5678.",
+            &NormalizeOptions {
+                ambiguity_policy: AmbiguityPolicy::Reject,
+                ..Default::default()
+            },
+        ),
+        Err(NormalizeError::Unresolved(preserve.issues().to_vec()))
+    );
+    let fallback = normalizer
+        .normalize(
+            "Kod 1234 5678.",
+            &NormalizeOptions {
+                ambiguity_policy: AmbiguityPolicy::Fallback,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        fallback.normalized_text(),
+        "Kod bin iki yüz otuz dört beş bin altı yüz yetmiş sekiz."
+    );
+    assert!(fallback.complete() && fallback.issues().is_empty());
+    assert_eq!(
+        fallback
+            .fallbacks()
+            .iter()
+            .map(|record| {
+                (
+                    record.range(),
+                    record.attempted_class(),
+                    record.original_category(),
+                )
+            })
+            .collect::<Vec<_>>(),
+        [(
+            SourceRange::new(9, 14),
+            FallbackClass::Number,
+            Some(IssueCategory::Ambiguous)
+        )]
+    );
+}
+
+#[test]
+fn uncued_and_overlong_groups_are_not_identifier_digits() {
+    let normalizer = Normalizer::new().unwrap();
+    for (input, expected) in [
+        (
+            "7340 1129 58",
+            "yedi bin üç yüz kırk bin yüz yirmi dokuz elli sekiz",
+        ),
+        (
+            "Kod 7340 1129 58 1234 5678 9012 3456 7890",
+            "Kod yedi bin üç yüz kırk bin yüz yirmi dokuz elli sekiz bin iki yüz otuz dört beş bin altı yüz yetmiş sekiz dokuz bin on iki üç bin dört yüz elli altı yedi bin sekiz yüz doksan",
+        ),
+    ] {
+        let result = normalizer
+            .normalize(input, &NormalizeOptions::default())
+            .unwrap();
+        assert!(result.complete(), "{input}");
+        assert_eq!(result.normalized_text(), expected, "{input}");
+        assert!(
+            !result
+                .segments()
+                .iter()
+                .any(|segment| segment.kind() == SegmentKind::Digits),
+            "{input}"
+        );
     }
 }

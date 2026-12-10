@@ -38,6 +38,58 @@ number and the same supported suffix rules:
 `12,5%'lik` and `% 12,5'lik` -> `yüzde on iki virgül beşlik`.
 Duplicate notation and incorrect allomorphs do not become valid by moving `%`.
 
+## Identifier digits
+
+A reviewed identifier word licenses a number to be said one digit at a time.
+The cue must sit within three words of the number, and the number must be one
+code of four to 32 digits or three to eight written groups of four:
+
+- `PIN 1234` -> `bir iki üç dört`, `Kod 12345` -> `bir iki üç dört beş`, and
+  `Başvuru numaranız 20261114` -> `iki sıfır iki altı bir bir bir dört`. A
+  colon on the cue is punctuation, not part of the word: `Kod: 1234` and
+  `PIN: 1234` keep the digit reading.
+- `Kargo takip numaranız 7340 1129 58` -> `yedi üç dört sıfır bir bir iki
+  dokuz beş sekiz`. A run holds three to eight groups and at most 32 digits,
+  and every group but the last has four digits.
+
+The cue list is closed and holds explicit number, code and account fields:
+`numara`, `kod`, `no`, `pin`, `şifre`, `kimlik`, `tc`, `iban`, `referans`,
+`seri`, `barkod`, `sicil`, `dosya`, `plaka` and the endings they carry there.
+Generic words such as `kart`, `müşteri` and `ürün` do not establish identifier
+intent. A generic account or invoice noun is not a cue by itself either:
+`Hesap numaranız 123456` and `Hesap kodunuz 118734` read digit by digit, while
+`Hesabınıza 1234 yatırıldı.`, `Fatura tutarınız 250000` and `Hesap bakiyeniz
+250000` keep their amount readings. The same rule covers the generic domain
+nouns `başvuru`, `poliçe`, `abone`, `takip` and `posta`: they support a nearby
+explicit field (`Başvuru numaranız 20261114`, `Kargo takip numaranız 7340 1129
+58`) but they do not certify a code on their own. `Başvuru 20261114` and
+`Poliçe 20261114` read as cardinals, and `Başvuru ücretiniz 250000`,
+`Poliçe priminiz 250000`, `Başvuru sayınız 250000` and `Abone bedeliniz 250000`
+keep the amount reading because the word in front of the number names a
+quantity.
+
+A quantity owner wins even when a cue is nearby: `Kart 250000 TL` stays money,
+`Ürün 123456 kg'ye` stays one invalid quantity owner over `[7,19)`, and
+`7340 1129 58 TL` stays one invalid amount. The same admission covers
+unsupported unit surfaces and compounds, so `Kod 123456 oz`, `Kod 123456 cm^2`
+and `Kod 123456 / 7` each keep one unsupported owner instead of splitting the
+number into Digits. The grouped path checks its terminal group the same way:
+`Kod 7340 1129 58 oz` keeps `58 oz` as the Unsupported owner over `[14,19)`,
+and `Kod 7340 1129 58 / 7` keeps the whole terminal expression. The space
+grouping of one amount (`1 234 567`) and an uncued telephone shape
+(`532 123 45 67`) keep their readings.
+
+A trailing sentence period stays outside the Digits claim and ends both a
+single code and a grouped run. `PIN 1234. 42` claims `[4,8)`, and
+`Kod 7340 1129 58. 42` claims `[4,16)`; the period remains punctuation. The
+following independent number does not invalidate the identifier, and a
+rejected two-group run such as `Kod 1234 5678` does not certify its suffix as
+a standalone code.
+
+In an explicit identifier context, leading zeroes are primary readings:
+`Müşteri numaranız 004512` reads `sıfır sıfır dört beş bir iki` under Preserve,
+Reject and Fallback, and the former issue/fallback records disappear.
+
 ## Currencies, units and ranges
 
 Only these currencies are supported, with 0-2 fractional digits and no rounding,

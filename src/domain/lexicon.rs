@@ -199,6 +199,69 @@ pub(crate) const ORDINAL_NOUNS: &[&str] = &[
     "kademedeki",
 ];
 
+/// Reviewed words that mark the number after them as an identifier, written with
+/// the endings they carry there: `numaranız`, `hesap kodunuz`, `PIN`.
+///
+/// The list is closed, like the ordinal cue list: a digit string is a value
+/// unless a reader wrote one of these words in front of it. Only an explicit
+/// number, code or account field is a cue. A generic domain noun (`başvuru`,
+/// `poliçe`, `abone`, `takip`, `posta`) supports such a field but does not
+/// establish identifier intent on its own: `Başvuru numaranız 20261114` reads
+/// digit by digit, while `Başvuru ücretiniz 250000` stays an amount.
+pub(crate) const IDENTIFIER_CUES: &[&str] = &[
+    "numara",
+    "numaram",
+    "numaramız",
+    "numaran",
+    "numaranız",
+    "numarası",
+    "numarasını",
+    "numaraya",
+    "numarayla",
+    "no",
+    "nolu",
+    "no'lu",
+    "kod",
+    "kodu",
+    "kodum",
+    "kodumuz",
+    "kodun",
+    "kodunuz",
+    "kodunu",
+    "koda",
+    "kimlik",
+    "kimliği",
+    "kimliğin",
+    "kimliğiniz",
+    "tc",
+    "iban",
+    "ıban",
+    "referans",
+    "referansı",
+    "seri",
+    "şifre",
+    "şifrem",
+    "şifremiz",
+    "şifren",
+    "şifreniz",
+    "şifresi",
+    "pin",
+    "pın",
+    "barkod",
+    "sicil",
+    "dosya",
+    "plaka",
+];
+
+/// Words that name a quantity, so the number after them is a value even when an
+/// identifier word is also nearby: `kart limiti 25000`, `toplam borç 25000`.
+pub(crate) const QUANTITY_CUES: &[&str] = &[
+    "sayı", "sayısı", "adet", "adedi", "tutar", "tutarı", "borç", "borcu", "borcunuz", "limit",
+    "limiti", "miktar", "miktarı", "bedel", "bedeli", "ücret", "ücreti", "fiyat", "fiyatı",
+    "bakiye", "bakiyesi", "toplam", "toplamı", "değer", "değeri", "prim", "primi", "faiz", "oran",
+    "oranı", "taksit", "taksiti",
+];
+
 pub(crate) fn unit(symbol: &str) -> Option<Lexeme> {
     UNITS
         .iter()

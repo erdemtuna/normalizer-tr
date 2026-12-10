@@ -176,6 +176,10 @@ const GROUPS: &[(&str, &str)] = &[
         "policy-contract/compact-division.json",
         include_str!("../fixtures/policy-contract/compact-division.json"),
     ),
+    (
+        "policy-contract/identifier-digit-runs.json",
+        include_str!("../fixtures/policy-contract/identifier-digit-runs.json"),
+    ),
 ];
 
 pub fn load() -> (Vec<Value>, usize) {

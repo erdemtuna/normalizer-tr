@@ -1,0 +1,19 @@
+[
+  {"id": "identifier-cue-digits", "class": "mixed", "text": "Başvuru numaranız 20261114.", "expected": "Başvuru numaranız iki sıfır iki altı bir bir bir dört."},
+  {"id": "identifier-grouped-digits", "class": "mixed", "text": "Kargo takip numaranız 7340 1129 58.", "expected": "Kargo takip numaranız yedi üç dört sıfır bir bir iki dokuz beş sekiz."},
+  {"id": "identifier-four-digit-pin", "class": "mixed", "text": "PIN 1234", "expected": "PIN bir iki üç dört"},
+  {"id": "identifier-five-digit-code", "class": "mixed", "text": "Kod 12345", "expected": "Kod bir iki üç dört beş"},
+  {"id": "identifier-colon-cue", "class": "mixed", "text": "Kod: 1234", "expected": "Kod: bir iki üç dört"},
+  {"id": "identifier-explicit-account-field", "class": "mixed", "text": "Hesap numaranız 123456", "expected": "Hesap numaranız bir iki üç dört beş altı"},
+  {"id": "identifier-generic-account-value", "class": "mixed", "text": "Hesabınıza 1234 yatırıldı.", "expected": "Hesabınıza bin iki yüz otuz dört yatırıldı."},
+  {"id": "identifier-generic-invoice-value", "class": "mixed", "text": "Fatura tutarınız 250000", "expected": "Fatura tutarınız iki yüz elli bin"},
+  {"id": "identifier-leading-zero", "class": "mixed", "text": "Müşteri numaranız 004512", "expected": "Müşteri numaranız sıfır sıfır dört beş bir iki"},
+  {"id": "identifier-sentence-period", "class": "mixed", "text": "Kod 7340 1129 58. 42", "expected": "Kod yedi üç dört sıfır bir bir iki dokuz beş sekiz. kırk iki"},
+  {"id": "identifier-single-period", "class": "mixed", "text": "PIN 1234. 42", "expected": "PIN bir iki üç dört. kırk iki"},
+  {"id": "identifier-two-group-run", "class": "mixed", "text": "Kod 1234 5678", "expected": "Kod bin iki yüz otuz dört beş bin altı yüz yetmiş sekiz"},
+  {"id": "identifier-quantity-owner", "class": "mixed", "text": "Kod 250000 TL", "expected": "Kod iki yüz elli bin Türk lirası"},
+  {"id": "identifier-quantity-guard", "class": "mixed", "text": "Müşteri sayısı 25000 oldu.", "expected": "Müşteri sayısı yirmi beş bin oldu."},
+  {"id": "identifier-inflected-quantity-amount", "class": "mixed", "text": "Başvuru ücretiniz 250000", "expected": "Başvuru ücretiniz iki yüz elli bin"},
+  {"id": "identifier-inflected-quantity-amount-colon", "class": "mixed", "text": "Başvuru ücretiniz: 250000", "expected": "Başvuru ücretiniz: iki yüz elli bin"},
+  {"id": "identifier-generic-noun-only", "class": "mixed", "text": "Poliçe 20261114", "expected": "Poliçe yirmi milyon iki yüz altmış bir bin yüz on dört"}
+]
