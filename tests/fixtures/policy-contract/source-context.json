@@ -44,8 +44,8 @@
   {
     "id": "temperature-suffix",
     "class": "unit",
-    "text": "5 °C'tan",
-    "expected": "beş derece Santigrattan",
+    "text": "5 °C'den",
+    "expected": "beş santigrat dereceden",
     "kind": "Unit"
   },
   {

@@ -14,6 +14,6 @@
   {"id": "quantity-derived-plural-chain", "class": "quantity", "text": "5 kg'lıklar", "category": "InvalidExpression", "fallback": "beş kilogram kesme lıklar", "fallback_class": "Quantity", "strategy": "Literal"},
   {"id": "number-derived-plural-chain", "class": "number", "text": "10'luklar", "category": "InvalidExpression", "fallback": "on kesme luklar", "fallback_class": "Number", "strategy": "Literal"},
   {"id": "number-derived-fraction", "class": "number", "text": "1,5'lik", "category": "InvalidExpression", "fallback": "bir virgül beş kesme lik", "fallback_class": "Number", "strategy": "Literal"},
-  {"id": "quantity-derived-degree", "class": "quantity", "text": "5 °C'lık", "category": "Unsupported", "fallback": "beş derece Santigrat kesme lık", "fallback_class": "Quantity", "strategy": "Literal"},
+  {"id": "quantity-derived-degree", "class": "quantity", "text": "5 °C'lik", "category": "Unsupported", "fallback": "beş santigrat derece kesme lik", "fallback_class": "Quantity", "strategy": "Literal"},
   {"id": "quantity-derived-kilowatt-hour", "class": "quantity", "text": "5 kWh'lik", "category": "Unsupported", "fallback": "beş kilovat saat kesme lik", "fallback_class": "Quantity", "strategy": "Literal"}
 ]

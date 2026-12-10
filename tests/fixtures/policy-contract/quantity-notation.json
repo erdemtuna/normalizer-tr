@@ -80,7 +80,7 @@
     "id": "temperature",
     "class": "unit",
     "text": "-5°C",
-    "expected": "eksi beş derece Santigrat",
+    "expected": "eksi beş santigrat derece",
     "kind": "Unit"
   },
   {
