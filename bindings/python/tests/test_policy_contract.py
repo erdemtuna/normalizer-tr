@@ -62,3 +62,30 @@ def test_shared_public_policy_contract(case, policy):
             assert segment.text == source[segment.start_byte : cursor].decode("utf-8")
     assert cursor == len(source)
     assert "".join(segment.text for segment in result.segments) == expected
+
+
+@pytest.mark.parametrize(
+    "case",
+    [case for case in CASES if case["id"].startswith("identifier-quantity-form-")],
+    ids=lambda case: case["id"],
+)
+@pytest.mark.parametrize("policy", ("preserve", "reject", "fallback"))
+def test_quantity_forms_keep_primary_cardinal_provenance(case, policy):
+    ranges = {
+        "Kimlik ücretiniz 250000": (18, 24),
+        "Dosya bedeliniz 250000": (16, 22),
+        "Referans sayınız 250000": (19, 25),
+        "Kimlik ücreti 250000": (15, 21),
+        "Dosya bedeli 250000": (13, 19),
+        "Referans sayısı 250000": (18, 24),
+    }
+    result = Normalizer().normalize(case["text"], ambiguity_policy=policy)
+    assert result.normalized_text == case["expected"]
+    assert result.complete and result.issues == result.fallbacks == ()
+    assert not result.fallback_used
+    prefix, number = result.segments
+    start, end = ranges[case["text"]]
+    assert (prefix.start_byte, prefix.end_byte, prefix.kind) == (0, start, "verbatim")
+    assert prefix.text == case["text"].encode("utf-8")[:start].decode("utf-8")
+    assert (number.start_byte, number.end_byte) == (start, end)
+    assert number.kind == "cardinal" and number.rule_id == "number"
