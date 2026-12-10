@@ -61,28 +61,147 @@ impl Lexeme {
 }
 
 const UNITS: &[(&str, Lexeme)] = &[
+    // SI base units
+    ("s", Lexeme::same("saniye", FrontFlat, Vowel)),
+    ("m", Lexeme::same("metre", FrontFlat, Vowel)),
     ("kg", Lexeme::same("kilogram", BackFlat, Voiced)),
+    ("A", Lexeme::same("amper", FrontFlat, Voiced)),
+    ("K", Lexeme::same("kelvin", FrontFlat, Voiced)),
+    ("mol", Lexeme::same("mol", BackRound, Voiced)),
+    ("cd", Lexeme::same("kandela", BackFlat, Vowel)),
+    // SI derived units with special names
+    ("Hz", Lexeme::same("hertz", FrontFlat, Voiced)),
+    ("N", Lexeme::same("nevton", BackRound, Voiced)),
+    ("Pa", Lexeme::same("paskal", BackFlat, Voiced)),
+    ("J", Lexeme::same("jul", BackRound, Voiced)),
+    ("W", Lexeme::same("vat", BackFlat, Voiceless)),
+    ("C", Lexeme::same("coulomb", BackRound, Voiced)),
+    ("V", Lexeme::same("volt", BackRound, Voiceless)),
+    ("Ω", Lexeme::same("ohm", BackRound, Voiced)),
+    ("\u{2126}", Lexeme::same("ohm", BackRound, Voiced)),
+    ("S", Lexeme::same("siemens", FrontFlat, Voiceless)),
+    ("F", Lexeme::same("farad", BackFlat, Voiced)),
+    ("H", Lexeme::same("henry", FrontFlat, Voiced)),
+    ("T", Lexeme::same("tesla", BackFlat, Vowel)),
+    ("Wb", Lexeme::same("weber", FrontFlat, Voiced)),
+    ("lm", Lexeme::same("lümen", FrontFlat, Voiced)),
+    ("lx", Lexeme::same("lüks", FrontRound, Voiceless)),
+    ("Bq", Lexeme::same("bekerel", FrontFlat, Voiced)),
+    ("Gy", Lexeme::same("gray", BackFlat, Voiced)),
+    ("Sv", Lexeme::same("sievert", FrontFlat, Voiceless)),
+    ("rad", Lexeme::same("radyan", BackFlat, Voiced)),
+    ("sr", Lexeme::same("steradyan", BackFlat, Voiced)),
+    // Prefixed mass and length
     ("g", Lexeme::same("gram", BackFlat, Voiced)),
     ("gr", Lexeme::same("gram", BackFlat, Voiced)),
     ("mg", Lexeme::same("miligram", BackFlat, Voiced)),
     ("µg", Lexeme::same("mikrogram", BackFlat, Voiced)),
     ("μg", Lexeme::same("mikrogram", BackFlat, Voiced)),
     ("km", Lexeme::same("kilometre", FrontFlat, Vowel)),
-    ("m", Lexeme::same("metre", FrontFlat, Vowel)),
     ("cm", Lexeme::same("santimetre", FrontFlat, Vowel)),
     ("mm", Lexeme::same("milimetre", FrontFlat, Vowel)),
+    ("dm", Lexeme::same("desimetre", FrontFlat, Vowel)),
+    ("nm", Lexeme::same("nanometre", FrontFlat, Vowel)),
+    ("µm", Lexeme::same("mikrometre", FrontFlat, Vowel)),
+    ("μm", Lexeme::same("mikrometre", FrontFlat, Vowel)),
+    // Prefixed volume
     ("L", Lexeme::same("litre", FrontFlat, Vowel)),
     ("lt", Lexeme::same("litre", FrontFlat, Vowel)),
     ("mL", Lexeme::same("mililitre", FrontFlat, Vowel)),
     ("ml", Lexeme::same("mililitre", FrontFlat, Vowel)),
+    ("cl", Lexeme::same("santilitre", FrontFlat, Vowel)),
+    ("dl", Lexeme::same("desilitre", FrontFlat, Vowel)),
+    ("hl", Lexeme::same("hektolitre", FrontFlat, Vowel)),
+    ("µL", Lexeme::same("mikrolitre", FrontFlat, Vowel)),
+    ("μL", Lexeme::same("mikrolitre", FrontFlat, Vowel)),
+    // Time
     ("dk", Lexeme::same("dakika", BackFlat, Vowel)),
     ("sn", Lexeme::same("saniye", FrontFlat, Vowel)),
     ("ms", Lexeme::same("milisaniye", FrontFlat, Vowel)),
     ("sa", Lexeme::same("saat", FrontFlat, Voiceless)),
-    ("m²", Lexeme::same("metrekare", FrontFlat, Vowel)),
+    ("h", Lexeme::same("saat", FrontFlat, Voiceless)),
+    ("ns", Lexeme::same("nanosaniye", FrontFlat, Vowel)),
+    ("µs", Lexeme::same("mikrosaniye", FrontFlat, Vowel)),
+    ("μs", Lexeme::same("mikrosaniye", FrontFlat, Vowel)),
+    // Prefixed electrical and magnetic units
+    ("kW", Lexeme::same("kilovat", BackFlat, Voiceless)),
+    ("MW", Lexeme::same("megavat", BackFlat, Voiceless)),
+    ("GW", Lexeme::same("gigavat", BackFlat, Voiceless)),
+    ("mW", Lexeme::same("milivat", BackFlat, Voiceless)),
+    ("mV", Lexeme::same("milivolt", BackRound, Voiceless)),
+    ("kV", Lexeme::same("kilovolt", BackRound, Voiceless)),
+    ("mA", Lexeme::same("miliamper", FrontFlat, Voiced)),
+    ("µA", Lexeme::same("mikroamper", FrontFlat, Voiced)),
+    ("μA", Lexeme::same("mikroamper", FrontFlat, Voiced)),
+    ("mF", Lexeme::same("milifarad", BackFlat, Voiced)),
+    ("µF", Lexeme::same("mikrofarad", BackFlat, Voiced)),
+    ("μF", Lexeme::same("mikrofarad", BackFlat, Voiced)),
+    ("nF", Lexeme::same("nanofarad", BackFlat, Voiced)),
+    ("pF", Lexeme::same("pikofarad", BackFlat, Voiced)),
+    ("mH", Lexeme::same("milihenry", FrontFlat, Voiced)),
+    ("µH", Lexeme::same("mikrohenry", FrontFlat, Voiced)),
+    ("μH", Lexeme::same("mikrohenry", FrontFlat, Voiced)),
+    ("kΩ", Lexeme::same("kiloohm", BackRound, Voiced)),
+    ("k\u{2126}", Lexeme::same("kiloohm", BackRound, Voiced)),
+    ("MΩ", Lexeme::same("megaohm", BackRound, Voiced)),
+    ("M\u{2126}", Lexeme::same("megaohm", BackRound, Voiced)),
+    // Prefixed pressure and energy
+    ("hPa", Lexeme::same("hektopaskal", BackFlat, Voiced)),
+    ("kPa", Lexeme::same("kilopaskal", BackFlat, Voiced)),
+    ("MPa", Lexeme::same("megapaskal", BackFlat, Voiced)),
+    ("kJ", Lexeme::same("kilojul", BackRound, Voiced)),
+    ("MJ", Lexeme::same("megajul", BackRound, Voiced)),
+    ("kcal", Lexeme::same("kilokalori", FrontFlat, Vowel)),
+    // Prefixed frequency and power over time
+    ("kHz", Lexeme::same("kilohertz", FrontFlat, Voiced)),
+    ("MHz", Lexeme::same("megahertz", FrontFlat, Voiced)),
+    ("GHz", Lexeme::same("gigahertz", FrontFlat, Voiced)),
+    (
+        "Wh",
+        Lexeme::distinct(
+            "vat saat",
+            Word::new("saat", FrontFlat, Voiceless),
+            Word::new("saat", FrontFlat, Voiceless),
+        ),
+    ),
+    (
+        "kWh",
+        Lexeme::distinct(
+            "kilovat saat",
+            Word::new("saat", FrontFlat, Voiceless),
+            Word::new("saat", FrontFlat, Voiceless),
+        ),
+    ),
+    (
+        "MWh",
+        Lexeme::distinct(
+            "megavat saat",
+            Word::new("saat", FrontFlat, Voiceless),
+            Word::new("saat", FrontFlat, Voiceless),
+        ),
+    ),
+    // Area and volume exponents, superscript and ASCII twins
+    ("mm²", Lexeme::same("milimetrekare", FrontFlat, Vowel)),
     ("cm²", Lexeme::same("santimetrekare", FrontFlat, Vowel)),
+    ("dm²", Lexeme::same("desimetrekare", FrontFlat, Vowel)),
+    ("m²", Lexeme::same("metrekare", FrontFlat, Vowel)),
     ("km²", Lexeme::same("kilometrekare", FrontFlat, Vowel)),
+    ("mm³", Lexeme::same("milimetreküp", FrontRound, SoftensP)),
+    ("cm³", Lexeme::same("santimetreküp", FrontRound, SoftensP)),
+    ("dm³", Lexeme::same("desimetreküp", FrontRound, SoftensP)),
     ("m³", Lexeme::same("metreküp", FrontRound, SoftensP)),
+    ("km³", Lexeme::same("kilometreküp", FrontRound, SoftensP)),
+    ("mm2", Lexeme::same("milimetrekare", FrontFlat, Vowel)),
+    ("cm2", Lexeme::same("santimetrekare", FrontFlat, Vowel)),
+    ("dm2", Lexeme::same("desimetrekare", FrontFlat, Vowel)),
+    ("m2", Lexeme::same("metrekare", FrontFlat, Vowel)),
+    ("km2", Lexeme::same("kilometrekare", FrontFlat, Vowel)),
+    ("mm3", Lexeme::same("milimetreküp", FrontRound, SoftensP)),
+    ("cm3", Lexeme::same("santimetreküp", FrontRound, SoftensP)),
+    ("dm3", Lexeme::same("desimetreküp", FrontRound, SoftensP)),
+    ("m3", Lexeme::same("metreküp", FrontRound, SoftensP)),
+    ("km3", Lexeme::same("kilometreküp", FrontRound, SoftensP)),
+    // Temperature
     (
         "°C",
         Lexeme::distinct(
@@ -100,16 +219,7 @@ const UNITS: &[(&str, Lexeme)] = &[
         ),
     ),
     ("°", Lexeme::same("derece", FrontFlat, Vowel)),
-    ("V", Lexeme::same("volt", BackRound, Voiceless)),
-    ("kW", Lexeme::same("kilovat", BackFlat, Voiceless)),
-    (
-        "kWh",
-        Lexeme::distinct(
-            "kilovat saat",
-            Word::new("saat", FrontFlat, Voiceless),
-            Word::new("saat", FrontFlat, Voiceless),
-        ),
-    ),
+    // Data size
     ("GB", Lexeme::same("gigabayt", BackFlat, Voiceless)),
 ];
 
@@ -308,11 +418,15 @@ pub(crate) fn unit_marker(symbol: &str) -> bool {
 }
 
 pub(crate) fn unit_prefix(text: &str) -> Option<(&str, Lexeme)> {
-    UNITS.iter().find_map(|(symbol, entry)| {
-        text.strip_prefix(symbol)
-            .filter(|rest| !rest.starts_with(|ch: char| ch.is_alphanumeric() || ch == '_'))
-            .map(|_| (*symbol, *entry))
-    })
+    // Longest match wins: `m` must not split `m²`, and `dm` must not split `dm²`.
+    UNITS
+        .iter()
+        .filter(|(symbol, _)| {
+            text.strip_prefix(symbol)
+                .is_some_and(|rest| !rest.starts_with(|ch: char| ch.is_alphanumeric() || ch == '_'))
+        })
+        .max_by_key(|(symbol, _)| symbol.len())
+        .map(|(symbol, entry)| (*symbol, *entry))
 }
 
 pub(crate) fn rate(symbol: &str) -> Option<(Lexeme, Lexeme)> {
@@ -466,4 +580,73 @@ pub(crate) fn lexical_reading(
             .map(|(entry, case)| (entry, Some(case)))
             .ok_or(IssueCategory::InvalidExpression),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Loanwords the vowel rule cannot see: `saat` keeps front suffixes
+    /// (`saatlik`, `saatten`) against its written back vowel.
+    const HARMONY_EXCEPTIONS: &[(&str, Harmony)] = &[("saat", FrontFlat)];
+
+    fn expected_harmony(word: &str) -> Harmony {
+        match word
+            .chars()
+            .rev()
+            .find(|c| "aeıioöuü".contains(*c))
+            .expect("a spoken word needs a vowel")
+        {
+            'a' | 'ı' => BackFlat,
+            'e' | 'i' => FrontFlat,
+            'o' | 'u' => BackRound,
+            'ö' | 'ü' => FrontRound,
+            _ => unreachable!("vowel set"),
+        }
+    }
+
+    fn expected_end(word: &str) -> WordEnd {
+        match word
+            .chars()
+            .next_back()
+            .expect("a spoken word is not empty")
+        {
+            'a' | 'e' | 'ı' | 'i' | 'o' | 'ö' | 'u' | 'ü' => Vowel,
+            'p' => SoftensP,
+            'ç' | 'f' | 'h' | 'k' | 's' | 'ş' | 't' => Voiceless,
+            _ => Voiced,
+        }
+    }
+
+    #[test]
+    fn every_unit_declares_harmony_from_its_spoken_word() {
+        for (symbol, lexeme) in UNITS {
+            let word = lexeme.source.text;
+            assert_eq!(
+                word,
+                lexeme.output.split_whitespace().next_back().unwrap(),
+                "last spoken word `{symbol}`"
+            );
+            assert_eq!(word, lexeme.target.text, "target word `{symbol}`");
+            let harmony = HARMONY_EXCEPTIONS
+                .iter()
+                .find(|(exception, _)| *exception == word)
+                .map_or_else(|| expected_harmony(word), |(_, harmony)| *harmony);
+            assert_eq!(lexeme.source.harmony(), harmony, "harmony `{symbol}`");
+            assert_eq!(lexeme.source.end(), expected_end(word), "end `{symbol}`");
+        }
+    }
+
+    #[test]
+    fn every_unit_has_a_policy_contract_case() {
+        let raw = include_str!("../../tests/fixtures/policy-contract/si-units.json");
+        let cases: Vec<serde_json::Value> = serde_json::from_str(raw).unwrap();
+        let covered: std::collections::BTreeSet<&str> = cases
+            .iter()
+            .filter_map(|case| case["unit"].as_str())
+            .collect();
+        for (symbol, _) in UNITS {
+            assert!(covered.contains(symbol), "no fixture case for `{symbol}`");
+        }
+    }
 }

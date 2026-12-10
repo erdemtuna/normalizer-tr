@@ -189,7 +189,6 @@ fn trimming_never_exposes_a_new_letter_reading() {
         "S\u{301}",
         "e o a i ı",
         "ABC BUGÜN",
-        "α Ω",
     ] {
         for policy in POLICIES {
             let r = n.normalize(source, &options(policy)).unwrap();
@@ -280,7 +279,7 @@ fn independent_names_do_not_hide_unrelated_findings() {
     let n = Normalizer::new().unwrap();
     for (source, owner, class, category, reason) in [
         (
-            "01 S",
+            "01 P",
             SourceRange::new(0, 2),
             FallbackClass::Number,
             IssueCategory::InvalidExpression,

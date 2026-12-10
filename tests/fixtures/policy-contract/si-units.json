@@ -1,0 +1,1103 @@
+[
+ {
+  "id": "unit-s",
+  "unit": "s",
+  "class": "unit",
+  "text": "5 s",
+  "expected": "beş saniye",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-m",
+  "unit": "m",
+  "class": "unit",
+  "text": "5 m",
+  "expected": "beş metre",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-kg",
+  "unit": "kg",
+  "class": "unit",
+  "text": "5 kg",
+  "expected": "beş kilogram",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-A",
+  "unit": "A",
+  "class": "unit",
+  "text": "5 A",
+  "expected": "beş amper",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-K",
+  "unit": "K",
+  "class": "unit",
+  "text": "5 K",
+  "expected": "beş kelvin",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-mol",
+  "unit": "mol",
+  "class": "unit",
+  "text": "5 mol",
+  "expected": "beş mol",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-cd",
+  "unit": "cd",
+  "class": "unit",
+  "text": "5 cd",
+  "expected": "beş kandela",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-Hz",
+  "unit": "Hz",
+  "class": "unit",
+  "text": "5 Hz",
+  "expected": "beş hertz",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-N",
+  "unit": "N",
+  "class": "unit",
+  "text": "5 N",
+  "expected": "beş nevton",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-Pa",
+  "unit": "Pa",
+  "class": "unit",
+  "text": "5 Pa",
+  "expected": "beş paskal",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-J",
+  "unit": "J",
+  "class": "unit",
+  "text": "5 J",
+  "expected": "beş jul",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-W",
+  "unit": "W",
+  "class": "unit",
+  "text": "5 W",
+  "expected": "beş vat",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-C",
+  "unit": "C",
+  "class": "unit",
+  "text": "5 C",
+  "expected": "beş coulomb",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-V",
+  "unit": "V",
+  "class": "unit",
+  "text": "5 V",
+  "expected": "beş volt",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-u03a9",
+  "unit": "Ω",
+  "class": "unit",
+  "text": "5 Ω",
+  "expected": "beş ohm",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-u2126",
+  "unit": "Ω",
+  "class": "unit",
+  "text": "5 Ω",
+  "expected": "beş ohm",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-S",
+  "unit": "S",
+  "class": "unit",
+  "text": "5 S",
+  "expected": "beş siemens",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-F",
+  "unit": "F",
+  "class": "unit",
+  "text": "5 F",
+  "expected": "beş farad",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-H",
+  "unit": "H",
+  "class": "unit",
+  "text": "5 H",
+  "expected": "beş henry",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-T",
+  "unit": "T",
+  "class": "unit",
+  "text": "5 T",
+  "expected": "beş tesla",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-Wb",
+  "unit": "Wb",
+  "class": "unit",
+  "text": "5 Wb",
+  "expected": "beş weber",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-lm",
+  "unit": "lm",
+  "class": "unit",
+  "text": "5 lm",
+  "expected": "beş lümen",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-lx",
+  "unit": "lx",
+  "class": "unit",
+  "text": "5 lx",
+  "expected": "beş lüks",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-Bq",
+  "unit": "Bq",
+  "class": "unit",
+  "text": "5 Bq",
+  "expected": "beş bekerel",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-Gy",
+  "unit": "Gy",
+  "class": "unit",
+  "text": "5 Gy",
+  "expected": "beş gray",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-Sv",
+  "unit": "Sv",
+  "class": "unit",
+  "text": "5 Sv",
+  "expected": "beş sievert",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-rad",
+  "unit": "rad",
+  "class": "unit",
+  "text": "5 rad",
+  "expected": "beş radyan",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-sr",
+  "unit": "sr",
+  "class": "unit",
+  "text": "5 sr",
+  "expected": "beş steradyan",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-g",
+  "unit": "g",
+  "class": "unit",
+  "text": "5 g",
+  "expected": "beş gram",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-gr",
+  "unit": "gr",
+  "class": "unit",
+  "text": "5 gr",
+  "expected": "beş gram",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-mg",
+  "unit": "mg",
+  "class": "unit",
+  "text": "5 mg",
+  "expected": "beş miligram",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-u00b5g",
+  "unit": "µg",
+  "class": "unit",
+  "text": "5 µg",
+  "expected": "beş mikrogram",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-u03bcg",
+  "unit": "μg",
+  "class": "unit",
+  "text": "5 μg",
+  "expected": "beş mikrogram",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-km",
+  "unit": "km",
+  "class": "unit",
+  "text": "5 km",
+  "expected": "beş kilometre",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-cm",
+  "unit": "cm",
+  "class": "unit",
+  "text": "5 cm",
+  "expected": "beş santimetre",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-mm",
+  "unit": "mm",
+  "class": "unit",
+  "text": "5 mm",
+  "expected": "beş milimetre",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-dm",
+  "unit": "dm",
+  "class": "unit",
+  "text": "5 dm",
+  "expected": "beş desimetre",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-nm",
+  "unit": "nm",
+  "class": "unit",
+  "text": "5 nm",
+  "expected": "beş nanometre",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-u00b5m",
+  "unit": "µm",
+  "class": "unit",
+  "text": "5 µm",
+  "expected": "beş mikrometre",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-u03bcm",
+  "unit": "μm",
+  "class": "unit",
+  "text": "5 μm",
+  "expected": "beş mikrometre",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-L",
+  "unit": "L",
+  "class": "unit",
+  "text": "5 L",
+  "expected": "beş litre",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-lt",
+  "unit": "lt",
+  "class": "unit",
+  "text": "5 lt",
+  "expected": "beş litre",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-mL",
+  "unit": "mL",
+  "class": "unit",
+  "text": "5 mL",
+  "expected": "beş mililitre",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-ml",
+  "unit": "ml",
+  "class": "unit",
+  "text": "5 ml",
+  "expected": "beş mililitre",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-cl",
+  "unit": "cl",
+  "class": "unit",
+  "text": "5 cl",
+  "expected": "beş santilitre",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-dl",
+  "unit": "dl",
+  "class": "unit",
+  "text": "5 dl",
+  "expected": "beş desilitre",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-hl",
+  "unit": "hl",
+  "class": "unit",
+  "text": "5 hl",
+  "expected": "beş hektolitre",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-u00b5L",
+  "unit": "µL",
+  "class": "unit",
+  "text": "5 µL",
+  "expected": "beş mikrolitre",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-u03bcL",
+  "unit": "μL",
+  "class": "unit",
+  "text": "5 μL",
+  "expected": "beş mikrolitre",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-dk",
+  "unit": "dk",
+  "class": "unit",
+  "text": "5 dk",
+  "expected": "beş dakika",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-sn",
+  "unit": "sn",
+  "class": "unit",
+  "text": "5 sn",
+  "expected": "beş saniye",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-ms",
+  "unit": "ms",
+  "class": "unit",
+  "text": "5 ms",
+  "expected": "beş milisaniye",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-sa",
+  "unit": "sa",
+  "class": "unit",
+  "text": "5 sa",
+  "expected": "beş saat",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-h",
+  "unit": "h",
+  "class": "unit",
+  "text": "5 h",
+  "expected": "beş saat",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-ns",
+  "unit": "ns",
+  "class": "unit",
+  "text": "5 ns",
+  "expected": "beş nanosaniye",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-u00b5s",
+  "unit": "µs",
+  "class": "unit",
+  "text": "5 µs",
+  "expected": "beş mikrosaniye",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-u03bcs",
+  "unit": "μs",
+  "class": "unit",
+  "text": "5 μs",
+  "expected": "beş mikrosaniye",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-kW",
+  "unit": "kW",
+  "class": "unit",
+  "text": "5 kW",
+  "expected": "beş kilovat",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-MW",
+  "unit": "MW",
+  "class": "unit",
+  "text": "5 MW",
+  "expected": "beş megavat",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-GW",
+  "unit": "GW",
+  "class": "unit",
+  "text": "5 GW",
+  "expected": "beş gigavat",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-mW",
+  "unit": "mW",
+  "class": "unit",
+  "text": "5 mW",
+  "expected": "beş milivat",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-mV",
+  "unit": "mV",
+  "class": "unit",
+  "text": "5 mV",
+  "expected": "beş milivolt",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-kV",
+  "unit": "kV",
+  "class": "unit",
+  "text": "5 kV",
+  "expected": "beş kilovolt",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-mA",
+  "unit": "mA",
+  "class": "unit",
+  "text": "5 mA",
+  "expected": "beş miliamper",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-u00b5A",
+  "unit": "µA",
+  "class": "unit",
+  "text": "5 µA",
+  "expected": "beş mikroamper",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-u03bcA",
+  "unit": "μA",
+  "class": "unit",
+  "text": "5 μA",
+  "expected": "beş mikroamper",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-mF",
+  "unit": "mF",
+  "class": "unit",
+  "text": "5 mF",
+  "expected": "beş milifarad",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-u00b5F",
+  "unit": "µF",
+  "class": "unit",
+  "text": "5 µF",
+  "expected": "beş mikrofarad",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-u03bcF",
+  "unit": "μF",
+  "class": "unit",
+  "text": "5 μF",
+  "expected": "beş mikrofarad",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-nF",
+  "unit": "nF",
+  "class": "unit",
+  "text": "5 nF",
+  "expected": "beş nanofarad",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-pF",
+  "unit": "pF",
+  "class": "unit",
+  "text": "5 pF",
+  "expected": "beş pikofarad",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-mH",
+  "unit": "mH",
+  "class": "unit",
+  "text": "5 mH",
+  "expected": "beş milihenry",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-u00b5H",
+  "unit": "µH",
+  "class": "unit",
+  "text": "5 µH",
+  "expected": "beş mikrohenry",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-ku03a9",
+  "unit": "kΩ",
+  "class": "unit",
+  "text": "5 kΩ",
+  "expected": "beş kiloohm",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-Mu03a9",
+  "unit": "MΩ",
+  "class": "unit",
+  "text": "5 MΩ",
+  "expected": "beş megaohm",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-hPa",
+  "unit": "hPa",
+  "class": "unit",
+  "text": "5 hPa",
+  "expected": "beş hektopaskal",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-kPa",
+  "unit": "kPa",
+  "class": "unit",
+  "text": "5 kPa",
+  "expected": "beş kilopaskal",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-MPa",
+  "unit": "MPa",
+  "class": "unit",
+  "text": "5 MPa",
+  "expected": "beş megapaskal",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-kJ",
+  "unit": "kJ",
+  "class": "unit",
+  "text": "5 kJ",
+  "expected": "beş kilojul",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-MJ",
+  "unit": "MJ",
+  "class": "unit",
+  "text": "5 MJ",
+  "expected": "beş megajul",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-kcal",
+  "unit": "kcal",
+  "class": "unit",
+  "text": "5 kcal",
+  "expected": "beş kilokalori",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-kHz",
+  "unit": "kHz",
+  "class": "unit",
+  "text": "5 kHz",
+  "expected": "beş kilohertz",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-MHz",
+  "unit": "MHz",
+  "class": "unit",
+  "text": "5 MHz",
+  "expected": "beş megahertz",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-GHz",
+  "unit": "GHz",
+  "class": "unit",
+  "text": "5 GHz",
+  "expected": "beş gigahertz",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-Wh",
+  "unit": "Wh",
+  "class": "unit",
+  "text": "5 Wh",
+  "expected": "beş vat saat",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-kWh",
+  "unit": "kWh",
+  "class": "unit",
+  "text": "5 kWh",
+  "expected": "beş kilovat saat",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-MWh",
+  "unit": "MWh",
+  "class": "unit",
+  "text": "5 MWh",
+  "expected": "beş megavat saat",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-mmu00b2",
+  "unit": "mm²",
+  "class": "unit",
+  "text": "5 mm²",
+  "expected": "beş milimetrekare",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-cmu00b2",
+  "unit": "cm²",
+  "class": "unit",
+  "text": "5 cm²",
+  "expected": "beş santimetrekare",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-dmu00b2",
+  "unit": "dm²",
+  "class": "unit",
+  "text": "5 dm²",
+  "expected": "beş desimetrekare",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-mu00b2",
+  "unit": "m²",
+  "class": "unit",
+  "text": "5 m²",
+  "expected": "beş metrekare",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-kmu00b2",
+  "unit": "km²",
+  "class": "unit",
+  "text": "5 km²",
+  "expected": "beş kilometrekare",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-mmu00b3",
+  "unit": "mm³",
+  "class": "unit",
+  "text": "5 mm³",
+  "expected": "beş milimetreküp",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-cmu00b3",
+  "unit": "cm³",
+  "class": "unit",
+  "text": "5 cm³",
+  "expected": "beş santimetreküp",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-dmu00b3",
+  "unit": "dm³",
+  "class": "unit",
+  "text": "5 dm³",
+  "expected": "beş desimetreküp",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-mu00b3",
+  "unit": "m³",
+  "class": "unit",
+  "text": "5 m³",
+  "expected": "beş metreküp",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-kmu00b3",
+  "unit": "km³",
+  "class": "unit",
+  "text": "5 km³",
+  "expected": "beş kilometreküp",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-mm2",
+  "unit": "mm2",
+  "class": "unit",
+  "text": "5 mm2",
+  "expected": "beş milimetrekare",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-cm2",
+  "unit": "cm2",
+  "class": "unit",
+  "text": "5 cm2",
+  "expected": "beş santimetrekare",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-dm2",
+  "unit": "dm2",
+  "class": "unit",
+  "text": "5 dm2",
+  "expected": "beş desimetrekare",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-m2",
+  "unit": "m2",
+  "class": "unit",
+  "text": "5 m2",
+  "expected": "beş metrekare",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-km2",
+  "unit": "km2",
+  "class": "unit",
+  "text": "5 km2",
+  "expected": "beş kilometrekare",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-mm3",
+  "unit": "mm3",
+  "class": "unit",
+  "text": "5 mm3",
+  "expected": "beş milimetreküp",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-cm3",
+  "unit": "cm3",
+  "class": "unit",
+  "text": "5 cm3",
+  "expected": "beş santimetreküp",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-dm3",
+  "unit": "dm3",
+  "class": "unit",
+  "text": "5 dm3",
+  "expected": "beş desimetreküp",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-m3",
+  "unit": "m3",
+  "class": "unit",
+  "text": "5 m3",
+  "expected": "beş metreküp",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-km3",
+  "unit": "km3",
+  "class": "unit",
+  "text": "5 km3",
+  "expected": "beş kilometreküp",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-u00b0C",
+  "unit": "°C",
+  "class": "unit",
+  "text": "5 °C",
+  "expected": "beş santigrat derece",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-u00b0F",
+  "unit": "°F",
+  "class": "unit",
+  "text": "5 °F",
+  "expected": "beş fahrenhayt derece",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-u00b0",
+  "unit": "°",
+  "class": "unit",
+  "text": "5 °",
+  "expected": "beş derece",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-GB",
+  "unit": "GB",
+  "class": "unit",
+  "text": "5 GB",
+  "expected": "beş gigabayt",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-suffix-ampere-standard",
+  "class": "unit",
+  "text": "5 A'lık",
+  "expected": "beş amperlik"
+ },
+ {
+  "id": "unit-suffix-ampere-house",
+  "class": "unit",
+  "text": "5 A'lik",
+  "expected": "beş amperlik"
+ },
+ {
+  "id": "unit-suffix-kilogram-front",
+  "class": "unit",
+  "text": "5 kg'den",
+  "expected": "beş kilogramdan"
+ },
+ {
+  "id": "unit-suffix-hour-front",
+  "class": "unit",
+  "text": "2 sa'ta",
+  "expected": "iki saatte"
+ },
+ {
+  "id": "unit-suffix-watt",
+  "class": "unit",
+  "text": "60 W'lık",
+  "expected": "altmış vatlık"
+ },
+ {
+  "id": "unit-suffix-lumen-front",
+  "class": "unit",
+  "text": "5 lm'lik",
+  "expected": "beş lümenlik"
+ },
+ {
+  "id": "unit-suffix-exponent-nudge",
+  "class": "unit",
+  "text": "5 m²ye",
+  "expected": "beş metrekareye"
+ },
+ {
+  "id": "unit-suffix-exponent-nudge-cube",
+  "class": "unit",
+  "text": "5 cm³e",
+  "expected": "beş santimetrekübe"
+ },
+ {
+  "id": "unit-suffix-exponent-derivation",
+  "class": "unit",
+  "text": "5 m²lik",
+  "expected": "beş metrekarelik"
+ },
+ {
+  "id": "unit-suffix-spaced",
+  "class": "unit",
+  "text": "5 A lik bir akım",
+  "expected": "beş amperlik bir akım"
+ },
+ {
+  "id": "unit-suffix-space-kept",
+  "class": "unit",
+  "text": "230 V'ta",
+  "expected": "iki yüz otuz voltta"
+ },
+ {
+  "id": "unit-collision-class",
+  "class": "unit",
+  "text": "5 A sınıfı",
+  "expected": "beş amper sınıfı"
+ },
+ {
+  "id": "unit-collision-area",
+  "class": "unit",
+  "text": "120 m2 daire",
+  "expected": "yüz yirmi metrekare daire"
+ },
+ {
+  "id": "unit-collision-vitamin-a",
+  "class": "unit",
+  "text": "A vitamini",
+  "expected": "a vitamini"
+ },
+ {
+  "id": "unit-collision-vitamin-k",
+  "class": "unit",
+  "text": "K vitamini",
+  "expected": "ke vitamini"
+ },
+ {
+  "id": "unit-regression-cubic-kilometre",
+  "class": "unit",
+  "text": "16 km³",
+  "expected": "on altı kilometreküp"
+ },
+ {
+  "id": "unit-regression-rate-hour",
+  "class": "unit",
+  "text": "5 km/sa",
+  "expected": "beş kilometre saat"
+ },
+ {
+  "id": "unit-regression-rate-second",
+  "class": "unit",
+  "text": "5 m/s",
+  "expected": "beş metre saniye"
+ },
+ {
+  "id": "unit-regression-millisecond",
+  "class": "unit",
+  "text": "45 ms'lik",
+  "expected": "kırk beş milisaniyelik"
+ },
+ {
+  "id": "unit-regression-gigabyte",
+  "class": "unit",
+  "text": "3 GB",
+  "expected": "üç gigabayt"
+ },
+ {
+  "id": "unit-regression-gigabyte-decimal",
+  "class": "unit",
+  "text": "1,5 GB",
+  "expected": "bir virgül beş gigabayt"
+ },
+ {
+  "id": "unit-reject-case-lower-watt",
+  "class": "quantity",
+  "text": "60w",
+  "category": "Unsupported",
+  "fallback": "altmış w",
+  "fallback_class": "Quantity",
+  "strategy": "Literal"
+ },
+ {
+  "id": "unit-reject-case-upper-KW",
+  "class": "quantity",
+  "text": "60 KW",
+  "category": "Unsupported",
+  "fallback": "altmış KW",
+  "fallback_class": "Quantity",
+  "strategy": "Literal"
+ },
+ {
+  "id": "unit-reject-derived-chain",
+  "class": "quantity",
+  "text": "5 kg'likler",
+  "category": "InvalidExpression",
+  "fallback": "beş kilogram kesme likler",
+  "fallback_class": "Quantity",
+  "strategy": "Literal"
+ },
+ {
+  "id": "unit-reject-money-strict",
+  "class": "quantity",
+  "text": "25 TL'dan",
+  "category": "InvalidExpression",
+  "fallback": "yirmi beş Türk lirası kesme dan",
+  "fallback_class": "Quantity",
+  "strategy": "Literal"
+ },
+ {
+  "id": "unit-reject-prefix-form",
+  "class": "quantity",
+  "text": "A 5",
+  "category": "Unsupported",
+  "fallback": "A beş",
+  "fallback_class": "Quantity",
+  "strategy": "Literal"
+ },
+ {
+  "id": "unit-reject-unknown-exponent",
+  "class": "quantity",
+  "text": "3 m4",
+  "category": "Unsupported",
+  "fallback": "üç m dört",
+  "fallback_class": "Quantity",
+  "strategy": "Literal"
+ },
+ {
+  "id": "unit-invalid-leading-zeroes",
+  "class": "quantity",
+  "text": "01 S",
+  "category": "InvalidExpression",
+  "fallback": "sıfır bir siemens",
+  "fallback_class": "Quantity",
+  "strategy": "Literal"
+ },
+ {
+  "id": "unit-u03bch",
+  "unit": "μH",
+  "class": "unit",
+  "text": "5 μH",
+  "expected": "beş mikrohenry",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-k-ohm-sign",
+  "unit": "kΩ",
+  "class": "unit",
+  "text": "5 kΩ",
+  "expected": "beş kiloohm",
+  "kind": "Unit"
+ },
+ {
+  "id": "unit-M-ohm-sign",
+  "unit": "MΩ",
+  "class": "unit",
+  "text": "5 MΩ",
+  "expected": "beş megaohm",
+  "kind": "Unit"
+ }
+]

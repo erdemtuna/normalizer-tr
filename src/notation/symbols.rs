@@ -94,6 +94,7 @@ pub(crate) fn symbol_name(symbol: char) -> Option<&'static str> {
         '^' => "şapka işareti",
         '…' => "üç nokta",
         '°' => "derece işareti",
+        'Ω' | '\u{2126}' => "ohm",
         '₺' => "Türk lirası işareti",
         '$' => "dolar işareti",
         '€' => "avro işareti",

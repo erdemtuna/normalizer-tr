@@ -24,7 +24,7 @@ pub(super) fn read(ctx: &Context<'_>, index: usize) -> Option<Attempt> {
     let next = tokens
         .get(index + 1)
         .filter(|next| whitespace_between(text, token.range.end, next.range.start));
-    if notation::label(source)
+    if notation::prefix_label(source)
         && let Some(next) = next.filter(|next| next.text.chars().any(|c| c.is_ascii_digit()))
     {
         let base = source.split(['\'', '’']).next().unwrap_or(source);
@@ -91,14 +91,40 @@ pub(super) fn read(ctx: &Context<'_>, index: usize) -> Option<Attempt> {
         return Some(finish(ctx, index, quantity.map(Value::Quantity)));
     }
     let next = next?;
-    if notation::label(next.text) && source.chars().any(|c| c.is_ascii_digit()) {
+    let cued_exponent =
+        ctx.cue(index, lexicon::IDENTIFIER_CUES) && notation::exponent_tail(next.text);
+    if !cued_exponent && notation::label(next.text) && source.chars().any(|c| c.is_ascii_digit()) {
+        let end = index + 1;
+        let spaced = ctx
+            .tokens
+            .get(end + 1)
+            .filter(|suffix| {
+                whitespace_between(text, tokens[end].range.end, suffix.range.start)
+                    && matches!(suffix.text, "lık" | "lik" | "luk" | "lük")
+                    && lexicon::unit(next.text).is_some()
+                    && Currency::parse(next.text).is_none()
+            })
+            .map(|suffix| suffix.text);
+        let quantity = match spaced {
+            Some(suffix) => Quantity::parse_with_suffix(source, next.text, Some(suffix)),
+            None => Quantity::parse(source, next.text),
+        };
         return Some(finish(
             ctx,
-            index + 1,
-            Quantity::parse(source, next.text).map(Value::Quantity),
+            if spaced.is_some() { end + 1 } else { end },
+            quantity.map(Value::Quantity),
         ));
     }
-    if number_shaped(source) && notation::unsupported_unit_surface(next.text) {
+    if source.chars().any(|c| c.is_ascii_digit())
+        && let Some(quantity) = notation::unit_suffixes(next.text)
+            .filter_map(|(base, suffix)| {
+                Quantity::parse_with_suffix(source, base, Some(suffix)).ok()
+            })
+            .last()
+    {
+        return Some(finish(ctx, index + 1, Ok(Value::Quantity(quantity))));
+    }
+    if !cued_exponent && number_shaped(source) && notation::unsupported_unit_surface(next.text) {
         return Some((Err(IssueCategory::Unsupported), index + 1));
     }
     None

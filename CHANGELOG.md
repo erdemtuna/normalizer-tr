@@ -15,6 +15,24 @@ Platform requirements are in the [README](README.md) and
   -> `doksan sekiz virgül altı fahrenhayt derecedir`. Accepted source ranges,
   complete flags and issue categories are unchanged. A suffix written for the
   older order no longer resolves: `5 °C'tan` and `98,6 °F'tır` stay unresolved.
+- SI unit letters now read after a number: `60 W` -> `altmış vat`,
+  `50 Hz` -> `elli hertz`, `5 J` -> `beş jul`, `10 N` -> `on nevton`,
+  `300 K` -> `üç yüz kelvin`, `5 A` -> `beş amper`, `5 Pa` -> `beş paskal`,
+  `2 s` -> `iki saniye`, `1 h` -> `bir saat`.
+- Prefixed and exponent forms read from the same table: `3 kHz` ->
+  `üç kilohertz`, `3 mV` -> `üç milivolt`, `3 m2` -> `üç metrekare`,
+  `3 km³` -> `üç kilometreküp`. An unknown exponent (`3 m4`, `3 km⁴`) is an
+  `Unsupported` owner over the whole surface, not a unit reading; Fallback still
+  spells an unlisted superscript by code point until compound exponents land.
+- A unit symbol accepts the written suffix in any harmony class:
+  `5 A'lık` and `5 A'lik` -> `beş amperlik`, `5 kg'den` -> `beş kilogramdan`,
+  `5 m²ye` -> `beş metrekareye`, `5 A lik` -> `beş amperlik`. Money, rates and
+  multi-word readings keep the strict check: `25 TL'dan`, `5 km/sa'lik`,
+  `5 °C'lik` stay failed owners.
+- Unchanged: `A 5`, `60w`, `K vitamini`, `5 m/s`, `5 kg'lıklar`, and
+  `Kod 1234 m2` (identifier cue). `kat` (katal) is not in the table on purpose:
+  it is the common noun for "floor", so `5 kat` stays prose instead of reading
+  `beş katal`.
 
 ## 0.9.0 - 2026-12-10
 
