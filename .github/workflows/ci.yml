@@ -158,10 +158,35 @@ jobs:
           mkdir -p "$RUNNER_TEMP/semver"
           gh release download v0.51.0 --repo obi1kenobi/cargo-semver-checks --pattern cargo-semver-checks-x86_64-unknown-linux-gnu.tar.gz --dir "$RUNNER_TEMP/semver"
           tar -xzf "$RUNNER_TEMP/semver/cargo-semver-checks-x86_64-unknown-linux-gnu.tar.gz" -C "$RUNNER_TEMP/semver"
-      - name: Check default and Serde public APIs against PR base
+      - name: Check default public API against PR base
         run: |
           "$RUNNER_TEMP/semver/cargo-semver-checks" --manifest-path Cargo.toml --baseline-root ../base --package normalizer-tr --default-features --release-type patch
-          "$RUNNER_TEMP/semver/cargo-semver-checks" --manifest-path Cargo.toml --baseline-root ../base --package normalizer-tr --all-features --release-type patch
+      - name: Resolve fresh Serde consumer dependencies
+        run: |
+          cargo new --lib "$RUNNER_TEMP/serde-consumer"
+          cargo add --manifest-path "$RUNNER_TEMP/serde-consumer/Cargo.toml" --path "$PWD" --features serde
+          cargo update --manifest-path "$RUNNER_TEMP/serde-consumer/Cargo.toml"
+          cargo check --locked --manifest-path "$RUNNER_TEMP/serde-consumer/Cargo.toml"
+      - name: Check Serde public API from locked source revisions
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
+        run: |
+          test "$(git -C ../base rev-parse HEAD)" = "$BASE_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          sha256sum ../base/Cargo.lock Cargo.lock > "$RUNNER_TEMP/semver/source-locks.sha256"
+          target=$(rustc --print host-tuple)
+          # Match v0.51.0's JSON flags; select all features on both source builds.
+          for source in base head; do
+            echo "$source revision: $(git -C "../$source" rev-parse HEAD)"
+            RUSTC_BOOTSTRAP=1 \
+            RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }--cap-lints=allow" \
+            RUSTDOCFLAGS="${RUSTDOCFLAGS:+$RUSTDOCFLAGS }-Z unstable-options --document-private-items --document-hidden-items --output-format=json --cap-lints=allow" \
+              cargo doc --locked --manifest-path "../$source/Cargo.toml" --package normalizer-tr --lib --no-deps --all-features --target "$target" --target-dir "$RUNNER_TEMP/semver/$source"
+            cp "$RUNNER_TEMP/semver/$source/$target/doc/normalizer_tr.json" "$RUNNER_TEMP/semver/$source-api.json"
+            git -C "../$source" diff --exit-code HEAD
+          done
+          sha256sum --check "$RUNNER_TEMP/semver/source-locks.sha256"
+          "$RUNNER_TEMP/semver/cargo-semver-checks" --current-rustdoc "$RUNNER_TEMP/semver/head-api.json" --baseline-rustdoc "$RUNNER_TEMP/semver/base-api.json" --release-type patch
       - name: Compare public policy outcomes
         run: python -m scripts.compare_contracts --base ../base --output "$RUNNER_TEMP/contracts"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -171,6 +196,9 @@ jobs:
             ${{ runner.temp }}/contracts/*.json
             ${{ runner.temp }}/contracts/*.md
             ${{ runner.temp }}/contracts/*/outcomes.json
+            ${{ runner.temp }}/semver/base-api.json
+            ${{ runner.temp }}/semver/head-api.json
+            ${{ runner.temp }}/semver/source-locks.sha256
           if-no-files-found: error
 
   dependency-scope:
