@@ -173,6 +173,10 @@ const GROUPS: &[(&str, &str)] = &[
         include_str!("../fixtures/policy-contract/temporal-minutes-and-between.json"),
     ),
     (
+        "policy-contract/compact-division.json",
+        include_str!("../fixtures/policy-contract/compact-division.json"),
+    ),
+    (
         "policy-contract/identifier-digit-runs.json",
         include_str!("../fixtures/policy-contract/identifier-digit-runs.json"),
     ),
