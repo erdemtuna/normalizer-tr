@@ -9,6 +9,12 @@ Platform requirements are in the [README](README.md) and
 
 ### Behavior changes
 
+- A claimed source owner no longer vetoes the compact division that follows
+  it, so the attached and the spaced address field read the same pair:
+  `adres: No: 12/4 3/4` now reads `... daire numarası dört üç bölü dört`
+  where it returned `InvalidExpression` over `[16,19)` in Preserve and Reject.
+  An accepted Digits hint behaves the same way (`/12 3/4`). An unresolved
+  numeric fragment still joins the chain, so `1/ 3/4` is unchanged.
 - Read a bare degree sign after a number as the unit `derece`: `90°` ->
   `doksan derece`, `30°'dir` -> `otuz derecedir`. These were unresolved and
   Fallback read `derece işareti`. `°C` is unchanged, other degree labels
@@ -90,6 +96,18 @@ Platform requirements are in the [README](README.md) and
 - Constrain the Python development/build tools' transitive filelock dependency
   to 4.3.0 to address the reported advisories. It is used by
   pip-audit through CacheControl's file cache, not by the installed normalizer.
+- Read one compact `N/D` of plain nonnegative integers as `N bölü D`:
+  `1/4` -> `bir bölü dört`. The slash was unresolved and Fallback named it.
+  The reader does not evaluate the division and does not reorder it as a
+  fraction. A suffix belongs to the divisor: `3/4'ten` -> `üç bölü dörtten`.
+  Date, address and rate slashes are unchanged. Leading zeroes, signs,
+  decimals, labels, spaced slashes and longer chains stay unresolved. An
+  incomplete numeric fragment on either side keeps the pair unresolved
+  (`1/ 3/4`, `/ 3/4`), two adjacent slash pairs with only whitespace form one
+  chain (`1/2 3/4`, `1/2'ye 3/4`, `1/2 3/4'ten`), while punctuation starts an
+  independent expression and a protected `/AB12` does not veto a neighbouring
+  division in either direction. A date keeps temporal ownership instead of
+  acting as a slash fragment, so `2026/12/31 3/4` reads both.
 
 ## 0.8.2 - 2026-11-24
 

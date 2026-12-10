@@ -186,6 +186,31 @@ yirmi beş kuruş`. Letter `x` requires surrounding whitespace; explicit
 symbols accept compact/spaced forms. Validated multiplication establishes
 grouping intent for `1.234 x 2`, without changing bare grouped numbers.
 
+One compact `N/D` of plain nonnegative integers is read as written with
+`bölü`, like the address reading, and is not evaluated or reordered into a
+fraction: `3/4` -> `üç bölü dört`, `24/7` -> `yirmi dört bölü yedi`. A suffix
+belongs to the divisor: `3/4'ü` -> `üç bölü dördü`; a suffix the divisor cannot
+take (`2/3'si`) leaves the whole expression unresolved. Leading zeroes
+(`03/04`), signs, decimals, grouping, labels (`3/4 kg`), spaced slashes and
+longer chains (`1/2/3`) are not division readings. An incomplete numeric
+fragment on either side keeps the pair unresolved: `1/ 3/4`, `/ 3/4`,
+`3/4 /` and `3/4 /5`. Two adjacent slash pairs with only whitespace form one
+chain, so `1/2 3/4` stays unresolved; a supported written suffix is part of
+the pair for this check, so `1/2'ye 3/4`, `1/2 3/4'ten` and `1/2'ye 3/4'ten`
+also stay unresolved. Punctuation starts an independent expression, and a
+protected identifier such as `/AB12` does not veto a neighbouring pair in
+either direction: `/AB12 3/4` and `3/4 /AB12` read the division. Dates keep
+temporal ownership and are not slash-chain fragments: `2026/12/31 3/4` and
+`3/4 2026/12/31` read both, including when a Date hint selects an ambiguous
+date. Addresses and electronic addresses keep their own slash rules. A source
+range that another owner has already claimed is not slash context either, so
+the attached and the spaced address field read the same pair after them:
+`adres: No:12/4 3/4` and `adres: No: 12/4 3/4` both end with `üç bölü dört`,
+and an accepted Digits hint does not veto the pair that follows it
+(`/12 3/4` with a hint on `/12` reads `bir iki üç bölü dört`). An unresolved
+numeric fragment is not a claimed owner, so `1/ 3/4` stays one malformed
+chain.
+
 Numeric-only chains use exact numbers. A count-quantity chain contains one
 approved money, measurement or rate operand and otherwise nonnegative integer
 counts. Grouping and labels belong to their whole operand. Parentheses, equations,

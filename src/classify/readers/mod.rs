@@ -13,9 +13,13 @@ use super::{
     temporal,
 };
 use crate::{
-    FallbackClass, HintKind, IssueCategory, NormalizeError, WorkControl,
+    FallbackClass, HintKind, IssueCategory, NormalizeError, SegmentKind, SourceRange, WorkControl,
     domain::{
-        electronic::Electronic, identifiers::Telephone, numeric::Numeric, quantities::NumericRange,
+        composite::{Component, ComponentValue, Composite},
+        electronic::Electronic,
+        identifiers::Telephone,
+        numeric::Numeric,
+        quantities::NumericRange,
     },
     interpretation::UnresolvedFinding,
     interpretation::Value,
@@ -27,6 +31,10 @@ pub(super) type Attempt = (Result<Value, IssueCategory>, usize);
 pub(super) struct Context<'a> {
     pub(super) text: &'a str,
     pub(super) tokens: &'a [Token<'a>],
+    /// Source end of the last settled claim. A token inside a settled claim is
+    /// not unresolved slash context: the address `No: 12/4` must not veto the
+    /// independent `3/4` that follows it.
+    pub(super) settled_end: usize,
 }
 
 impl Context<'_> {
@@ -269,12 +277,100 @@ fn token(ctx: &Context<'_>, index: usize) -> Option<super::Reading> {
                     token.text, class, failure,
                 )),
             })
+            .or_else(|| division(ctx, index))
             .or_else(|| Some(automatic_number(token.text)));
     }
     if token.text.starts_with('%') || token.text.chars().any(char::is_numeric) {
         return Some(automatic_number(token.text));
     }
     None
+}
+
+/// Reads one compact `N/D` as written, like the address reading: it is not evaluated,
+/// reduced or reordered into a fraction. Leading zeroes stay with date-shaped notation.
+/// A slash next to the pair in the same source expression belongs to a longer malformed
+/// chain, so it stays unresolved; punctuation starts an independent expression.
+fn division(ctx: &Context<'_>, index: usize) -> Option<super::Reading> {
+    let token = ctx.tokens[index];
+    let same_expression =
+        |from: usize, to: usize| ctx.text[from..to].chars().all(char::is_whitespace);
+    let continuations = ctx.tokens.get(index + 1).is_some_and(|next| {
+        slash_fragment(next.text) && same_expression(token.range.end, next.range.start)
+    });
+    let leading = index
+        .checked_sub(1)
+        .and_then(|previous| ctx.tokens.get(previous))
+        .filter(|previous| previous.range.start >= ctx.settled_end)
+        .is_some_and(|previous| {
+            slash_fragment(previous.text) && same_expression(previous.range.end, token.range.start)
+        });
+    if continuations || leading {
+        return None;
+    }
+    let (dividend, divisor) = token.text.split_once('/')?;
+    let plain = |digits: &str| {
+        !digits.is_empty()
+            && digits.len() <= 15
+            && digits.bytes().all(|byte| byte.is_ascii_digit())
+            && (digits == "0" || !digits.starts_with('0'))
+    };
+    let (base, _) = numbers::split_suffix(divisor)?;
+    if !plain(dividend) || !plain(base) {
+        return None;
+    }
+    let divisor = Numeric::parse(divisor, false).filter(|number| number.is_count())?;
+    if divisor.kind() != SegmentKind::Cardinal {
+        return None;
+    }
+    let start = token.range.start;
+    let slash = start + dividend.len();
+    let component = |from, to, value| Component {
+        range: SourceRange::new(from, to),
+        value,
+    };
+    Some(super::Reading::Resolved(Value::Composite(Composite {
+        components: vec![
+            component(
+                start,
+                slash,
+                ComponentValue::Numeric(Numeric::parse(dividend, false)?),
+            ),
+            component(
+                slash,
+                slash + 1,
+                ComponentValue::Text {
+                    kind: SegmentKind::Symbol,
+                    rule_id: "expression.division",
+                    text: " bölü ".to_owned(),
+                },
+            ),
+            component(slash + 1, token.range.end, ComponentValue::Numeric(divisor)),
+        ],
+    })))
+}
+
+/// A numeric slash fragment, not a protected identifier that happens to start
+/// with `/`: `1/`, `/5`, `3/4` and a lone `/` join a slash chain; `/AB12` does not.
+fn slash_fragment(text: &str) -> bool {
+    if text == "/" {
+        return true;
+    }
+    let (body, _) = numbers::split_suffix(text).unwrap_or((text, None));
+    if temporal::date(body, true).is_ok() {
+        return false;
+    }
+    if !body.contains('/') {
+        return false;
+    }
+    let body = body
+        .strip_prefix('/')
+        .or_else(|| body.strip_suffix('/'))
+        .unwrap_or(body);
+    !body.is_empty()
+        && body.bytes().any(|byte| byte.is_ascii_digit())
+        && body
+            .chars()
+            .all(|ch| ch.is_ascii_digit() || matches!(ch, '+' | '-' | ',' | '.' | '–' | '/'))
 }
 
 fn automatic_number(source: &str) -> super::Reading {
