@@ -7,6 +7,15 @@ Platform requirements are in the [README](README.md) and
 
 ## Unreleased
 
+### Behavior changes
+
+- `°C` and `°F` now read in the CLDR `tr` order: `5 °C` -> `beş santigrat
+  derece` (was `beş derece Santigrat`). The written suffix follows the final
+  spoken word `derece`: `5 °C'den` -> `beş santigrat dereceden`, `98,6 °F'dir`
+  -> `doksan sekiz virgül altı fahrenhayt derecedir`. Accepted source ranges,
+  complete flags and issue categories are unchanged. A suffix written for the
+  older order no longer resolves: `5 °C'tan` and `98,6 °F'tır` stay unresolved.
+
 ## 0.9.0 - 2026-12-10
 
 Public API signatures, policy defaults and supported platforms are unchanged.

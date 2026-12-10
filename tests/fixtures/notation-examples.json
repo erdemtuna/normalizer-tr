@@ -10,6 +10,6 @@
   {"text":"Teslimat adresi: Bağdat Cd. 245. Sk. No: 5 D: 2, 34728 Kadıköy.","expected":"Teslimat adresi: Bağdat caddesi iki yüz kırk beşinci sokak numara beş daire iki, posta kodu üç dört yedi iki sekiz Kadıköy."},
   {"text":"E-posta adresiniz abc.def@ema.com olarak güncellendi.","expected":"E-posta adresiniz abc nokta def et ema nokta kom olarak güncellendi."},
   {"text":"Detaylar www.ema.com.tr/abc adresinde.","expected":"Detaylar çift ve çift ve çift ve nokta ema nokta com nokta te re eğik çizgi abc adresinde."},
-  {"text":"Klimanız 18°C ile 30°C arasında çalışır.","expected":"Klimanız on sekiz derece Santigrat ile otuz derece Santigrat arasında çalışır."},
+  {"text":"Klimanız 18°C ile 30°C arasında çalışır.","expected":"Klimanız on sekiz santigrat derece ile otuz santigrat derece arasında çalışır."},
   {"text":"Ahmet Bey'in 2026'daki siparişlerinin 3'ü iade edildi.","expected":"Ahmet Bey'in iki bin yirmi altıdaki siparişlerinin üçü iade edildi."}
 ]

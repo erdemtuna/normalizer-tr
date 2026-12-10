@@ -20,9 +20,9 @@
   {
     "id": "invalid-temperature-suffix",
     "class": "invalid",
-    "text": "5°C'den",
+    "text": "5°C'tan",
     "category": "InvalidExpression",
-    "fallback": "beş derece Santigrat kesme den",
+    "fallback": "beş santigrat derece kesme tan",
     "fallback_class": "Quantity",
     "strategy": "Literal"
   },
