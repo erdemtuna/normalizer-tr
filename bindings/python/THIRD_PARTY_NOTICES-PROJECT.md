@@ -37,7 +37,7 @@ Apache-2.0 source. These binary redistribution assets are not core dependencies.
 | unicode-normalization | 0.1.26 | (MIT OR Apache-2.0) AND Unicode-3.0 |
 | tinyvec | 1.13.3 | Zlib OR Apache-2.0 OR MIT |
 | unicode-segmentation | 1.13.3 | MIT OR Apache-2.0 |
-| serde / serde_core / serde_derive (optional) | 1.0.229 | MIT OR Apache-2.0 |
+| serde / serde_core / serde_derive (optional) | 1.0.230 | MIT OR Apache-2.0 |
 | proc-macro2 (optional derive tooling) | 1.0.107 | MIT OR Apache-2.0 |
 | quote (optional derive tooling) | 1.0.47 | MIT OR Apache-2.0 |
 | syn (derive tooling) | 3.0.6 | MIT OR Apache-2.0 |

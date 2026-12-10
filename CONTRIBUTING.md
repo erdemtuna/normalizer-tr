@@ -186,6 +186,13 @@ Rebuild/reinstall the binding after native/facade changes before running its
 tests. CI also checks default/no-default Rust configurations and installed-wheel
 tests, without models.
 
+The default Rust API check uses the PR base directly. The all-feature check
+compares locked base/head JSON snapshots with the pinned checker's own rustdoc
+flags, so a historical yanked dependency cannot prevent the comparison.
+Feature selection happens during both snapshot builds; file-input comparisons
+do not accept feature flags. A separate fresh Serde consumer must still resolve
+and build the head without borrowing its lockfile.
+
 `scripts` is a stdlib-only development package, not part of the installed
 library. Run its CLI modules from the repository root with
 `python -m scripts.<tool>`. Shared paths/report IO and fixture loading live in
