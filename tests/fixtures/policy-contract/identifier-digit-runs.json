@@ -15,5 +15,11 @@
   {"id": "identifier-quantity-guard", "class": "mixed", "text": "Müşteri sayısı 25000 oldu.", "expected": "Müşteri sayısı yirmi beş bin oldu."},
   {"id": "identifier-inflected-quantity-amount", "class": "mixed", "text": "Başvuru ücretiniz 250000", "expected": "Başvuru ücretiniz iki yüz elli bin"},
   {"id": "identifier-inflected-quantity-amount-colon", "class": "mixed", "text": "Başvuru ücretiniz: 250000", "expected": "Başvuru ücretiniz: iki yüz elli bin"},
-  {"id": "identifier-generic-noun-only", "class": "mixed", "text": "Poliçe 20261114", "expected": "Poliçe yirmi milyon iki yüz altmış bir bin yüz on dört"}
+  {"id": "identifier-generic-noun-only", "class": "mixed", "text": "Poliçe 20261114", "expected": "Poliçe yirmi milyon iki yüz altmış bir bin yüz on dört"},
+  {"id": "identifier-quantity-form-fee-possessive", "class": "mixed", "text": "Kimlik ücretiniz 250000", "expected": "Kimlik ücretiniz iki yüz elli bin"},
+  {"id": "identifier-quantity-form-amount-possessive", "class": "mixed", "text": "Dosya bedeliniz 250000", "expected": "Dosya bedeliniz iki yüz elli bin"},
+  {"id": "identifier-quantity-form-count-possessive", "class": "mixed", "text": "Referans sayınız 250000", "expected": "Referans sayınız iki yüz elli bin"},
+  {"id": "identifier-quantity-form-fee-plain", "class": "mixed", "text": "Kimlik ücreti 250000", "expected": "Kimlik ücreti iki yüz elli bin"},
+  {"id": "identifier-quantity-form-amount-plain", "class": "mixed", "text": "Dosya bedeli 250000", "expected": "Dosya bedeli iki yüz elli bin"},
+  {"id": "identifier-quantity-form-count-plain", "class": "mixed", "text": "Referans sayısı 250000", "expected": "Referans sayısı iki yüz elli bin"}
 ]

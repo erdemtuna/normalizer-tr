@@ -9,6 +9,13 @@ Platform requirements are in the [README](README.md) and
 
 ### Behavior changes
 
+- The reviewed quantity forms `ücretiniz`, `bedeliniz` and `sayınız` override
+  a preceding identifier cue: `Kimlik ücretiniz 250000`, `Dosya bedeliniz 250000`
+  and `Referans sayınız 250000` now read `iki yüz elli bin` instead of individual
+  digits. Preserve, Reject and Fallback share the primary Cardinal reading
+  with unchanged original-source ranges and empty issue/fallback records.
+  This is a finite contextual lookup change, not general noun inflection;
+  explicit identifier fields and quantity-owner boundaries are unchanged.
 - A claimed source owner no longer vetoes the compact division that follows
   it, so the attached and the spaced address field read the same pair:
   `adres: No: 12/4 3/4` now reads `... daire numarası dört üç bölü dört`

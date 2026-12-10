@@ -68,6 +68,12 @@ explicit field (`Başvuru numaranız 20261114`, `Kargo takip numaranız 7340 112
 keep the amount reading because the word in front of the number names a
 quantity.
 
+A nearby identifier cue also yields to the reviewed quantity forms `ücretiniz`,
+`bedeliniz` and `sayınız`: `Kimlik ücretiniz 250000`, `Dosya bedeliniz 250000`
+and `Referans sayınız 250000` keep `iki yüz elli bin`, not individual digits.
+These are finite contextual forms, not general noun morphology. All three
+policies use primary Cardinal readings without issue or fallback records.
+
 A quantity owner wins even when a cue is nearby: `Kart 250000 TL` stays money,
 `Ürün 123456 kg'ye` stays one invalid quantity owner over `[7,19)`, and
 `7340 1129 58 TL` stays one invalid amount. The same admission covers

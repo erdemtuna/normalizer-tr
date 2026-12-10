@@ -1028,6 +1028,53 @@ fn generic_account_and_invoice_words_do_not_imply_identifier_digits() {
 }
 
 #[test]
+fn quantity_forms_block_preceding_identifier_cues() {
+    let normalizer = Normalizer::new().unwrap();
+    for (input, range) in [
+        ("Kimlik ücretiniz 250000", SourceRange::new(18, 24)),
+        ("Dosya bedeliniz 250000", SourceRange::new(16, 22)),
+        ("Referans sayınız 250000", SourceRange::new(19, 25)),
+        ("Kimlik ücreti 250000", SourceRange::new(15, 21)),
+        ("Dosya bedeli 250000", SourceRange::new(13, 19)),
+        ("Referans sayısı 250000", SourceRange::new(18, 24)),
+    ] {
+        for policy in [
+            AmbiguityPolicy::Preserve,
+            AmbiguityPolicy::Reject,
+            AmbiguityPolicy::Fallback,
+        ] {
+            let result = normalizer
+                .normalize(
+                    input,
+                    &NormalizeOptions {
+                        ambiguity_policy: policy,
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            assert_eq!(
+                result.normalized_text(),
+                format!("{}iki yüz elli bin", &input[..range.start()]),
+                "{input} {policy:?}"
+            );
+            assert!(
+                result.complete() && result.issues().is_empty() && result.fallbacks().is_empty(),
+                "{input} {policy:?}"
+            );
+            assert!(!result.fallback_used(), "{input} {policy:?}");
+            let segments = result.segments();
+            assert_eq!(segments.len(), 2, "{input} {policy:?}");
+            assert_eq!(segments[0].range(), SourceRange::new(0, range.start()));
+            assert_eq!(segments[0].kind(), SegmentKind::Verbatim);
+            assert_eq!(segments[0].text(), &input[..range.start()]);
+            assert_eq!(segments[1].range(), range, "{input} {policy:?}");
+            assert_eq!(segments[1].kind(), SegmentKind::Cardinal);
+            assert_eq!(segments[1].rule_id(), "number");
+        }
+    }
+}
+
+#[test]
 fn identifier_digits_need_an_explicit_field_word() {
     let normalizer = Normalizer::new().unwrap();
     // A generic domain noun does not certify a code. The word that sits in
