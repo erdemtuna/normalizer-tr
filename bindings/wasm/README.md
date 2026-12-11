@@ -3,6 +3,37 @@
 Run the same Rust normalizer in a browser worker. This is a private workspace
 crate: no backend, crates.io package, or npm package.
 
+## Playground
+
+The [playground](playground/) runs all three policies in one module worker and
+links Rust outcomes to the original text in the source inspector. The build
+selects examples from the policy-contract fixtures.
+
+From the repository root, after installing the tools below:
+
+```powershell
+python -m scripts.build_playground
+python -m scripts.serve_playground
+```
+
+Open `http://127.0.0.1:8000/`. The local server sets JavaScript and WASM MIME
+types explicitly, regardless of the Windows registry. For a rebuild, use
+`--output` with a fresh directory or empty `target/playground` first. The
+builder refuses a nonempty output so stale files cannot be included in the
+site artifact. To test the built site (including project Pages subpath
+routing) or capture review screenshots, run:
+
+```powershell
+node .\bindings\wasm\tests\playground-smoke.mjs .\target\playground "<Chrome path>"
+```
+
+Pass an optional third argument for the screenshot directory.
+
+The Pages workflow publishes from `main`. If Pages is not configured, set
+**Settings → Pages → Build and deployment → Source** to **GitHub Actions**.
+The page's meta CSP covers the document; on a host that supports custom
+headers, also send the CSP on the worker response to enforce it in the worker.
+
 ## Verify locally
 
 From the repo root, use the pinned Rust toolchain, Node 22 LTS or later, and
@@ -32,8 +63,9 @@ Copy-Item .\bindings\wasm\js\index.mjs, .\bindings\wasm\js\index.d.mts .\target\
 ```
 
 Serve `index.mjs` and `generated/` as static files (`.wasm`: `application/wasm`).
-When updating wasm-bindgen, update the crate pin, lockfile, CI CLI version,
-and archive checksum together.
+When updating wasm-bindgen, update the crate pin, lockfile, and the CLI version
+and archive checksum in `.github/actions/install-wasm-bindgen/action.yml`
+together.
 
 </details>
 

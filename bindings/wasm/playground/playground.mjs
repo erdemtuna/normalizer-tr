@@ -1,0 +1,390 @@
+import { engineVersion, examples } from "./examples.mjs";
+
+const input = document.getElementById("input");
+const preset = document.getElementById("preset");
+const byteCounter = document.getElementById("bytes");
+const source = document.getElementById("source");
+const sourceDetails = document.getElementById("source-details");
+const sourceSelection = document.getElementById("source-selection");
+const results = document.querySelector(".policies");
+const panels = ["preserve", "reject", "fallback"].map((id) => document.getElementById(id));
+const policyNames = ["Preserve", "Reject", "Fallback"];
+const status = document.getElementById("status");
+const startupHelp = document.getElementById("startup-help");
+const pendingResults = document.getElementById("pending-results");
+const retry = document.getElementById("retry");
+const debounceMs = 180;
+const workerTimeoutMs = 15_000;
+const recordsPerBatch = 64;
+const previewScalars = 96;
+// MAX_INPUT_BYTES in the core; the binding still checks every request it receives.
+const inputLimit = 32 * 1024;
+const formattedLimit = inputLimit.toLocaleString("en");
+const byteBuffer = new Uint8Array(inputLimit);
+const encoder = new TextEncoder();
+const recordsByButton = new WeakMap();
+const before = document.createTextNode("");
+const highlight = document.createElement("mark");
+const after = document.createTextNode("");
+const inlineSelection = document.createElement("p");
+inlineSelection.className = "record-preview";
+source.append(before, highlight, after);
+highlight.hidden = true;
+
+let worker;
+let requestId = 0;
+let debounce;
+let timeout;
+let pending;
+let running;
+let activeButton;
+let displayedSource = "";
+let overInputLimit = false;
+let workerReady = false;
+let hasResults = false;
+
+function node(tag, text, className) {
+  const element = document.createElement(tag);
+  if (text !== undefined) element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+
+function setStatus(state, text) {
+  status.dataset.state = state;
+  status.textContent = text;
+  startupHelp.hidden = state !== "loading";
+}
+
+function showPending(pendingOutput) {
+  results.toggleAttribute("data-pending", pendingOutput);
+  results.setAttribute("aria-busy", String(pendingOutput));
+  pendingResults.hidden = !pendingOutput;
+}
+
+function clearResults(text = "") {
+  hasResults = false;
+  showPending(false);
+  for (const panel of panels) panel.replaceChildren();
+  setSource(text);
+}
+
+function setSource(text) {
+  activeButton?.removeAttribute("aria-current");
+  activeButton = undefined;
+  displayedSource = text;
+  before.data = text;
+  highlight.hidden = true;
+  highlight.textContent = "";
+  after.data = "";
+  source.scrollTop = 0;
+  sourceDetails.replaceChildren();
+  sourceSelection.replaceChildren();
+  inlineSelection.remove();
+}
+
+function originalText(tag, text, className) {
+  const element = node(tag, text, className);
+  element.lang = "tr";
+  element.dir = "auto";
+  return element;
+}
+
+function previewEnd(text) {
+  let end = 0;
+  let remaining = previewScalars;
+  for (const scalar of text) {
+    if (remaining-- === 0) break;
+    end += scalar.length;
+  }
+  return end;
+}
+
+function inspect(button) {
+  const entry = recordsByButton.get(button);
+  if (!entry || button === activeButton) return;
+  inlineSelection.remove();
+  const { record, fields } = entry;
+  activeButton?.removeAttribute("aria-current");
+  activeButton = button;
+  button.setAttribute("aria-current", "true");
+
+  const { start, end } = record.utf16;
+  const selected = displayedSource.slice(start, end);
+  before.data = displayedSource.slice(0, start);
+  highlight.textContent = selected;
+  highlight.hidden = false;
+  after.data = displayedSource.slice(end);
+  // Scroll the preview, not the page, so pointer and keyboard focus stay on the record.
+  const firstLine = highlight.getClientRects()[0];
+  if (firstLine) {
+    const viewport = source.getBoundingClientRect();
+    if (firstLine.top < viewport.top || firstLine.bottom > viewport.bottom) {
+      source.scrollTop += firstLine.top - viewport.top;
+    }
+  }
+
+  const details = node("dl");
+  const excerptEnd = previewEnd(selected);
+  const truncated = excerptEnd < selected.length;
+  const excerpt = truncated ? `${selected.slice(0, excerptEnd)}…` : selected;
+  details.append(node("dt", truncated ? "Original (preview)" : "Original text"),
+    originalText("dd", excerpt, "original"));
+  const link = node("a", "View source details");
+  link.href = "#source-title";
+  inlineSelection.replaceChildren(node("strong", "Original: "), originalText("bdi", excerpt, "original"), " ", link);
+  for (const [label, value] of [
+    ...fields,
+    ["UTF-8 bytes", `[${record.range.start}, ${record.range.end})`],
+  ]) {
+    details.append(node("dt", label), node("dd", value));
+  }
+  sourceDetails.replaceChildren(details);
+  sourceSelection.replaceChildren();
+  if (truncated) {
+    const full = node("details");
+    full.append(node("summary", "Full selected source text"), originalText("p", selected, "source"));
+    sourceSelection.append(full);
+  }
+}
+
+function appendRecords(parent, label, records, describe, open = true) {
+  if (!records?.length) return;
+  const details = node("details");
+  details.open = open;
+  const list = node("ul");
+  details.append(node("summary", `${label} (${records.length})`), list);
+  const more = records.length > recordsPerBatch ? node("button", undefined, "show-more") : null;
+  let shown = 0;
+  function showBatch() {
+    const batch = document.createDocumentFragment();
+    const end = Math.min(shown + recordsPerBatch, records.length);
+    for (const record of records.slice(shown, end)) {
+      const { text, fields, lang, description } = describe(record);
+      const button = node("button", undefined, "record-button");
+      button.type = "button";
+      const title = node("span", text, "record-title");
+      if (lang) title.lang = lang;
+      button.append(title);
+      if (description) button.append(node("span", description, "record-description"));
+      button.setAttribute("aria-controls", "source-details");
+      recordsByButton.set(button, { record, fields });
+      const item = node("li");
+      item.append(button);
+      batch.append(item);
+    }
+    const first = batch.querySelector("button");
+    list.append(batch);
+    shown = end;
+    if (more) {
+      more.hidden = shown === records.length;
+      more.textContent = `Show more ${label.toLowerCase()} (${records.length - shown} remaining)`;
+    }
+    return first;
+  }
+  if (more) {
+    more.type = "button";
+    more.addEventListener("click", () => showBatch()?.focus());
+    details.append(more);
+  }
+  if (open) showBatch();
+  else details.addEventListener("toggle", () => {
+    if (details.open && shown === 0) showBatch();
+  });
+  parent.append(details);
+}
+
+function errorLabel(outcome) {
+  return outcome.limit ? `${outcome.code} (${outcome.limit})` : outcome.code;
+}
+
+function issueLabel(category) {
+  return category === "Ambiguous" ? "Ambiguous reading" : category.replace(/([a-z])([A-Z])/g, "$1 $2");
+}
+
+function issueCount(issues) {
+  return `${issues.length} ${issues.length === 1 ? "issue" : "issues"}`;
+}
+
+function outcomeSummary(outcome) {
+  if (outcome.status !== "ok") {
+    return outcome.code === "Unresolved"
+      ? `unresolved, ${issueCount(outcome.issues)}`
+      : errorLabel(outcome);
+  }
+  const { complete, issues, fallback_used } = outcome.result;
+  return [
+    complete ? "complete" : "incomplete",
+    issues.length ? issueCount(issues) : "",
+    fallback_used ? "fallback used" : "",
+  ].filter(Boolean).join(", ");
+}
+
+function render(panel, outcome) {
+  const ok = outcome.status === "ok";
+  const { segments, issues, fallbacks } = ok ? outcome.result : outcome;
+  const content = document.createDocumentFragment();
+  if (ok) {
+    const { complete, fallback_used, normalized_text } = outcome.result;
+    const label = complete ? "Complete" : "Incomplete";
+    content.append(node("p", fallback_used ? `${label} · Fallback used` : label,
+      complete ? "state" : "state warning"));
+    const spoken = node("p", normalized_text, "spoken");
+    spoken.lang = "tr";
+    spoken.dir = "auto";
+    content.append(spoken);
+  } else {
+    const explanation = outcome.code === "Unresolved"
+      ? `No output: review ${issueCount(issues)} below.`
+      : outcome.message;
+    content.append(node("p", errorLabel(outcome), "state warning"), node("p", explanation));
+  }
+
+  appendRecords(content, "Issues", issues, ({ category, explanation }) => ({
+    text: issueLabel(category),
+    description: explanation,
+    fields: [
+      ["Category", category],
+      ["Explanation", explanation],
+      ...(outcome.code === "Unresolved" ? [["Engine message", outcome.message]] : []),
+    ],
+  }));
+  appendRecords(content, "Fallback details", fallbacks, (record) => ({
+    text: `${record.attempted_class} · ${record.strategy}`,
+    fields: [
+      ["Attempted class", record.attempted_class],
+      ["Strategy", record.strategy],
+      ["Original issue", record.original_category ?? "None"],
+      ["Reason", record.reason],
+    ],
+  }));
+  appendRecords(content, "Segments", segments, ({ text, kind, rule_id }) => {
+    const hasText = Boolean(text.trim());
+    return {
+      text: hasText ? text : "Whitespace",
+      lang: hasText ? "tr" : undefined,
+      description: hasText ? undefined : kind,
+      fields: [["Kind", kind], ["Rule ID", rule_id]],
+    };
+  }, false);
+  panel.replaceChildren(content);
+}
+
+function fail(message) {
+  clearTimeout(timeout);
+  clearTimeout(debounce);
+  worker?.terminate();
+  worker = running = pending = undefined;
+  workerReady = false;
+  if (overInputLimit) return;
+  if (!input.value) return;
+  clearResults(input.value);
+  setStatus("error", message);
+  retry.hidden = false;
+}
+
+function startWorker() {
+  const instance = new Worker(new URL("./worker.mjs", import.meta.url), { type: "module" });
+  instance.addEventListener("message", ({ data }) => {
+    if (instance !== worker) return;
+    if (data.fatal) {
+      fail("The normalizer stopped. Restart it to try again.");
+      return;
+    }
+    if (data.id !== running?.id) return;
+    clearTimeout(timeout);
+    workerReady = true;
+    if (running.id === requestId) {
+      setSource(running.input);
+      data.outcomes.forEach((outcome, index) => render(panels[index], outcome));
+      hasResults = true;
+      showPending(false);
+      const summary = data.outcomes.map((outcome, index) =>
+        `${policyNames[index]}: ${outcomeSummary(outcome)}.`);
+      setStatus("ready", summary.join(" "));
+    }
+    running = undefined;
+    sendPending();
+  });
+  for (const type of ["error", "messageerror"]) {
+    instance.addEventListener(type, () => {
+      if (instance === worker) fail("The browser could not run the normalizer. Restart it to try again.");
+    });
+  }
+  return instance;
+}
+
+function sendPending() {
+  if (running || !pending) return;
+  running = pending;
+  pending = undefined;
+  try {
+    (worker ??= startWorker()).postMessage(running);
+    timeout = setTimeout(() => fail("Normalization timed out. Restart the worker to try again."), workerTimeoutMs);
+  } catch (error) {
+    console.error("Could not send input to the normalizer worker:", error);
+    fail("The browser could not start the normalizer. Restart it to try again.");
+  }
+}
+
+function update() {
+  const id = ++requestId;
+  const text = input.value;
+  const { read, written } = encoder.encodeInto(text, byteBuffer);
+  overInputLimit = read < text.length;
+  byteCounter.textContent = `${overInputLimit ? `>${formattedLimit}` : written.toLocaleString("en")} / ${formattedLimit} UTF-8 bytes`;
+
+  clearTimeout(debounce);
+  pending = undefined;
+  retry.hidden = true;
+  if (overInputLimit) {
+    clearResults();
+    setStatus("error", "LimitExceeded (Input): shorten the text to 32 KiB or less.");
+    return;
+  }
+  if (!text) {
+    clearResults();
+    setStatus("empty", "Type Turkish text or pick an example.");
+    return;
+  }
+  if (!hasResults) {
+    setSource(text);
+    setStatus(workerReady ? "pending" : "loading", workerReady ? "Normalizing…" : "Loading the normalizer…");
+  }
+  showPending(hasResults);
+  debounce = setTimeout(() => {
+    pending = { id, input: text };
+    sendPending();
+  }, debounceMs);
+}
+
+for (const event of ["pointerover", "focusin", "click"]) {
+  results.addEventListener(event, ({ target }) => {
+    const button = target.closest("button");
+    if (!button) return;
+    inspect(button);
+    if (event === "click" && activeButton === button) button.after(inlineSelection);
+  });
+}
+preset.append(new Option("Custom text", ""), ...examples.map(({ label, id }) => new Option(label, id)));
+preset.addEventListener("change", () => {
+  const example = examples.find(({ id }) => id === preset.value);
+  if (example) {
+    input.value = example.text;
+    update();
+  }
+});
+input.addEventListener("input", () => {
+  preset.value = "";
+  update();
+});
+retry.addEventListener("click", () => {
+  input.focus();
+  update();
+});
+
+input.value = examples[0].text;
+preset.value = examples[0].id;
+document.getElementById("engine-version").textContent = `Engine ${engineVersion}`;
+preset.disabled = input.disabled = false;
+update();
