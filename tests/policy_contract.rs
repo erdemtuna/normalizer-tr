@@ -10,6 +10,49 @@ use unicode_segmentation::UnicodeSegmentation;
 mod policy_fixtures;
 
 #[test]
+fn readme_showcase_matches_policy_fixtures() {
+    let readme = include_str!("../README.md");
+    let (_, showcase) = readme
+        .split_once("<!-- readme-showcase: policy-contract fixture IDs in table order")
+        .expect("README showcase fixture metadata");
+    let (ids, table) = showcase.split_once("-->").expect("end of fixture metadata");
+    let ids: Vec<_> = ids.split_whitespace().collect();
+    let mut table = table.lines().skip_while(|line| line.trim().is_empty());
+    assert_eq!(table.next(), Some("| Family | Written | Spoken |"));
+    assert_eq!(table.next(), Some("|---|---|---|"));
+    let rows: Vec<_> = table.take_while(|line| !line.trim().is_empty()).collect();
+    assert!(!rows.is_empty(), "README showcase is empty");
+    assert_eq!(rows.len(), ids.len(), "one fixture ID per showcase row");
+
+    let (cases, _) = policy_fixtures::load();
+    for (id, row) in ids.into_iter().zip(rows) {
+        let cells: Vec<_> = row
+            .strip_prefix("| ")
+            .and_then(|row| row.strip_suffix(" |"))
+            .unwrap_or_else(|| panic!("{id}: invalid showcase row"))
+            .split(" | ")
+            .collect();
+        let &[family, written, spoken] = cells.as_slice() else {
+            panic!("{id}: expected three showcase columns");
+        };
+        let case = cases
+            .iter()
+            .find(|case| case["id"].as_str() == Some(id))
+            .unwrap_or_else(|| panic!("{id}: unknown policy fixture"));
+        assert!(case.get("hint").is_none(), "{id}: showcase uses no hints");
+        let fallback = family == "Fallback (opt-in)";
+        assert_eq!(fallback, case.get("category").is_some(), "{id}: policy");
+        let output_key = if fallback { "fallback" } else { "expected" };
+        let input = written
+            .strip_prefix('`')
+            .and_then(|text| text.strip_suffix('`'))
+            .unwrap_or_else(|| panic!("{id}: expected inline code for written text"));
+        assert_eq!(Some(input), case["text"].as_str(), "{id}: written text");
+        assert_eq!(Some(spoken), case[output_key].as_str(), "{id}: spoken text");
+    }
+}
+
+#[test]
 fn normalization_cases_have_exact_policy_outcomes_and_source_partitions() {
     let cases: Vec<Value> = policy_fixtures::load().0;
     let normalizer = Normalizer::new().unwrap();
