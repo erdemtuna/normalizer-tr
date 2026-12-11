@@ -1,4 +1,4 @@
-import { examples } from "./examples.mjs";
+import { engineVersion, examples } from "./examples.mjs";
 
 const input = document.getElementById("input");
 const preset = document.getElementById("preset");
@@ -8,7 +8,10 @@ const sourceDetails = document.getElementById("source-details");
 const sourceSelection = document.getElementById("source-selection");
 const results = document.querySelector(".policies");
 const panels = ["preserve", "reject", "fallback"].map((id) => document.getElementById(id));
+const policyNames = ["Preserve", "Reject", "Fallback"];
 const status = document.getElementById("status");
+const startupHelp = document.getElementById("startup-help");
+const pendingResults = document.getElementById("pending-results");
 const retry = document.getElementById("retry");
 const debounceMs = 180;
 const workerTimeoutMs = 15_000;
@@ -37,6 +40,8 @@ let running;
 let activeButton;
 let displayedSource = "";
 let overInputLimit = false;
+let workerReady = false;
+let hasResults = false;
 
 function node(tag, text, className) {
   const element = document.createElement(tag);
@@ -45,9 +50,23 @@ function node(tag, text, className) {
   return element;
 }
 
-function setStatus(text, error = false) {
+function setStatus(state, text) {
+  status.dataset.state = state;
   status.textContent = text;
-  status.toggleAttribute("data-error", error);
+  startupHelp.hidden = state !== "loading";
+}
+
+function showPending(pendingOutput) {
+  results.toggleAttribute("data-pending", pendingOutput);
+  results.setAttribute("aria-busy", String(pendingOutput));
+  pendingResults.hidden = !pendingOutput;
+}
+
+function clearResults(text = "") {
+  hasResults = false;
+  showPending(false);
+  for (const panel of panels) panel.replaceChildren();
+  setSource(text);
 }
 
 function setSource(text) {
@@ -141,10 +160,13 @@ function appendRecords(parent, label, records, describe, open = true) {
     const batch = document.createDocumentFragment();
     const end = Math.min(shown + recordsPerBatch, records.length);
     for (const record of records.slice(shown, end)) {
-      const { text, fields, lang } = describe(record);
-      const button = node("button", text);
+      const { text, fields, lang, description } = describe(record);
+      const button = node("button", undefined, "record-button");
       button.type = "button";
-      if (lang) button.lang = lang;
+      const title = node("span", text, "record-title");
+      if (lang) title.lang = lang;
+      button.append(title);
+      if (description) button.append(node("span", description, "record-description"));
       button.setAttribute("aria-controls", "source-details");
       recordsByButton.set(button, { record, fields });
       const item = node("li");
@@ -176,6 +198,28 @@ function errorLabel(outcome) {
   return outcome.limit ? `${outcome.code} (${outcome.limit})` : outcome.code;
 }
 
+function issueLabel(category) {
+  return category === "Ambiguous" ? "Ambiguous reading" : category.replace(/([a-z])([A-Z])/g, "$1 $2");
+}
+
+function issueCount(issues) {
+  return `${issues.length} ${issues.length === 1 ? "issue" : "issues"}`;
+}
+
+function outcomeSummary(outcome) {
+  if (outcome.status !== "ok") {
+    return outcome.code === "Unresolved"
+      ? `unresolved, ${issueCount(outcome.issues)}`
+      : errorLabel(outcome);
+  }
+  const { complete, issues, fallback_used } = outcome.result;
+  return [
+    complete ? "complete" : "incomplete",
+    issues.length ? issueCount(issues) : "",
+    fallback_used ? "fallback used" : "",
+  ].filter(Boolean).join(", ");
+}
+
 function render(panel, outcome) {
   const ok = outcome.status === "ok";
   const { segments, issues, fallbacks } = ok ? outcome.result : outcome;
@@ -190,12 +234,20 @@ function render(panel, outcome) {
     spoken.dir = "auto";
     content.append(spoken);
   } else {
-    content.append(node("p", errorLabel(outcome), "state warning"), node("p", outcome.message));
+    const explanation = outcome.code === "Unresolved"
+      ? `No output: review ${issueCount(issues)} below.`
+      : outcome.message;
+    content.append(node("p", errorLabel(outcome), "state warning"), node("p", explanation));
   }
 
   appendRecords(content, "Issues", issues, ({ category, explanation }) => ({
-    text: category,
-    fields: [["Category", category], ["Explanation", explanation]],
+    text: issueLabel(category),
+    description: explanation,
+    fields: [
+      ["Category", category],
+      ["Explanation", explanation],
+      ...(outcome.code === "Unresolved" ? [["Engine message", outcome.message]] : []),
+    ],
   }));
   appendRecords(content, "Fallback details", fallbacks, (record) => ({
     text: `${record.attempted_class} · ${record.strategy}`,
@@ -209,8 +261,9 @@ function render(panel, outcome) {
   appendRecords(content, "Segments", segments, ({ text, kind, rule_id }) => {
     const hasText = Boolean(text.trim());
     return {
-      text: hasText ? text : kind,
+      text: hasText ? text : "Whitespace",
       lang: hasText ? "tr" : undefined,
+      description: hasText ? undefined : kind,
       fields: [["Kind", kind], ["Rule ID", rule_id]],
     };
   }, false);
@@ -222,8 +275,11 @@ function fail(message) {
   clearTimeout(debounce);
   worker?.terminate();
   worker = running = pending = undefined;
+  workerReady = false;
   if (overInputLimit) return;
-  setStatus(message, true);
+  if (!input.value) return;
+  clearResults(input.value);
+  setStatus("error", message);
   retry.hidden = false;
 }
 
@@ -237,9 +293,15 @@ function startWorker() {
     }
     if (data.id !== running?.id) return;
     clearTimeout(timeout);
+    workerReady = true;
     if (running.id === requestId) {
+      setSource(running.input);
       data.outcomes.forEach((outcome, index) => render(panels[index], outcome));
-      setStatus("Policy results updated.");
+      hasResults = true;
+      showPending(false);
+      const summary = data.outcomes.map((outcome, index) =>
+        `${policyNames[index]}: ${outcomeSummary(outcome)}.`);
+      setStatus("ready", summary.join(" "));
     }
     running = undefined;
     sendPending();
@@ -275,13 +337,21 @@ function update() {
   clearTimeout(debounce);
   pending = undefined;
   retry.hidden = true;
-  for (const panel of panels) panel.replaceChildren();
-  setSource(overInputLimit ? "" : text);
   if (overInputLimit) {
-    setStatus("LimitExceeded (Input): shorten the text to 32 KiB or less.", true);
+    clearResults();
+    setStatus("error", "LimitExceeded (Input): shorten the text to 32 KiB or less.");
     return;
   }
-  setStatus("Normalizing…");
+  if (!text) {
+    clearResults();
+    setStatus("empty", "Type Turkish text or pick an example.");
+    return;
+  }
+  if (!hasResults) {
+    setSource(text);
+    setStatus(workerReady ? "pending" : "loading", workerReady ? "Normalizing…" : "Loading the normalizer…");
+  }
+  showPending(hasResults);
   debounce = setTimeout(() => {
     pending = { id, input: text };
     sendPending();
@@ -315,5 +385,6 @@ retry.addEventListener("click", () => {
 
 input.value = examples[0].text;
 preset.value = examples[0].id;
+document.getElementById("engine-version").textContent = `Engine ${engineVersion}`;
 preset.disabled = input.disabled = false;
 update();

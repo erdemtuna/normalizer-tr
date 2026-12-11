@@ -11,7 +11,7 @@
 <body>
   <main>
     <header>
-      <p class="eyebrow">normalizer-tr / playground</p>
+      <p class="eyebrow"><a href="https://github.com/erdemtuna/normalizer-tr">normalizer-tr</a> / playground</p>
       <h1>Turkish text, ready for speech.</h1>
       <p>Compare three ways to normalize written Turkish. Processing stays in this browser; your text is not uploaded.</p>
     </header>
@@ -36,7 +36,9 @@
 
     <section aria-labelledby="results-title">
       <h2 id="results-title">Policy comparison</h2>
-      <p id="status" role="status"></p>
+      <p id="status" role="status" data-state="loading">Loading the normalizer…</p>
+      <p id="startup-help" class="muted">If loading does not finish, <a href="https://github.com/erdemtuna/normalizer-tr/blob/main/bindings/wasm/README.md#playground">see the browser and local server requirements</a>.</p>
+      <p id="pending-results" hidden>Normalizing… Showing results and source from the previous input.</p>
       <button id="retry" type="button" hidden>Restart worker and retry</button>
       <div class="policies">
         <article class="panel" aria-labelledby="preserve-title">
@@ -56,6 +58,12 @@
         </article>
       </div>
     </section>
+    <footer class="muted">
+      <span id="engine-version"></span>
+      <a href="https://github.com/erdemtuna/normalizer-tr#python">Install</a>
+      <a href="https://github.com/erdemtuna/normalizer-tr/blob/main/docs/normalization.md">Normalization</a>
+      <a href="https://github.com/erdemtuna/normalizer-tr/blob/main/docs/fallback.md">Fallback policy</a>
+    </footer>
     <noscript><p>This playground needs JavaScript and WebAssembly.</p></noscript>
   </main>
 </body>

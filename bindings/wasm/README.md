@@ -14,14 +14,15 @@ From the repository root, after installing the tools below:
 
 ```powershell
 python -m scripts.build_playground
-python -m http.server 8000 --bind 127.0.0.1 --directory .\target\playground
+python -m scripts.serve_playground
 ```
 
-Open `http://127.0.0.1:8000/`. For a rebuild, use `--output` with a fresh
-directory or empty `target/playground` first. The builder refuses a nonempty
-output so stale files cannot be included in the site artifact. To test the
-built site (including project Pages subpath routing) or capture review
-screenshots, run:
+Open `http://127.0.0.1:8000/`. The local server sets JavaScript and WASM MIME
+types explicitly, regardless of the Windows registry. For a rebuild, use
+`--output` with a fresh directory or empty `target/playground` first. The
+builder refuses a nonempty output so stale files cannot be included in the
+site artifact. To test the built site (including project Pages subpath
+routing) or capture review screenshots, run:
 
 ```powershell
 node .\bindings\wasm\tests\playground-smoke.mjs .\target\playground "<Chrome path>"

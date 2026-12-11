@@ -50,6 +50,7 @@ h1 { font-size: clamp(2rem, 5vw, 3.65rem); line-height: 1.08; letter-spacing: -0
 h2 { font-size: 1.15rem; }
 h3 { font-size: 1.35rem; }
 header > p:last-child { max-width: 65ch; margin-top: 0.65rem; }
+a { color: var(--accent); }
 
 .eyebrow {
   color: var(--accent);
@@ -100,6 +101,8 @@ button, select, summary { cursor: pointer; }
 .muted, #status { color: var(--muted); font-size: 0.9rem; }
 #bytes { margin-top: 0.5rem; }
 #status { margin-block: 0.2rem 0.65rem; min-height: 1.5em; }
+#startup-help, #pending-results { margin-block: -0.35rem 0.6rem; font-size: 0.9rem; }
+.policies[data-pending] > .panel { border-style: dashed; }
 #retry { margin-bottom: 0.8rem; }
 
 .source, .spoken {
@@ -115,9 +118,14 @@ button, select, summary { cursor: pointer; }
   max-height: 12rem;
   overflow: auto;
 }
-.source mark { background: var(--highlight); color: #172b26; }
+.source mark {
+  background: var(--highlight);
+  color: #172b26;
+  text-decoration: underline 2px;
+  text-underline-offset: 0.15em;
+}
 .state { color: var(--accent); font-weight: 700; margin-top: 0.85rem; }
-.warning, #status[data-error] { color: var(--warning); }
+.warning, #status[data-state="error"] { color: var(--warning); }
 .panel ul { margin: 0.25rem 0 0; padding: 0; list-style-type: none; }
 .panel li + li { margin-top: 0.3rem; }
 .panel button {
@@ -130,7 +138,10 @@ button, select, summary { cursor: pointer; }
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.panel button[aria-current] { border-color: var(--accent); background: var(--soft); }
+.panel .record-button { background: var(--soft); border-color: var(--muted); }
+.panel button[aria-current] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.record-title { font-weight: 650; }
+.record-description { display: block; color: var(--muted); font-size: 0.85rem; }
 .panel .show-more { margin-top: 0.4rem; }
 .record-preview { margin-top: 0.3rem; padding: 0.35rem 0.5rem; border-inline-start: 2px solid var(--accent); font-size: 0.9rem; }
 .record-preview a { color: var(--accent); }
@@ -140,6 +151,7 @@ dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.2r
 dt { font-weight: 650; }
 dd { margin: 0; }
 .original { white-space: pre-wrap; }
+footer { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; margin-top: 1.5rem; }
 
 @media (max-width: 52rem) {
   .policies { grid-template-columns: 1fr; }

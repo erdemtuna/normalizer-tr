@@ -109,7 +109,8 @@ async function checkPlayground(origin, { command, listen, signal }) {
     })()`);
     await command("Input.insertText", { text });
   };
-  const ready = () => until('document.querySelector("#status")?.textContent === "Policy results updated."');
+  const ready = () => until(`document.querySelector("#status")?.dataset.state === "ready" &&
+    document.querySelector(".policies")?.getAttribute("aria-busy") === "false"`);
   const viewport = (width, height) =>
     command("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
   const colorScheme = (value) => command("Emulation.setEmulatedMedia", {
@@ -132,6 +133,8 @@ async function checkPlayground(origin, { command, listen, signal }) {
   await command("Page.navigate", { url: origin + prefix });
   while (!releaseWasm) await sleep(35, undefined, { signal });
   assert.equal(await evaluate('document.querySelector("#input").value'), "14/03/2026");
+  assert.equal(await read("#status"), "Loading the normalizer…");
+  assert.equal(await evaluate('document.querySelector("#startup-help").hidden'), false);
 
   // The multibyte and non-BMP characters before the issue make byte and UTF-16 offsets differ.
   const sample = "İşlem 🧪: 25 TL; AB12";
@@ -164,9 +167,12 @@ async function checkPlayground(origin, { command, listen, signal }) {
   assert.equal(await evaluate('document.querySelector("#preserve details:last-child button")'), null,
     "Collapsed segments should not create buttons");
   assert.equal(await read("#reject .state"), "Unresolved");
+  assert.equal(await read("#reject .state + p"), "No output: review 1 issue below.");
+  assert.match(await read("#reject .record-description"), /structured identifier/u);
   assert.equal(await read("#reject .spoken"), undefined);
   assert.equal(await read("#fallback .state"), "Complete · Fallback used");
   assert.match(await read("#fallback .spoken"), /yirmi beş Türk lirası; a be bir iki$/u);
+  assert.equal(await read("#status"), "Preserve: incomplete, 1 issue. Reject: unresolved, 1 issue. Fallback: complete, fallback used.");
 
   await evaluate('document.querySelector("#reject summary").focus()');
   for (const type of ["keyDown", "keyUp"]) {
@@ -177,6 +183,23 @@ async function checkPlayground(origin, { command, listen, signal }) {
   assert.equal(await read('#source-details[aria-live="polite"] .original'), "AB12");
   assert.match(await read("#source-details"), /ProtectedIdentifier.*Explanation.*UTF-8 bytes\[21, 25\)/su);
   await capture("playground-desktop.png");
+
+  await evaluate(`(() => {
+    const send = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function(request) {
+      window.releaseEdit = () => send.call(this, request);
+      Worker.prototype.postMessage = send;
+    };
+  })()`);
+  await submit(`${sample} `);
+  await until("typeof window.releaseEdit === 'function'");
+  assert.match(await read("#preserve .spoken"), /AB12$/u);
+  assert.equal(await read("#source mark:not([hidden])"), "AB12");
+  assert.equal(await evaluate('document.querySelector(".policies").getAttribute("aria-busy")'), "true");
+  assert.match(await read("#pending-results"), /previous input/u);
+  await evaluate("window.releaseEdit()");
+  await ready();
+  assert.equal(await evaluate('document.querySelector("#source mark").hidden'), true);
 
   await evaluate('document.querySelector("#preserve details:last-child").open = true');
   await until('document.querySelector("#preserve details:last-child li button") !== null');
@@ -209,6 +232,16 @@ async function checkPlayground(origin, { command, listen, signal }) {
   await evaluate("scrollTo(0, 0)");
   await capture("playground-mobile.png");
 
+  await evaluate(`(() => {
+    const preset = document.querySelector("#preset");
+    preset.value = "money-and-code";
+    preset.dispatchEvent(new Event("change", { bubbles: true }));
+  })()`);
+  await ready();
+  assert.equal(await read("#preserve .spoken"), "yirmi beş Türk lirası elli kuruş; AB12");
+  assert.equal(await read("#reject .state"), "Unresolved");
+  assert.match(await read("#engine-version"), /^Engine \d+\.\d+\.\d+/u);
+
   await submit("ö".repeat(16_384));
   await ready();
   assert.equal(await read("#bytes"), "32,768 / 32,768 UTF-8 bytes");
@@ -230,6 +263,21 @@ async function checkPlayground(origin, { command, listen, signal }) {
   await evaluate(`document.querySelector("${segmentList} .show-more").click()`);
   assert.ok(await rendered() > firstBatch);
   assert.equal(await evaluate(`document.querySelectorAll("${segmentList} li button")[${firstBatch}] === document.activeElement`), true);
+  await viewport(1440, 900);
+  await evaluate(`(() => {
+    const selected = document.activeElement;
+    selected.scrollIntoView({ block: "center" });
+    selected.click();
+  })()`);
+  assert.ok(await evaluate(sourceAboveViewport), "Desktop record also exercises an off-screen inspector");
+  assert.ok(await evaluate('document.querySelector("#preserve .record-preview").getBoundingClientRect().bottom <= innerHeight'));
+
+  await evaluate('document.querySelector("#input").select()');
+  for (const type of ["keyDown", "keyUp"]) {
+    await command("Input.dispatchKeyEvent", { type, key: "Backspace", code: "Backspace", windowsVirtualKeyCode: 8 });
+  }
+  assert.equal(await read("#status"), "Type Turkish text or pick an example.");
+  assert.equal(await read("#preserve .spoken"), undefined);
 
   await submit("ö".repeat(16_385));
   assert.match(await read("#status"), /LimitExceeded \(Input\)/);

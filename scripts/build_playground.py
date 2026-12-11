@@ -7,15 +7,20 @@ import tempfile
 from pathlib import Path
 
 from .check_wasm import BINDING, RUNTIME_FILES, build_bundle
-from .common import ROOT, policy_contract_fixture
+from .common import ROOT, policy_contract_fixture, version
 
 PRESETS = (
-    ("slash-bare", "Belirsiz tarih"),
-    ("compact-cents", "Para tutarı"),
-    ("slash-cued", "Tarih"),
-    ("time-dotted-suffix-intent", "Saat"),
-    ("address-compound-no-apartment", "Adres"),
-    ("identifier", "Korunan kod"),
+    ("slash-bare", "Ambiguous date (policies differ)", ("slash-bare",)),
+    (
+        "money-and-code",
+        "Money and protected code (policies differ)",
+        ("compact-cents", "identifier"),
+    ),
+    ("identifier", "Protected code (policies differ)", ("identifier",)),
+    ("slash-cued", "Date with a cue", ("slash-cued",)),
+    ("compact-cents", "Money amount", ("compact-cents",)),
+    ("time-dotted-suffix-intent", "Time with a suffix", ("time-dotted-suffix-intent",)),
+    ("address-compound-no-apartment", "Address", ("address-compound-no-apartment",)),
 )
 SITE_FILES = ("index.html", "styles.css", "playground.mjs", "worker.mjs")
 
@@ -28,7 +33,8 @@ def build_site(binder, target_dir, output):
     catalog, _ = policy_contract_fixture()
     sources = {case["id"]: case["text"] for case in catalog if "hint" not in case}
     examples = [
-        {"id": key, "label": label, "text": sources[key]} for key, label in PRESETS
+        {"id": key, "label": label, "text": "; ".join(sources[case] for case in cases)}
+        for key, label, cases in PRESETS
     ]
 
     target_dir.mkdir(exist_ok=True)
@@ -41,7 +47,8 @@ def build_site(binder, target_dir, output):
         for name in SITE_FILES:
             shutil.copyfile(BINDING / "playground" / name, output / name)
         (output / "examples.mjs").write_text(
-            f"export const examples = {json.dumps(examples, ensure_ascii=False)};\n",
+            f"export const examples = {json.dumps(examples, ensure_ascii=False)};\n"
+            f"export const engineVersion = {json.dumps(version())};\n",
             encoding="utf-8",
         )
 
