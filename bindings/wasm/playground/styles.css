@@ -138,6 +138,9 @@ button, select, summary { cursor: pointer; }
   text-decoration: underline 2px;
   text-underline-offset: 0.15em;
 }
+/* Reserve room for the tallest record details so previews never move the results under the pointer. */
+.inspector-body { min-height: 11.5rem; margin-top: 0.75rem; }
+.inspector-body dl { margin-top: 0; }
 .state { font-weight: 700; margin-top: 0.85rem; }
 .state[data-tone="complete"] { color: var(--color-status-complete); }
 .state[data-tone="unresolved"] { color: var(--color-status-unresolved); }

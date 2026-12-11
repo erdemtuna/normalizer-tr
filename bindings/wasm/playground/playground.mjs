@@ -6,6 +6,7 @@ const byteCounter = document.getElementById("bytes");
 const source = document.getElementById("source");
 const sourceDetails = document.getElementById("source-details");
 const sourceSelection = document.getElementById("source-selection");
+const inspectorHint = document.getElementById("inspector-hint");
 const results = document.querySelector(".policies");
 const panels = ["preserve", "reject", "fallback"].map((id) => document.getElementById(id));
 const policyNames = ["Preserve", "Reject", "Fallback"];
@@ -87,6 +88,7 @@ function clearInspection() {
   after.data = "";
   sourceDetails.replaceChildren();
   sourceSelection.replaceChildren();
+  inspectorHint.hidden = false;
 }
 
 function originalText(tag, text, className) {
@@ -127,6 +129,7 @@ function inspect(button) {
     return;
   }
   button.setAttribute("data-inspected", "");
+  inspectorHint.hidden = true;
   const { fields, record } = recordsByButton.get(button);
   const { start, end, selected, truncated, excerpt } = selectedSource(button);
   before.data = displayedSource.slice(0, start);

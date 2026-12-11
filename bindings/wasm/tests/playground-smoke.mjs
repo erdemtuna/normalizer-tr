@@ -210,9 +210,8 @@ async function checkPlayground(origin, { command, listen, signal }) {
     await command("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", buttons: 0, clickCount: 1 });
     await until(`(window.recordedClicks ?? 0) > ${clicks}`);
   };
-  await evaluate(`document.addEventListener("click", ({ target, detail }) => {
+  await evaluate(`document.addEventListener("click", () => {
     window.recordedClicks = (window.recordedClicks ?? 0) + 1;
-    (window.clickLog ??= []).push(\`\${target.tagName}.\${target.className}:\${target.textContent.slice(0, 20)}:\${detail}\`);
   }, true)`);
   await press("Tab", "Tab", 9);
   assert.equal(await marked(), undefined, "Keyboard preview ends when focus leaves the record");
@@ -220,15 +219,19 @@ async function checkPlayground(origin, { command, listen, signal }) {
   await until('document.querySelector("#preserve details:last-child li button") !== null');
   await evaluate(`Array.from(document.querySelectorAll("#preserve .record-button"))
     .find((button) => button.textContent.includes("Türk lirası")).id = "money-segment"`);
+  const resultsTop = 'Math.round(document.querySelector(".policies").getBoundingClientRect().top + scrollY)';
+  const restingTop = await evaluate(resultsTop);
   await hover("#money-segment");
   assert.equal(await marked(), "25 TL");
   assert.equal(await evaluate('document.querySelector("[data-inspected]")?.id'), "money-segment");
+  assert.equal(await evaluate(resultsTop), restingTop, "A preview must not move the results under the pointer");
+  await hover("#reject .record-button");
+  assert.equal(await evaluate(resultsTop), restingTop, "Issue details must fit the reserved inspector space");
   await hover("h1");
   assert.equal(await marked(), undefined, "Leaving the results must clear a hover preview");
   assert.equal(await evaluate('document.querySelector("[data-inspected]")'), null);
   await clickAt("#reject .record-button");
-  assert.equal(await pressed("#reject .record-button"), "true",
-    JSON.stringify(await evaluate(`({ clicks: window.clickLog, pressed: Array.from(document.querySelectorAll("[aria-pressed=true]"), (b) => b.textContent), size: [innerWidth, innerHeight] })`)));
+  assert.equal(await pressed("#reject .record-button"), "true");
   await hover("h1");
   assert.equal(await marked(), "AB12", "A clicked record stays selected after pointer exit");
   await hover("#money-segment");
