@@ -1,6 +1,11 @@
 # normalizer-tr
 
 [![CI](https://github.com/erdemtuna/normalizer-tr/actions/workflows/ci.yml/badge.svg)](https://github.com/erdemtuna/normalizer-tr/actions/workflows/ci.yml)
+[![crates.io](https://img.shields.io/crates/v/normalizer-tr)](https://crates.io/crates/normalizer-tr)
+[![crates.io total downloads](https://img.shields.io/crates/d/normalizer-tr?label=crates.io%20total%20downloads)](https://crates.io/crates/normalizer-tr)
+[![PyPI](https://img.shields.io/pypi/v/normalizer-tr)](https://pypi.org/project/normalizer-tr/)
+[![PyPI total downloads](https://static.pepy.tech/badge/normalizer-tr)](https://pepy.tech/projects/normalizer-tr)
+[![Apache-2.0 license](https://img.shields.io/github/license/erdemtuna/normalizer-tr)](https://github.com/erdemtuna/normalizer-tr/blob/main/LICENSE)
 
 Turkish text normalization for speech, with a Rust core and a typed Python API.
 Convert numbers, money, dates, measurements and other supported notation into
@@ -8,10 +13,42 @@ spoken Turkish, with original-source ranges and structured diagnostics.
 Runs offline, without a speech model or service. Decimal and money arithmetic
 is exact.
 
-```text
-saat 09:30'da 5 kg malzeme ve %12,5'lik fark
-→ saat dokuz otuzda beş kilogram malzeme ve yüzde on iki virgül beşlik fark
-```
+[EMA Lightning](https://github.com/canberk7/ema-lightning) uses `normalizer-tr`
+to prepare Turkish text before speech synthesis.
+
+## At a glance
+
+Examples use the default `preserve` policy unless noted.
+
+<!-- readme-showcase: policy-contract fixture IDs in table order
+compact-cents
+slash-cued
+time-dotted-suffix-intent
+trailing-percent-suffix
+compact-unit
+spaced-range
+identifier-leading-zero
+phone-valid-national-unchanged
+address-compound-no-apartment
+initialism-sgk-default
+name-ema-lightning-hyphenated
+identifier
+-->
+
+| Family | Written | Spoken |
+|---|---|---|
+| Money | `25,50TL` | yirmi beş Türk lirası elli kuruş |
+| Date | `tarih 03/04/2026` | tarih üç Nisan iki bin yirmi altı |
+| Time | `14.30'da` | on dört otuzda |
+| Percentage | `12,5%'lik` | yüzde on iki virgül beşlik |
+| Measurement | `5kg` | beş kilogram |
+| Range | `10 - 15 kişi` | on ila on beş kişi |
+| Identifier digits | `Müşteri numaranız 004512` | Müşteri numaranız sıfır sıfır dört beş bir iki |
+| Telephone | `0532 123 45 67` | sıfır beş yüz otuz iki yüz yirmi üç kırk beş altmış yedi |
+| Address | `adres: No:12/4` | adres: bina numarası on iki, daire numarası dört |
+| Approved initialism | `SGK` | se ge ka |
+| [Approved foreign name](https://github.com/erdemtuna/normalizer-tr/blob/main/docs/normalization.md#approved-foreign-names) | `ema-lightning` | ema laytning |
+| Fallback (opt-in) | `AB12` | a be bir iki |
 
 ## Python
 
@@ -34,11 +71,10 @@ x64 and arm64. Compatible wheels need no Rust compiler.
 
 ## Rust
 
-Requires Rust 1.94 or newer. Add to `Cargo.toml`:
+Requires Rust 1.94 or newer. From your project directory:
 
-```toml
-[dependencies]
-normalizer-tr = "0.8"
+```sh
+cargo add normalizer-tr
 ```
 
 ```rust
