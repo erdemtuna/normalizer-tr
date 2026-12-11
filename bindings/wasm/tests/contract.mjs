@@ -93,13 +93,36 @@ async function checkPreflight(normalizer) {
   assert.deepEqual(normalizer.normalize("x".repeat(input.max * 256)), input.outcome);
   assert.deepEqual(normalizer.normalize(multibyte, { hints: oversizedHints }), input.outcome);
   assert.deepEqual(normalizer.normalize("25 TL", { hints: oversizedHints }), hints.outcome);
+  const hugeKind = { hints: [{ ...hint, kind: "x".repeat(8 * 1024 * 1024) }] };
+  assert.deepEqual(normalizer.normalize("25 TL", hugeKind), {
+    status: "error",
+    code: "InvalidOptions",
+    message: "Options JSON exceeds the size limit.",
+  });
   assert.equal(memory.buffer.byteLength, before, "preflight rejections must not grow WASM memory");
+
+  const address = "a@b.com";
+  const addresses = Array(hints.max).fill(address).join(" ");
+  const prefix = "x".repeat(input.max - addresses.length - 1) + " ";
+  const maximalOptions = {
+    policy: "Preserve",
+    hints: Array.from({ length: hints.max }, (_, i) => {
+      const start = prefix.length + i * (address.length + 1);
+      return { start, end: start + address.length, kind: "Electronic" };
+    }),
+  };
+  assert.equal(normalizer.normalize(prefix + addresses, maximalOptions).status, "ok");
 
   const raw = new api.WasmNormalizer();
   try {
     assert.deepEqual(JSON.parse(raw.normalize(multibyte, "{}")), input.outcome);
     const options = JSON.stringify({ hints: Array(hints.max + 1).fill(hint) });
     assert.deepEqual(JSON.parse(raw.normalize("25 TL", options)), hints.outcome);
+    const smallInvalid = { hints: [{ ...hint, kind: "Invalid" }] };
+    assert.deepEqual(
+      normalizer.normalize("25 TL", smallInvalid),
+      JSON.parse(raw.normalize("25 TL", JSON.stringify(smallInvalid))),
+    );
   } finally {
     raw.free();
   }

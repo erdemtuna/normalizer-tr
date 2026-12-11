@@ -7,7 +7,7 @@ use normalizer_tr::{
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct WireHint {
     start: usize,
@@ -15,7 +15,7 @@ struct WireHint {
     kind: HintKind,
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 struct WireOptions {
     policy: AmbiguityPolicy,
@@ -99,17 +99,40 @@ impl PreflightLimit {
     }
 }
 
+fn max_options_json_chars() -> Result<usize, JsValue> {
+    // Preserve (tied with Fallback) and Electronic are the longest wire labels.
+    let empty = to_json(&WireOptions {
+        policy: AmbiguityPolicy::Preserve,
+        hints: Vec::new(),
+    })?;
+    let hint = to_json(&WireHint {
+        start: MAX_INPUT_BYTES,
+        end: MAX_INPUT_BYTES,
+        kind: HintKind::Electronic,
+    })?;
+
+    // A JS Number can need 17 significant digits. Allow room for the sign and
+    // prefix in "-0.00000" (fixed notation); scientific notation adds less.
+    const JS_NUMBER_CHARS: usize = 17 + "-0.00000".len();
+    let index_digits = MAX_INPUT_BYTES.ilog10() as usize + 1;
+    let format_slack = JS_NUMBER_CHARS.saturating_sub(index_digits);
+    let separators = MAX_HINTS.saturating_sub(1);
+    Ok(empty.len() + (hint.len() + 2 * format_slack) * MAX_HINTS + separators)
+}
+
 #[wasm_bindgen]
 pub fn preflight_limits() -> Result<String, JsValue> {
     #[derive(Serialize)]
     struct Limits {
         input: PreflightLimit,
         hints: PreflightLimit,
+        options_json_chars: usize,
     }
 
     to_json(&Limits {
         input: PreflightLimit::new(MAX_INPUT_BYTES, LimitKind::Input),
         hints: PreflightLimit::new(MAX_HINTS, LimitKind::Hints),
+        options_json_chars: max_options_json_chars()?,
     })
 }
 

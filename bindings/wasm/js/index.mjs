@@ -17,8 +17,8 @@ function exceedsByteLimit(input, limit) {
   return false;
 }
 
-function invalidOptions() {
-  return { status: "error", code: "InvalidOptions", message: "Options must serialize to JSON." };
+function invalidOptions(message = "Options must serialize to JSON.") {
+  return { status: "error", code: "InvalidOptions", message };
 }
 
 export async function createNormalizer(moduleOrPath) {
@@ -64,6 +64,9 @@ export async function createNormalizer(moduleOrPath) {
         return error === tooManyHints ? { ...limits.hints.outcome } : invalidOptions();
       }
       if (typeof optionsJson !== "string") return invalidOptions();
+      if (optionsJson.length > limits.options_json_chars) {
+        return invalidOptions("Options JSON exceeds the size limit.");
+      }
       return JSON.parse(normalizer.normalize(input, optionsJson));
     },
     free() {
