@@ -6,8 +6,8 @@ records as native callers; no network service or language rules live here.
 
 ## Build and check
 
-From the repository root, use the toolchain in `rust-toolchain.toml`, Node 24+
-and Python 3.13 (standard library only for this check):
+From the repository root, use the toolchain in `rust-toolchain.toml`, Node 22 LTS
+or later, and Python 3.13 (standard library only for this check):
 
 ```powershell
 rustup target add wasm32-unknown-unknown
