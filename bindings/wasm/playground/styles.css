@@ -1,27 +1,40 @@
 :root {
   color-scheme: light dark;
-  --page: #f5f4ed;
-  --panel: #fffdf7;
-  --ink: #172b26;
-  --muted: #4b625b;
-  --line: #a7b6ac;
-  --soft: #edf2eb;
-  --accent: #00634b;
-  --highlight: #f4d576;
-  --warning: #8a3919;
+  /* Surfaces share one low-chroma grey-green; saturated color is reserved for meaning. */
+  --color-canvas: #f4f6f5;
+  --color-surface: #ffffff;
+  --color-surface-sunken: #eef2f0;
+  --color-text: #17211d;
+  --color-text-muted: #4d5b55;
+  --color-border: #d0d8d4;
+  --color-border-control: #7a8882;
+  /* Links, focus, hover, and selected records. */
+  --color-accent: #0e5f73;
+  --color-accent-subtle: #e2eef1;
+  --color-status-complete: #2d6a36;
+  --color-status-unresolved: #8a5300;
+  --color-status-error: #a8322d;
+  --color-highlight: #f8dc8a;
+  --color-highlight-text: #17211d;
   font: 100%/1.5 system-ui, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #101b17;
-    --panel: #182722;
-    --ink: #ecf5f0;
-    --muted: #bdcfc5;
-    --line: #576e62;
-    --soft: #22362e;
-    --accent: #90e5c4;
-    --warning: #ffba97;
+    --color-canvas: #131715;
+    --color-surface: #1a1f1d;
+    --color-surface-sunken: #222826;
+    --color-text: #e3e8e5;
+    --color-text-muted: #a2ada8;
+    --color-border: #313936;
+    --color-border-control: #69756f;
+    --color-accent: #7fb9c6;
+    --color-accent-subtle: #1f3238;
+    --color-status-complete: #8fbf95;
+    --color-status-unresolved: #d8b26e;
+    --color-status-error: #e8958d;
+    --color-highlight: #5c4b1c;
+    --color-highlight-text: #f3ead2;
   }
 }
 
@@ -29,8 +42,8 @@
 
 body {
   margin: 0;
-  background: var(--page);
-  color: var(--ink);
+  background: var(--color-canvas);
+  color: var(--color-text);
 }
 
 main {
@@ -40,7 +53,7 @@ main {
 }
 
 header {
-  border-top: 0.3rem solid var(--accent);
+  border-top: 0.3rem solid var(--color-accent);
   padding-top: 1.25rem;
   margin-bottom: 1.75rem;
 }
@@ -50,10 +63,10 @@ h1 { font-size: clamp(2rem, 5vw, 3.65rem); line-height: 1.08; letter-spacing: -0
 h2 { font-size: 1.15rem; }
 h3 { font-size: 1.35rem; }
 header > p:last-child { max-width: 65ch; margin-top: 0.65rem; }
-a { color: var(--accent); }
+a { color: var(--color-accent); }
 
 .eyebrow {
-  color: var(--accent);
+  color: var(--color-accent);
   font: 700 0.8rem/1.5 ui-monospace, monospace;
   letter-spacing: 0.09em;
   margin-bottom: 0.45rem;
@@ -70,18 +83,18 @@ a { color: var(--accent); }
 
 .panel {
   min-width: 0;
-  border: 1px solid var(--line);
+  border: 1px solid var(--color-border);
   border-radius: 0.75rem;
   padding: 1rem;
-  background: var(--panel);
+  background: var(--color-surface);
   overflow-wrap: anywhere;
 }
 
 label[for="preset"] { display: block; margin-top: 0.55rem; }
 textarea, select, button { font: inherit; color: inherit; }
 textarea, select, #retry {
-  background: var(--panel);
-  border: 1px solid var(--line);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-control);
   border-radius: 0.4rem;
   padding: 0.45rem 0.6rem;
 }
@@ -94,20 +107,20 @@ textarea {
   font-family: ui-monospace, monospace;
 }
 
-:is(textarea, select, button, summary, a, #source-title):focus-visible {
-  outline: 2px solid var(--accent);
+:is(textarea, select, button, summary, a):focus-visible {
+  outline: 2px solid var(--color-accent);
   outline-offset: 3px;
 }
 button, select, summary { cursor: pointer; }
-.muted, #status { color: var(--muted); font-size: 0.9rem; }
+.muted, #status { color: var(--color-text-muted); font-size: 0.9rem; }
 #bytes { margin-top: 0.5rem; }
 #status { margin-block: 0.2rem 0.65rem; min-height: 1.5em; }
 #startup-help, #pending-results { margin-block: -0.35rem 0.6rem; font-size: 0.9rem; }
-.policies[data-pending] > .panel { border-style: dashed; }
+.policies[data-pending] > .panel { border-style: dashed; border-color: var(--color-border-control); }
 #retry { margin-bottom: 0.8rem; }
 
 .source, .spoken {
-  background: var(--soft);
+  background: var(--color-surface-sunken);
   border-radius: 0.4rem;
   margin-top: 0.55rem;
   padding: 0.65rem;
@@ -120,32 +133,37 @@ button, select, summary { cursor: pointer; }
   overflow: auto;
 }
 .source mark {
-  background: var(--highlight);
-  color: #172b26;
+  background: var(--color-highlight);
+  color: var(--color-highlight-text);
   text-decoration: underline 2px;
   text-underline-offset: 0.15em;
 }
-.state { color: var(--accent); font-weight: 700; margin-top: 0.85rem; }
-.warning, #status[data-state="error"] { color: var(--warning); }
+.state { font-weight: 700; margin-top: 0.85rem; }
+.state[data-tone="complete"] { color: var(--color-status-complete); }
+.state[data-tone="unresolved"] { color: var(--color-status-unresolved); }
+.state[data-tone="error"], #status[data-state="error"] { color: var(--color-status-error); }
 .panel ul { margin: 0.25rem 0 0; padding: 0; list-style-type: none; }
 .panel li + li { margin-top: 0.3rem; }
 .panel button {
   text-align: start;
   width: 100%;
-  border: 1px solid var(--line);
+  border: 1px solid var(--color-border-control);
   border-radius: 0.35rem;
-  background: var(--panel);
+  background: var(--color-surface);
   padding: 0.25rem 0.5rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.panel .record-button { background: var(--soft); border-color: var(--muted); }
-.panel button[aria-current] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.panel .record-button { background: var(--color-surface-sunken); }
+.panel .record-button[data-inspected] { border-color: var(--color-accent); }
+.panel .record-button[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+  background: var(--color-accent-subtle);
+}
 .record-title { font-weight: 650; }
-.record-description { display: block; color: var(--muted); font-size: 0.85rem; }
+.record-description { display: block; color: var(--color-text-muted); font-size: 0.85rem; }
 .panel .show-more { margin-top: 0.4rem; }
-.record-preview { margin-top: 0.3rem; padding: 0.35rem 0.5rem; border-inline-start: 2px solid var(--accent); font-size: 0.9rem; }
-.record-preview a { color: var(--accent); }
 details { margin-top: 0.6rem; }
 summary { font-weight: 600; }
 dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.2rem 0.65rem; margin-bottom: 0; font-size: 0.9rem; }

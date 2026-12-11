@@ -26,8 +26,6 @@ const recordsByButton = new WeakMap();
 const before = document.createTextNode("");
 const highlight = document.createElement("mark");
 const after = document.createTextNode("");
-const inlineSelection = document.createElement("p");
-inlineSelection.className = "record-preview";
 source.append(before, highlight, after);
 highlight.hidden = true;
 
@@ -37,7 +35,11 @@ let debounce;
 let timeout;
 let pending;
 let running;
-let activeButton;
+// Hover and keyboard focus preview a record; a click or tap toggles the selection.
+let selectedButton;
+let hoveredButton;
+let focusedButton;
+let inspectedButton;
 let displayedSource = "";
 let overInputLimit = false;
 let workerReady = false;
@@ -70,17 +72,21 @@ function clearResults(text = "") {
 }
 
 function setSource(text) {
-  activeButton?.removeAttribute("aria-current");
-  activeButton = undefined;
+  selectedButton?.setAttribute("aria-pressed", "false");
+  inspectedButton?.removeAttribute("data-inspected");
+  selectedButton = hoveredButton = focusedButton = inspectedButton = undefined;
   displayedSource = text;
-  before.data = text;
+  clearInspection();
+  source.scrollTop = 0;
+}
+
+function clearInspection() {
+  before.data = displayedSource;
   highlight.hidden = true;
   highlight.textContent = "";
   after.data = "";
-  source.scrollTop = 0;
   sourceDetails.replaceChildren();
   sourceSelection.replaceChildren();
-  inlineSelection.remove();
 }
 
 function originalText(tag, text, className) {
@@ -100,17 +106,29 @@ function previewEnd(text) {
   return end;
 }
 
-function inspect(button) {
-  const entry = recordsByButton.get(button);
-  if (!entry || button === activeButton) return;
-  inlineSelection.remove();
-  const { record, fields } = entry;
-  activeButton?.removeAttribute("aria-current");
-  activeButton = button;
-  button.setAttribute("aria-current", "true");
-
-  const { start, end } = record.utf16;
+function selectedSource(button) {
+  const { start, end } = recordsByButton.get(button).record.utf16;
   const selected = displayedSource.slice(start, end);
+  const excerptEnd = previewEnd(selected);
+  const truncated = excerptEnd < selected.length;
+  return { start, end, selected, truncated, excerpt: truncated ? `${selected.slice(0, excerptEnd)}…` : selected };
+}
+
+function syncInspection() {
+  inspect(hoveredButton ?? focusedButton ?? selectedButton);
+}
+
+function inspect(button) {
+  if (button === inspectedButton) return;
+  inspectedButton?.removeAttribute("data-inspected");
+  inspectedButton = button;
+  if (!button) {
+    clearInspection();
+    return;
+  }
+  button.setAttribute("data-inspected", "");
+  const { fields, record } = recordsByButton.get(button);
+  const { start, end, selected, truncated, excerpt } = selectedSource(button);
   before.data = displayedSource.slice(0, start);
   highlight.textContent = selected;
   highlight.hidden = false;
@@ -125,14 +143,8 @@ function inspect(button) {
   }
 
   const details = node("dl");
-  const excerptEnd = previewEnd(selected);
-  const truncated = excerptEnd < selected.length;
-  const excerpt = truncated ? `${selected.slice(0, excerptEnd)}…` : selected;
   details.append(node("dt", truncated ? "Original (preview)" : "Original text"),
     originalText("dd", excerpt, "original"));
-  const link = node("a", "View source details");
-  link.href = "#source-title";
-  inlineSelection.replaceChildren(node("strong", "Original: "), originalText("bdi", excerpt, "original"), " ", link);
   for (const [label, value] of [
     ...fields,
     ["UTF-8 bytes", `[${record.range.start}, ${record.range.end})`],
@@ -148,11 +160,18 @@ function inspect(button) {
   }
 }
 
+function toggleSelection(button) {
+  selectedButton?.setAttribute("aria-pressed", "false");
+  selectedButton = button === selectedButton ? undefined : button;
+  selectedButton?.setAttribute("aria-pressed", "true");
+  syncInspection();
+}
+
 function appendRecords(parent, label, records, describe, open = true) {
   if (!records?.length) return;
   const details = node("details");
   details.open = open;
-  const list = node("ul");
+  const list = node("ul", undefined, "record-list");
   details.append(node("summary", `${label} (${records.length})`), list);
   const more = records.length > recordsPerBatch ? node("button", undefined, "show-more") : null;
   let shown = 0;
@@ -168,6 +187,7 @@ function appendRecords(parent, label, records, describe, open = true) {
       button.append(title);
       if (description) button.append(node("span", description, "record-description"));
       button.setAttribute("aria-controls", "source-details");
+      button.setAttribute("aria-pressed", "false");
       recordsByButton.set(button, { record, fields });
       const item = node("li");
       item.append(button);
@@ -220,6 +240,12 @@ function outcomeSummary(outcome) {
   ].filter(Boolean).join(", ");
 }
 
+function stateLabel(text, tone) {
+  const label = node("p", text, "state");
+  label.dataset.tone = tone;
+  return label;
+}
+
 function render(panel, outcome) {
   const ok = outcome.status === "ok";
   const { segments, issues, fallbacks } = ok ? outcome.result : outcome;
@@ -227,17 +253,17 @@ function render(panel, outcome) {
   if (ok) {
     const { complete, fallback_used, normalized_text } = outcome.result;
     const label = complete ? "Complete" : "Incomplete";
-    content.append(node("p", fallback_used ? `${label} · Fallback used` : label,
-      complete ? "state" : "state warning"));
+    content.append(stateLabel(fallback_used ? `${label} · Fallback used` : label,
+      complete ? "complete" : "unresolved"));
     const spoken = node("p", normalized_text, "spoken");
     spoken.lang = "tr";
     spoken.dir = "auto";
     content.append(spoken);
   } else {
-    const explanation = outcome.code === "Unresolved"
-      ? `No output: review ${issueCount(issues)} below.`
-      : outcome.message;
-    content.append(node("p", errorLabel(outcome), "state warning"), node("p", explanation));
+    const unresolved = outcome.code === "Unresolved";
+    const explanation = unresolved ? `No output: review ${issueCount(issues)} below.` : outcome.message;
+    content.append(stateLabel(errorLabel(outcome), unresolved ? "unresolved" : "error"),
+      node("p", explanation));
   }
 
   appendRecords(content, "Issues", issues, ({ category, explanation }) => ({
@@ -358,14 +384,36 @@ function update() {
   }, debounceMs);
 }
 
-for (const event of ["pointerover", "focusin", "click"]) {
-  results.addEventListener(event, ({ target }) => {
-    const button = target.closest("button");
-    if (!button) return;
-    inspect(button);
-    if (event === "click" && activeButton === button) button.after(inlineSelection);
-  });
+function setHovered(button) {
+  hoveredButton = button;
+  syncInspection();
 }
+
+results.addEventListener("pointerover", ({ target, pointerType }) => {
+  // A tap fires pointerover before its click; the click selects, so skip the transient preview.
+  if (pointerType === "touch") return;
+  const button = target.closest(".record-button");
+  // Gaps inside a record list keep the preview so moving between adjacent records does not flicker.
+  if (button || !target.closest(".record-list")) setHovered(button ?? undefined);
+});
+results.addEventListener("pointerleave", () => setHovered(undefined));
+results.addEventListener("focusin", ({ target }) => {
+  if (!target.matches(".record-button:focus-visible")) return;
+  focusedButton = target;
+  syncInspection();
+});
+results.addEventListener("focusout", ({ target }) => {
+  if (target !== focusedButton) return;
+  focusedButton = undefined;
+  syncInspection();
+});
+results.addEventListener("click", ({ target }) => {
+  const button = target.closest(".record-button");
+  if (button) toggleSelection(button);
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && selectedButton) toggleSelection(selectedButton);
+});
 preset.append(new Option("Custom text", ""), ...examples.map(({ label, id }) => new Option(label, id)));
 preset.addEventListener("change", () => {
   const example = examples.find(({ id }) => id === preset.value);

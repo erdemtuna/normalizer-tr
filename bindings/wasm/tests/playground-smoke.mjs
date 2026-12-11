@@ -184,6 +184,63 @@ async function checkPlayground(origin, { command, listen, signal }) {
   assert.match(await read("#source-details"), /ProtectedIdentifier.*Explanation.*UTF-8 bytes\[21, 25\)/su);
   await capture("playground-desktop.png");
 
+  // Hover and keyboard focus only preview a record; a click or tap toggles its selection.
+  const marked = () => read("#source mark:not([hidden])");
+  const pressed = (selector) => evaluate(`document.querySelector(${JSON.stringify(selector)}).getAttribute("aria-pressed")`);
+  const press = async (key, code, windowsVirtualKeyCode) => {
+    for (const type of ["keyDown", "keyUp"]) {
+      await command("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode });
+    }
+  };
+  const pointAt = (selector) => evaluate(`(() => {
+    const element = document.querySelector(${JSON.stringify(selector)});
+    element.scrollIntoView({ block: "center" });
+    const { x, y, width, height } = element.getBoundingClientRect();
+    return { x: x + width / 2, y: y + height / 2 };
+  })()`);
+  const hover = async (selector) => {
+    const { x, y } = await pointAt(selector);
+    await command("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+  };
+  const clickAt = async (selector) => {
+    const { x, y } = await pointAt(selector);
+    await command("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+    for (const type of ["mousePressed", "mouseReleased"]) {
+      await command("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+    }
+  };
+  await press("Tab", "Tab", 9);
+  assert.equal(await marked(), undefined, "Keyboard preview ends when focus leaves the record");
+  await evaluate('document.querySelector("#preserve details:last-child").open = true');
+  await until('document.querySelector("#preserve details:last-child li button") !== null');
+  await evaluate(`Array.from(document.querySelectorAll("#preserve .record-button"))
+    .find((button) => button.textContent.includes("Türk lirası")).id = "money-segment"`);
+  await hover("#money-segment");
+  assert.equal(await marked(), "25 TL");
+  assert.equal(await evaluate('document.querySelector("[data-inspected]")?.id'), "money-segment");
+  await hover("h1");
+  assert.equal(await marked(), undefined, "Leaving the results must clear a hover preview");
+  assert.equal(await evaluate('document.querySelector("[data-inspected]")'), null);
+  await clickAt("#reject .record-button");
+  assert.equal(await pressed("#reject .record-button"), "true");
+  await hover("h1");
+  assert.equal(await marked(), "AB12", "A clicked record stays selected after pointer exit");
+  await hover("#money-segment");
+  assert.equal(await marked(), "25 TL", "Hover previews over a selected record");
+  await hover("h1");
+  assert.equal(await marked(), "AB12", "The selected record returns after a preview");
+  await press("Escape", "Escape", 27);
+  assert.equal(await pressed("#reject .record-button"), "false");
+  assert.equal(await marked(), undefined);
+  await clickAt("#reject .record-button");
+  await clickAt("#reject .record-button");
+  assert.equal(await pressed("#reject .record-button"), "false", "Clicking a selected record clears it");
+  await hover("h1");
+  assert.equal(await marked(), undefined);
+  await evaluate('document.querySelector("#preserve details:last-child").open = false');
+  await clickAt("#reject .record-button");
+  await hover("h1");
+
   await evaluate(`(() => {
     const send = Worker.prototype.postMessage;
     Worker.prototype.postMessage = function(request) {
@@ -204,7 +261,7 @@ async function checkPlayground(origin, { command, listen, signal }) {
   await evaluate('document.querySelector("#preserve details:last-child").open = true');
   await until('document.querySelector("#preserve details:last-child li button") !== null');
   await evaluate(`Array.from(document.querySelectorAll("#preserve button"))
-    .find((button) => button.textContent.includes("Türk lirası")).focus()`);
+    .find((button) => button.textContent.includes("Türk lirası")).click()`);
   assert.equal(await read("#source mark:not([hidden])"), "25 TL");
   assert.match(await read("#source-details"), /Kind.+Rule ID.+UTF-8 bytes/u);
   await evaluate('document.querySelector("#preserve details:last-child").open = false');
@@ -226,10 +283,9 @@ async function checkPlayground(origin, { command, listen, signal }) {
   assert.ok(await evaluate(sourceAboveViewport));
   await command("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [touchPoint] });
   await command("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await until('document.querySelector("#fallback .record-preview") !== null');
-  assert.equal(await read("#fallback .record-preview .original"), "AB12");
+  await until('document.querySelector("#fallback .record-button[aria-pressed=true]") !== null');
+  assert.equal(await read("#source mark:not([hidden])"), "AB12");
   assert.ok(await evaluate(sourceAboveViewport), "Selecting a record must not jump the page");
-  assert.ok(await evaluate('document.querySelector("#fallback .record-preview").getBoundingClientRect().bottom <= innerHeight'));
   assert.match(await read("#source-details"), /Attempted classIdentifier.*StrategyLiteral.*Reason/su);
   assert.equal(await evaluate("document.documentElement.scrollWidth"), await evaluate("document.documentElement.clientWidth"));
   assert.ok(await evaluate(`document.querySelector("#fallback-title").getBoundingClientRect().top >
@@ -253,7 +309,7 @@ async function checkPlayground(origin, { command, listen, signal }) {
   assert.equal(await read("#preserve .state"), "Complete");
   await evaluate('document.querySelector("#preserve details:last-child").open = true');
   await until('document.querySelector("#preserve details:last-child li button") !== null');
-  await evaluate('document.querySelector("#preserve details:last-child li button").focus()');
+  await evaluate('document.querySelector("#preserve details:last-child li button").click()');
   assert.match(await read("#source-details .original"), /^ö+…$/u);
   assert.equal(await read("#source-selection details .source"), "ö".repeat(16_384));
 
@@ -274,8 +330,8 @@ async function checkPlayground(origin, { command, listen, signal }) {
     selected.scrollIntoView({ block: "center" });
     selected.click();
   })()`);
-  assert.ok(await evaluate(sourceAboveViewport), "Desktop record also exercises an off-screen inspector");
-  assert.ok(await evaluate('document.querySelector("#preserve .record-preview").getBoundingClientRect().bottom <= innerHeight'));
+  assert.equal(await evaluate('document.activeElement.getAttribute("aria-pressed")'), "true");
+  assert.ok(await evaluate(sourceAboveViewport), "Selecting a record must not jump the page");
 
   await evaluate('document.querySelector("#input").select()');
   for (const type of ["keyDown", "keyUp"]) {
