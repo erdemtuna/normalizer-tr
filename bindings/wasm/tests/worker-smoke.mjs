@@ -14,32 +14,47 @@ const observeCsp = `function observeCsp(report) {
   });
 }`;
 const worker = `${observeCsp}
-observeCsp(violation => postMessage({ violation }));
+let pending;
+let unexpectedViolation = false;
+observeCsp(violation => {
+  const { effectiveDirective, blockedURI } = violation;
+  // The sentinel has its own origin so this still works when CSP redacts the path.
+  if (pending && effectiveDirective === "connect-src" &&
+      [pending.url, pending.origin, pending.origin + "/"].includes(blockedURI)) {
+    if (!unexpectedViolation) postMessage({ outcome: pending.outcome });
+    pending = undefined;
+  } else {
+    unexpectedViolation = true;
+    postMessage({ violation });
+  }
+});
 const ready = import('/index.mjs').then(async ({ createNormalizer, sourceRangeMapper }) => ({
   normalizer: await createNormalizer(), sourceRangeMapper,
 }));
 onmessage = ({ data }) => run(data).catch(error => postMessage({ failure: error.message }));
-async function run({ input, probeUrl }) {
+async function run({ input, sentinelUrl }) {
   const { normalizer, sourceRangeMapper } = await ready;
-  if (probeUrl) {
-    try {
-      await fetch(probeUrl);
-    } catch {
-      // Only a reported CSP violation, not a generic fetch failure, passes the probe.
-      return;
-    }
-    throw new Error("Second-origin fetch unexpectedly succeeded");
-  }
   const outcomes = {
     preserve: normalizer.normalize(input),
     reject: normalizer.normalize(input, { policy: 'Reject' }),
     fallback: normalizer.normalize(input, { policy: 'Fallback' }),
   };
   const { start, end } = sourceRangeMapper(input)(outcomes.reject.issues[0].range);
-  postMessage({ outcome: { outcomes, slice: input.slice(start, end) } });
+  pending = {
+    url: sentinelUrl,
+    origin: new URL(sentinelUrl).origin,
+    outcome: { outcomes, slice: input.slice(start, end) },
+  };
+  try {
+    await fetch(sentinelUrl);
+  } catch {
+    // The CSP event, not fetch rejection, confirms the sentinel followed earlier violations.
+    return;
+  }
+  throw new Error("Second-origin sentinel unexpectedly succeeded");
 }`;
 
-function pageScript(input, probeUrl) {
+function pageScript(input, sentinelUrl) {
   return `${observeCsp}
 window.workerResult = new Promise((resolve, reject) => {
   const rejectCsp = ({ effectiveDirective, blockedURI }) =>
@@ -52,8 +67,23 @@ window.workerResult = new Promise((resolve, reject) => {
     else resolve(outcome);
   };
   worker.onerror = ({ message }) => reject(new Error(message));
-  worker.postMessage(${JSON.stringify({ input, probeUrl })});
+  worker.postMessage(${JSON.stringify({ input, sentinelUrl })});
 });`;
+}
+
+function withUnexpectedFetch(url) {
+  return `import { createNormalizer as create, sourceRangeMapper } from '/original-index.mjs';
+export { sourceRangeMapper };
+export async function createNormalizer(...args) {
+  const normalizer = await create(...args);
+  return {
+    ...normalizer,
+    normalize(...args) {
+      void fetch(${JSON.stringify(url)}).catch(() => {});
+      return normalizer.normalize(...args);
+    },
+  };
+}`;
 }
 
 async function withServer(handler, run) {
@@ -77,9 +107,13 @@ export async function checkBrowser(bundle, chrome, source, expected) {
     ["/generated/normalizer_tr_bg.wasm", ["application/wasm", await readFile(join(bundle, "generated", "normalizer_tr_bg.wasm"))]],
   ];
 
-  async function runFixture(profileName, probeUrl) {
+  async function runFixture(profileName, sentinelUrl, unexpectedUrl) {
     const routes = new Map(assets);
-    routes.set("/page.mjs", ["text/javascript", pageScript(source, probeUrl)]);
+    routes.set("/page.mjs", ["text/javascript", pageScript(source, sentinelUrl)]);
+    if (unexpectedUrl) {
+      routes.set("/original-index.mjs", routes.get("/index.mjs"));
+      routes.set("/index.mjs", ["text/javascript", withUnexpectedFetch(unexpectedUrl)]);
+    }
     const requests = [];
     return withServer((request, response) => {
       requests.push([request.method, request.url]);
@@ -100,22 +134,26 @@ export async function checkBrowser(bundle, chrome, source, expected) {
   }
 
   const outsideRequests = [];
-  await withServer((request, response) => {
-    outsideRequests.push([request.method, request.url]);
+  function recordOutsideRequest(request, response) {
+    outsideRequests.push([request.headers.host, request.method, request.url]);
     response.writeHead(204, { "Access-Control-Allow-Origin": "*" }).end();
-  }, async (outsideOrigin) => {
-    try {
-      const result = await runFixture("chrome-profile");
+  }
+  try {
+    await withServer(recordOutsideRequest, async (sentinelOrigin) => {
+      const sentinelUrl = `${sentinelOrigin}/csp-sentinel`;
+      const result = await runFixture("chrome-profile", sentinelUrl);
       assert.deepEqual(result, { outcomes: expected, slice: "1.234" });
-      await assert.rejects(
-        runFixture("chrome-profile-csp", `${outsideOrigin}/unexpected`),
-        (error) => error.message.includes(`CSP violation: connect-src ${outsideOrigin}`),
-      );
-    } finally {
-      assert.deepEqual(outsideRequests, [], "The second origin must not receive any requests");
-    }
-  });
-  console.log("Chrome module worker: outcomes and highlights match Node; fixture GETs verified and CSP blocked the second-origin probe.");
+      await withServer(recordOutsideRequest, async (unexpectedOrigin) => {
+        await assert.rejects(
+          runFixture("chrome-profile-csp", sentinelUrl, `${unexpectedOrigin}/unexpected`),
+          (error) => error.message.includes(`CSP violation: connect-src ${unexpectedOrigin}`),
+        );
+      });
+    });
+  } finally {
+    assert.deepEqual(outsideRequests, [], "The off-origin servers must not receive any requests");
+  }
+  console.log("Chrome module worker: parity and fixture GETs verified; CSP blocked the sentinel and detected a fire-and-forget fetch.");
 }
 
 async function browserResult(chrome, profile, url) {
