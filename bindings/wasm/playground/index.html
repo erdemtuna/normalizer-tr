@@ -26,11 +26,13 @@
         <p id="bytes" class="muted"></p>
       </section>
       <section class="panel" aria-labelledby="source-title">
-        <h2 id="source-title" tabindex="-1">Source inspector</h2>
-        <p class="muted">Hover, focus, or tap a segment or diagnostic to see its original text.</p>
+        <h2 id="source-title">Source inspector</h2>
         <div id="source" class="source" lang="tr" dir="auto"></div>
-        <div id="source-details" aria-live="polite" aria-atomic="true"></div>
-        <div id="source-selection"></div>
+        <div class="inspector-body">
+          <p id="inspector-hint" class="muted">Hover or focus a segment or diagnostic to preview its original text; click to select it.</p>
+          <div id="source-details" aria-live="polite" aria-atomic="true"></div>
+          <div id="source-selection"></div>
+        </div>
       </section>
     </div>
 
