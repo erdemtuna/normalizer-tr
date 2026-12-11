@@ -5,10 +5,9 @@ crate: no backend, crates.io package, or npm package.
 
 ## Playground
 
-The [playground](playground/) runs all three policies in one module worker. It
-only displays Rust outcomes, with context in the source inspector; your text
-stays in the browser. Example inputs are selected from the policy-contract
-fixtures during the build.
+The [playground](playground/) runs all three policies in one module worker and
+links Rust outcomes to the original text in the source inspector. The build
+selects examples from the policy-contract fixtures.
 
 From the repository root, after installing the tools below:
 
