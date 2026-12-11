@@ -34,13 +34,7 @@ export async function withChrome(chrome, profile, url, run) {
     while (!debuggerUrl) {
       if (launchError) throw launchError;
       assert.equal(browser.exitCode, null, stderr);
-      const port = stderr.match(/DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)/)?.[1];
-      if (port) {
-        const response = await fetch(`http://127.0.0.1:${port}/json/list`, { signal });
-        assert.ok(response.ok, `Chrome target discovery failed: ${response.status}`);
-        const target = (await response.json()).find((target) => target.url === url);
-        debuggerUrl = target?.webSocketDebuggerUrl;
-      }
+      debuggerUrl = stderr.match(/DevTools listening on (ws:\/\/127\.0\.0\.1:\d+\/devtools\/browser\/\S+)/)?.[1];
       if (!debuggerUrl) await sleep(50, undefined, { signal });
     }
 
@@ -75,9 +69,20 @@ export async function withChrome(chrome, profile, url, run) {
       for (const { reject } of pending.values()) reject(signal.reason);
     }, { once: true });
 
+    // Use the browser CDP socket for discovery and commands. HTTP /json/list can
+    // stall during a second Chrome launch even after the debugger is listening.
+    let target;
+    while (!target) {
+      const { targetInfos } = await command("Target.getTargets");
+      target = targetInfos.find((entry) => entry.type === "page" && entry.url === url);
+      if (!target) await sleep(50, undefined, { signal });
+    }
+    const { sessionId: pageSession } = await command("Target.attachToTarget", {
+      targetId: target.targetId, flatten: true,
+    });
     return await run({
-      send,
-      command,
+      send: (method, params, sessionId = pageSession) => send(method, params, sessionId),
+      command: (method, params, sessionId = pageSession) => command(method, params, sessionId),
       listen: (listener) => listeners.add(listener),
       signal,
     });
