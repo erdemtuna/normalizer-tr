@@ -5,12 +5,15 @@ const preset = document.getElementById("preset");
 const byteCounter = document.getElementById("bytes");
 const source = document.getElementById("source");
 const sourceDetails = document.getElementById("source-details");
+const sourceSelection = document.getElementById("source-selection");
 const results = document.querySelector(".policies");
 const panels = ["preserve", "reject", "fallback"].map((id) => document.getElementById(id));
 const status = document.getElementById("status");
 const retry = document.getElementById("retry");
 const debounceMs = 180;
 const workerTimeoutMs = 15_000;
+const recordsPerBatch = 64;
+const previewScalars = 96;
 // MAX_INPUT_BYTES in the core; the binding still checks every request it receives.
 const inputLimit = 32 * 1024;
 const formattedLimit = inputLimit.toLocaleString("en");
@@ -20,6 +23,8 @@ const recordsByButton = new WeakMap();
 const before = document.createTextNode("");
 const highlight = document.createElement("mark");
 const after = document.createTextNode("");
+const inlineSelection = document.createElement("p");
+inlineSelection.className = "record-preview";
 source.append(before, highlight, after);
 highlight.hidden = true;
 
@@ -55,19 +60,40 @@ function setSource(text) {
   after.data = "";
   source.scrollTop = 0;
   sourceDetails.replaceChildren();
+  sourceSelection.replaceChildren();
+  inlineSelection.remove();
+}
+
+function originalText(tag, text, className) {
+  const element = node(tag, text, className);
+  element.lang = "tr";
+  element.dir = "auto";
+  return element;
+}
+
+function previewEnd(text) {
+  let end = 0;
+  let remaining = previewScalars;
+  for (const scalar of text) {
+    if (remaining-- === 0) break;
+    end += scalar.length;
+  }
+  return end;
 }
 
 function inspect(button) {
   const entry = recordsByButton.get(button);
   if (!entry || button === activeButton) return;
+  inlineSelection.remove();
   const { record, fields } = entry;
   activeButton?.removeAttribute("aria-current");
   activeButton = button;
   button.setAttribute("aria-current", "true");
 
   const { start, end } = record.utf16;
+  const selected = displayedSource.slice(start, end);
   before.data = displayedSource.slice(0, start);
-  highlight.textContent = displayedSource.slice(start, end);
+  highlight.textContent = selected;
   highlight.hidden = false;
   after.data = displayedSource.slice(end);
   // Scroll the preview, not the page, so pointer and keyboard focus stay on the record.
@@ -80,6 +106,14 @@ function inspect(button) {
   }
 
   const details = node("dl");
+  const excerptEnd = previewEnd(selected);
+  const truncated = excerptEnd < selected.length;
+  const excerpt = truncated ? `${selected.slice(0, excerptEnd)}…` : selected;
+  details.append(node("dt", truncated ? "Original (preview)" : "Original text"),
+    originalText("dd", excerpt, "original"));
+  const link = node("a", "View source details");
+  link.href = "#source-title";
+  inlineSelection.replaceChildren(node("strong", "Original: "), originalText("bdi", excerpt, "original"), " ", link);
   for (const [label, value] of [
     ...fields,
     ["UTF-8 bytes", `[${record.range.start}, ${record.range.end})`],
@@ -87,6 +121,12 @@ function inspect(button) {
     details.append(node("dt", label), node("dd", value));
   }
   sourceDetails.replaceChildren(details);
+  sourceSelection.replaceChildren();
+  if (truncated) {
+    const full = node("details");
+    full.append(node("summary", "Full selected source text"), originalText("p", selected, "source"));
+    sourceSelection.append(full);
+  }
 }
 
 function appendRecords(parent, label, records, describe, open = true) {
@@ -94,18 +134,41 @@ function appendRecords(parent, label, records, describe, open = true) {
   const details = node("details");
   details.open = open;
   const list = node("ul");
-  for (const record of records) {
-    const { text, fields, lang } = describe(record);
-    const button = node("button", text);
-    button.type = "button";
-    if (lang) button.lang = lang;
-    button.setAttribute("aria-controls", "source-details");
-    recordsByButton.set(button, { record, fields });
-    const item = node("li");
-    item.append(button);
-    list.append(item);
-  }
   details.append(node("summary", `${label} (${records.length})`), list);
+  const more = records.length > recordsPerBatch ? node("button", undefined, "show-more") : null;
+  let shown = 0;
+  function showBatch() {
+    const batch = document.createDocumentFragment();
+    const end = Math.min(shown + recordsPerBatch, records.length);
+    for (const record of records.slice(shown, end)) {
+      const { text, fields, lang } = describe(record);
+      const button = node("button", text);
+      button.type = "button";
+      if (lang) button.lang = lang;
+      button.setAttribute("aria-controls", "source-details");
+      recordsByButton.set(button, { record, fields });
+      const item = node("li");
+      item.append(button);
+      batch.append(item);
+    }
+    const first = batch.querySelector("button");
+    list.append(batch);
+    shown = end;
+    if (more) {
+      more.hidden = shown === records.length;
+      more.textContent = `Show more ${label.toLowerCase()} (${records.length - shown} remaining)`;
+    }
+    return first;
+  }
+  if (more) {
+    more.type = "button";
+    more.addEventListener("click", () => showBatch()?.focus());
+    details.append(more);
+  }
+  if (open) showBatch();
+  else details.addEventListener("toggle", () => {
+    if (details.open && shown === 0) showBatch();
+  });
   parent.append(details);
 }
 
@@ -228,7 +291,9 @@ function update() {
 for (const event of ["pointerover", "focusin", "click"]) {
   results.addEventListener(event, ({ target }) => {
     const button = target.closest("button");
-    if (button) inspect(button);
+    if (!button) return;
+    inspect(button);
+    if (event === "click" && activeButton === button) button.after(inlineSelection);
   });
 }
 preset.append(new Option("Custom text", ""), ...examples.map(({ label, id }) => new Option(label, id)));

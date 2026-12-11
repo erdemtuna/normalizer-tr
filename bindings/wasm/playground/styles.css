@@ -92,7 +92,7 @@ textarea {
   font-family: ui-monospace, monospace;
 }
 
-:is(textarea, select, button, summary):focus-visible {
+:is(textarea, select, button, summary, a, #source-title):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
@@ -131,11 +131,15 @@ button, select, summary { cursor: pointer; }
   overflow-wrap: anywhere;
 }
 .panel button[aria-current] { border-color: var(--accent); background: var(--soft); }
+.panel .show-more { margin-top: 0.4rem; }
+.record-preview { margin-top: 0.3rem; padding: 0.35rem 0.5rem; border-inline-start: 2px solid var(--accent); font-size: 0.9rem; }
+.record-preview a { color: var(--accent); }
 details { margin-top: 0.6rem; }
 summary { font-weight: 600; }
 dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.2rem 0.65rem; margin-bottom: 0; font-size: 0.9rem; }
 dt { font-weight: 650; }
 dd { margin: 0; }
+.original { white-space: pre-wrap; }
 
 @media (max-width: 52rem) {
   .policies { grid-template-columns: 1fr; }

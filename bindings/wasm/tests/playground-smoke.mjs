@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { extname, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -12,6 +12,13 @@ const files = [
   "index.html", "styles.css", "playground.mjs", "worker.mjs", "examples.mjs",
   "index.mjs", "generated/normalizer_tr.js", "generated/normalizer_tr_bg.wasm",
 ];
+const entries = await readdir(site, { recursive: true, withFileTypes: true });
+assert.deepEqual(
+  entries.filter((entry) => !entry.isDirectory())
+    .map((entry) => join(entry.parentPath, entry.name)).sort(),
+  files.map((name) => join(site, name)).sort(),
+  "The smoke fixture must cover every emitted site file",
+);
 const mime = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css",
@@ -25,6 +32,8 @@ const routes = new Map(await Promise.all(files.map(async (file) => [
 ])));
 const profile = await mkdtemp(join(tmpdir(), "playground-chrome-"));
 const requests = [];
+let holdFirstWasm = true;
+let releaseWasm;
 let failWasm = false;
 
 function serve(request, response) {
@@ -36,7 +45,13 @@ function serve(request, response) {
     return response.writeHead(503).end();
   }
   // Serve the emitted files as-is: like Pages, the page CSP comes from its meta tag.
-  response.writeHead(200, { "Content-Type": route.mime, "Cache-Control": "no-store" }).end(route.body);
+  const respond = () => {
+    response.writeHead(200, { "Content-Type": route.mime, "Cache-Control": "no-store" }).end(route.body);
+  };
+  if (holdFirstWasm && route.mime === "application/wasm") {
+    holdFirstWasm = false;
+    releaseWasm = respond;
+  } else respond();
 }
 
 try {
@@ -115,17 +130,39 @@ async function checkPlayground(origin, { command, listen, signal }) {
   await viewport(1400, 900);
   await colorScheme("dark");
   await command("Page.navigate", { url: origin + prefix });
-  await ready();
+  while (!releaseWasm) await sleep(35, undefined, { signal });
   assert.equal(await evaluate('document.querySelector("#input").value'), "14/03/2026");
-  assert.equal(await read("#reject .state"), "Unresolved");
 
   // The multibyte and non-BMP characters before the issue make byte and UTF-16 offsets differ.
   const sample = "İşlem 🧪: 25 TL; AB12";
+  await evaluate(`(() => {
+    window.sentInputs = [];
+    window.publishedOutputs = [];
+    const original = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function(request) {
+      window.sentInputs.push(request.input);
+      return original.call(this, request);
+    };
+    const preserve = document.getElementById("preserve");
+    new MutationObserver(() => {
+      const spoken = preserve.querySelector(".spoken");
+      if (spoken) window.publishedOutputs.push(spoken.textContent);
+    }).observe(preserve, { childList: true });
+  })()`);
+  await submit("15 TL");
+  await sleep(300, undefined, { signal });
   await submit(sample);
+  await sleep(300, undefined, { signal });
+  assert.deepEqual(await evaluate("window.sentInputs"), [], "No superseded edit may enter the busy worker");
+  releaseWasm();
   await ready();
+  assert.deepEqual(await evaluate("window.sentInputs"), [sample]);
+  assert.deepEqual(await evaluate("window.publishedOutputs"), ["İşlem 🧪: yirmi beş Türk lirası; AB12"]);
   assert.equal(await read("#bytes"), "25 / 32,768 UTF-8 bytes");
   assert.equal(await read("#preserve .state"), "Incomplete");
   assert.equal(await read("#preserve .spoken"), "İşlem 🧪: yirmi beş Türk lirası; AB12");
+  assert.equal(await evaluate('document.querySelector("#preserve details:last-child button")'), null,
+    "Collapsed segments should not create buttons");
   assert.equal(await read("#reject .state"), "Unresolved");
   assert.equal(await read("#reject .spoken"), undefined);
   assert.equal(await read("#fallback .state"), "Complete · Fallback used");
@@ -137,10 +174,12 @@ async function checkPlayground(origin, { command, listen, signal }) {
   }
   assert.equal(await evaluate('document.activeElement.matches("#reject button")'), true);
   assert.equal(await read("#source mark:not([hidden])"), "AB12");
+  assert.equal(await read('#source-details[aria-live="polite"] .original'), "AB12");
   assert.match(await read("#source-details"), /ProtectedIdentifier.*Explanation.*UTF-8 bytes\[21, 25\)/su);
   await capture("playground-desktop.png");
 
   await evaluate('document.querySelector("#preserve details:last-child").open = true');
+  await until('document.querySelector("#preserve details:last-child li button") !== null');
   await evaluate(`Array.from(document.querySelectorAll("#preserve button"))
     .find((button) => button.textContent.includes("Türk lirası")).focus()`);
   assert.equal(await read("#source mark:not([hidden])"), "25 TL");
@@ -148,19 +187,50 @@ async function checkPlayground(origin, { command, listen, signal }) {
   await evaluate('document.querySelector("#preserve details:last-child").open = false');
   await viewport(390, 844);
   await colorScheme("light");
-  await evaluate(`Array.from(document.querySelectorAll("#fallback button"))
-    .find((button) => button.textContent.includes("Identifier")).click();
-    scrollTo(0, 0);`);
+  const touchPoint = await evaluate(`(() => {
+    const button = Array.from(document.querySelectorAll("#fallback button"))
+      .find((entry) => entry.textContent.includes("Identifier"));
+    button.scrollIntoView({ block: "center" });
+    const { x, y, width, height } = button.getBoundingClientRect();
+    return { x: x + width / 2, y: y + height / 2 };
+  })()`);
+  const sourceAboveViewport = 'document.querySelector("#source-title").getBoundingClientRect().bottom < 0';
+  assert.ok(await evaluate(sourceAboveViewport));
+  await command("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [touchPoint] });
+  await command("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await until('document.querySelector("#fallback .record-preview") !== null');
+  assert.equal(await read("#fallback .record-preview .original"), "AB12");
+  assert.ok(await evaluate(sourceAboveViewport), "Selecting a record must not jump the page");
+  assert.ok(await evaluate('document.querySelector("#fallback .record-preview").getBoundingClientRect().bottom <= innerHeight'));
   assert.match(await read("#source-details"), /Attempted classIdentifier.*StrategyLiteral.*Reason/su);
   assert.equal(await evaluate("document.documentElement.scrollWidth"), await evaluate("document.documentElement.clientWidth"));
   assert.ok(await evaluate(`document.querySelector("#fallback-title").getBoundingClientRect().top >
     document.querySelector("#reject-title").getBoundingClientRect().bottom`));
+  await evaluate("scrollTo(0, 0)");
   await capture("playground-mobile.png");
 
   await submit("ö".repeat(16_384));
   await ready();
   assert.equal(await read("#bytes"), "32,768 / 32,768 UTF-8 bytes");
   assert.equal(await read("#preserve .state"), "Complete");
+  await evaluate('document.querySelector("#preserve details:last-child").open = true');
+  await until('document.querySelector("#preserve details:last-child li button") !== null');
+  await evaluate('document.querySelector("#preserve details:last-child li button").focus()');
+  assert.match(await read("#source-details .original"), /^ö+…$/u);
+  assert.equal(await read("#source-selection details .source"), "ö".repeat(16_384));
+
+  await submit("25 TL; ".repeat(1_024));
+  await ready();
+  await evaluate('document.querySelector("#preserve details:last-child").open = true');
+  await until('document.querySelector("#preserve details:last-child li button") !== null');
+  const segmentList = "#preserve details:last-child";
+  const rendered = () => evaluate(`document.querySelectorAll("${segmentList} li button").length`);
+  const firstBatch = await rendered();
+  assert.ok(firstBatch > 0 && firstBatch < 2_048, "Opening a dense result should render only an initial batch");
+  await evaluate(`document.querySelector("${segmentList} .show-more").click()`);
+  assert.ok(await rendered() > firstBatch);
+  assert.equal(await evaluate(`document.querySelectorAll("${segmentList} li button")[${firstBatch}] === document.activeElement`), true);
+
   await submit("ö".repeat(16_385));
   assert.match(await read("#status"), /LimitExceeded \(Input\)/);
   assert.equal(await read("#preserve .spoken"), undefined);

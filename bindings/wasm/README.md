@@ -17,8 +17,11 @@ python -m scripts.build_playground
 python -m http.server 8000 --bind 127.0.0.1 --directory .\target\playground
 ```
 
-Open `http://127.0.0.1:8000/`. To test the built site (including project Pages
-subpath routing) or capture review screenshots, run:
+Open `http://127.0.0.1:8000/`. For a rebuild, use `--output` with a fresh
+directory or empty `target/playground` first. The builder refuses a nonempty
+output so stale files cannot be included in the site artifact. To test the
+built site (including project Pages subpath routing) or capture review
+screenshots, run:
 
 ```powershell
 node .\bindings\wasm\tests\playground-smoke.mjs .\target\playground "<Chrome path>"
@@ -26,7 +29,7 @@ node .\bindings\wasm\tests\playground-smoke.mjs .\target\playground "<Chrome pat
 
 Pass an optional third argument for the screenshot directory.
 
-The Pages workflow publishes from `main`. For the first deployment, set
+The Pages workflow publishes from `main`. If Pages is not configured, set
 **Settings → Pages → Build and deployment → Source** to **GitHub Actions**.
 The page's meta CSP covers the document; on a host that supports custom
 headers, also send the CSP on the worker response to enforce it in the worker.

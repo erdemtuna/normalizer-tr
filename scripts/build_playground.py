@@ -21,6 +21,10 @@ SITE_FILES = ("index.html", "styles.css", "playground.mjs", "worker.mjs")
 
 
 def build_site(binder, target_dir, output):
+    output.mkdir(parents=True, exist_ok=True)
+    if any(output.iterdir()):
+        raise RuntimeError(f"Expected an empty playground output directory: {output}")
+
     catalog, _ = policy_contract_fixture()
     sources = {case["id"]: case["text"] for case in catalog if "hint" not in case}
     examples = [
@@ -31,7 +35,7 @@ def build_site(binder, target_dir, output):
     with tempfile.TemporaryDirectory(prefix="playground-", dir=target_dir) as directory:
         bundle = Path(directory)
         build_bundle(binder, target_dir, bundle)
-        (output / "generated").mkdir(parents=True, exist_ok=True)
+        (output / "generated").mkdir()
         for name in RUNTIME_FILES:
             shutil.copyfile(bundle / name, output / name)
         for name in SITE_FILES:
