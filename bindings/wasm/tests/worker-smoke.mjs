@@ -4,6 +4,7 @@ import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { dirname, join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 
 const worker = `import { createNormalizer, sourceRangeMapper } from '/index.mjs';
 const ready = createNormalizer();
@@ -19,12 +20,14 @@ onmessage = async ({ data: input }) => {
 };`;
 
 export async function checkBrowser(bundle, chrome, source, expected) {
-  const page = `<!doctype html><meta charset="utf-8"><body>pending
-<script type="module">
-  const worker = new Worker('/worker.mjs', { type: 'module' });
-  worker.onmessage = ({ data }) => { document.body.textContent = encodeURIComponent(JSON.stringify(data)); };
-  worker.onerror = ({ message }) => { document.body.textContent = message; };
-  worker.postMessage(${JSON.stringify(source)});
+  const page = `<!doctype html><meta charset="utf-8">
+<script>
+  window.workerResult = new Promise((resolve, reject) => {
+    const worker = new Worker('/worker.mjs', { type: 'module' });
+    worker.onmessage = ({ data }) => resolve(data);
+    worker.onerror = ({ message }) => reject(new Error(message));
+    worker.postMessage(${JSON.stringify(source)});
+  });
 </script>`;
   const routes = new Map([
     ["/", ["text/html; charset=utf-8", page]],
@@ -43,19 +46,8 @@ export async function checkBrowser(bundle, chrome, source, expected) {
   try {
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
-    const browser = spawn(chrome, [
-      "--headless", "--no-first-run", "--disable-background-networking", "--dump-dom",
-      "--virtual-time-budget=10000",
-      `--user-data-dir=${join(dirname(bundle), "chrome-profile")}`,
-      `http://127.0.0.1:${server.address().port}/`,
-    ], { timeout: 30_000 });
-    let stdout = "";
-    let stderr = "";
-    browser.stdout.setEncoding("utf8").on("data", (chunk) => { stdout += chunk; });
-    browser.stderr.setEncoding("utf8").on("data", (chunk) => { stderr += chunk; });
-    const [code] = await once(browser, "close");
-    assert.equal(code, 0, stderr);
-    const result = JSON.parse(decodeURIComponent(stdout.match(/<body>([^<]*)<\/body>/s)?.[1] ?? stdout));
+    const url = `http://127.0.0.1:${server.address().port}/`;
+    const result = await browserResult(chrome, join(dirname(bundle), "chrome-profile"), url);
     assert.deepEqual(result, { outcomes: expected, slice: "1.234" });
     const urls = new Set(requests.map(([method, url]) => {
       assert.equal(method, "GET");
@@ -67,5 +59,69 @@ export async function checkBrowser(bundle, chrome, source, expected) {
   } finally {
     server.close();
     server.closeAllConnections();
+  }
+}
+
+async function browserResult(chrome, profile, url) {
+  const signal = AbortSignal.timeout(30_000);
+  const browser = spawn(chrome, [
+    "--headless", "--no-first-run", "--disable-background-networking",
+    "--remote-debugging-port=0", `--user-data-dir=${profile}`, url,
+  ], { stdio: ["ignore", "ignore", "pipe"] });
+  const closed = new Promise((resolve) => browser.once("close", resolve));
+  let launchError;
+  let stderr = "";
+  browser.once("error", (error) => { launchError = error; });
+  browser.stderr.setEncoding("utf8").on("data", (chunk) => { stderr += chunk; });
+
+  let socket;
+  try {
+    let debuggerUrl;
+    while (!debuggerUrl) {
+      if (launchError) throw launchError;
+      assert.equal(browser.exitCode, null, stderr);
+      const port = stderr.match(/DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)/)?.[1];
+      if (port) {
+        const response = await fetch(`http://127.0.0.1:${port}/json/list`, { signal });
+        assert.ok(response.ok, `Chrome target discovery failed: ${response.status}`);
+        const target = (await response.json()).find((target) => target.url === url);
+        debuggerUrl = target?.webSocketDebuggerUrl;
+      }
+      if (!debuggerUrl) await sleep(50, undefined, { signal });
+    }
+
+    socket = new WebSocket(debuggerUrl);
+    await once(socket, "open", { signal });
+    let id = 0;
+    async function evaluate(expression, awaitPromise = false) {
+      const message = once(socket, "message", { signal });
+      socket.send(JSON.stringify({
+        id: ++id,
+        method: "Runtime.evaluate",
+        params: { expression, awaitPromise, returnByValue: true },
+      }));
+      const [{ data }] = await message;
+      const response = JSON.parse(data);
+      assert.equal(response.id, id);
+      return response;
+    }
+
+    while (true) {
+      const { error, result } = await evaluate("Boolean(window.workerResult)");
+      // The target may be listed just before its navigation swaps the JS context.
+      if (error?.message !== "Execution context was destroyed.") {
+        assert.ok(!error, JSON.stringify(error));
+        if (result.result.value) break;
+      }
+      await sleep(50, undefined, { signal });
+    }
+    const { error, result } = await evaluate("window.workerResult", true);
+    assert.ok(!error, JSON.stringify(error));
+    assert.ok(!result.exceptionDetails, JSON.stringify(result.exceptionDetails));
+    return result.result.value;
+  } finally {
+    socket?.close();
+    if (browser.exitCode === null) browser.kill();
+    await closed;
   }
 }
