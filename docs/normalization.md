@@ -153,13 +153,16 @@ The denominator supplies the suffix tail: `5 km/sa'tir` ->
 `saniyede` readings; see the [0.7.0 migration notes](../CHANGELOG.md#070---2026-10-11).
 Number/label adjacency is supported: `5kg` -> `beş kilogram`.
 A unit label may also precede a spaced number: `° 25` -> `yirmi beş derece`,
-`°F 25` -> `yirmi beş derece Fahrenhayt`. A suffix attaches only to the
-number-first form; `° 25'te` stays unresolved.
+`°F 25` -> `yirmi beş fahrenhayt derece`. A suffix attaches only to the
+number-first form and follows the final spoken word `derece`: `5 °C'den` ->
+`beş santigrat dereceden`, `98,6 °F'dir` -> `doksan sekiz virgül altı
+fahrenhayt derecedir`. Forms written for the older order (`5 °C'tan`,
+`98,6 °F'tır`) stay unresolved, and `° 25'te` stays unresolved.
 
 | Label | Reading in numeric quantity context |
 |---|---|
-| `°C` | `derece Santigrat` |
-| `°F` | `derece Fahrenhayt` |
+| `°C` | `santigrat derece` |
+| `°F` | `fahrenhayt derece` |
 | `°` | `derece` |
 | `V` | `volt` |
 | `kW` | `kilovat` |

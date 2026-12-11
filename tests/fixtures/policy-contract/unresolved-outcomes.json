@@ -85,7 +85,7 @@
     "class": "invalid",
     "text": "01 °C",
     "category": "InvalidExpression",
-    "fallback": "sıfır bir derece Santigrat",
+    "fallback": "sıfır bir santigrat derece",
     "fallback_class": "Quantity",
     "strategy": "Literal"
   }

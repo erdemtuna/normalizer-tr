@@ -86,17 +86,17 @@ const UNITS: &[(&str, Lexeme)] = &[
     (
         "°C",
         Lexeme::distinct(
-            "derece Santigrat",
-            Word::new("Santigrat", BackFlat, Voiceless),
-            Word::new("Santigrat", BackFlat, Voiceless),
+            "santigrat derece",
+            Word::new("derece", FrontFlat, Vowel),
+            Word::new("derece", FrontFlat, Vowel),
         ),
     ),
     (
         "°F",
         Lexeme::distinct(
-            "derece Fahrenhayt",
-            Word::new("Fahrenhayt", BackFlat, Voiceless),
-            Word::new("Fahrenhayt", BackFlat, Voiceless),
+            "fahrenhayt derece",
+            Word::new("derece", FrontFlat, Vowel),
+            Word::new("derece", FrontFlat, Vowel),
         ),
     ),
     ("°", Lexeme::same("derece", FrontFlat, Vowel)),

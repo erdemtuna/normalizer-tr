@@ -15,7 +15,7 @@ mod tests {
             ("info@ornek.com", "info et ornek nokta kom"),
             ("tren trafik", "tren trafik"),
             ("1 234,50TL", "bin iki yüz otuz dört Türk lirası elli kuruş"),
-            ("5°C", "beş derece Santigrat"),
+            ("5°C", "beş santigrat derece"),
             ("ABC", "ABC"),
             ("tarih 03/04/2026", "tarih üç Nisan iki bin yirmi altı"),
             ("CHP ve AKP", "ce he pe ve a ke pe"),

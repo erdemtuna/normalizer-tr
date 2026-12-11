@@ -193,16 +193,17 @@ fn bare_degree_sign_is_a_unit_only_after_a_number() {
         ("37,5°", "otuz yedi virgül beş derece"),
         ("açı 30°'dir", "açı otuz derecedir"),
         ("360°'ye", "üç yüz altmış dereceye"),
-        ("20°C", "yirmi derece Santigrat"),
-        ("68 °F", "altmış sekiz derece Fahrenhayt"),
-        ("20°F", "yirmi derece Fahrenhayt"),
-        ("-4°F", "eksi dört derece Fahrenhayt"),
+        ("20°C", "yirmi santigrat derece"),
+        ("68 °F", "altmış sekiz fahrenhayt derece"),
+        ("20°F", "yirmi fahrenhayt derece"),
+        ("-4°F", "eksi dört fahrenhayt derece"),
         (
-            "98,6 °F'tır",
-            "doksan sekiz virgül altı derece Fahrenhayttır",
+            "98,6 °F'dir",
+            "doksan sekiz virgül altı fahrenhayt derecedir",
         ),
+        ("5 °C'den", "beş santigrat dereceden"),
         ("° 25", "yirmi beş derece"),
-        ("°F 25", "yirmi beş derece Fahrenhayt"),
+        ("°F 25", "yirmi beş fahrenhayt derece"),
         ("sıcaklık ° ile", "sıcaklık ° ile"),
     ] {
         assert_eq!(normalized(input), expected, "{input}");
@@ -212,7 +213,16 @@ fn bare_degree_sign_is_a_unit_only_after_a_number() {
 #[test]
 fn degree_sign_does_not_admit_unsupported_labels() {
     let normalizer = Normalizer::new().unwrap();
-    for input in ["20°K", "20 °f", "20°f", "5°x", "41°N", "° 25'te"] {
+    for input in [
+        "20°K",
+        "20 °f",
+        "20°f",
+        "5°x",
+        "41°N",
+        "° 25'te",
+        "98,6 °F'tır",
+        "5 °C'tan",
+    ] {
         let result = normalizer
             .normalize(input, &NormalizeOptions::default())
             .unwrap();
