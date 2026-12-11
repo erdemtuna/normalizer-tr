@@ -30,12 +30,7 @@ py -3.13 -m venv .venv
 Core/binding development needs no Torch, model files or credentials.
 
 For the private browser binding, see [WASM development](bindings/wasm/README.md).
-Use the pinned Rust toolchain, add `wasm32-unknown-unknown`, and install the
-`wasm-bindgen` CLI version in the workspace lockfile.
-`python -m scripts.check_wasm` checks all three policies against the native
-contract and enforces the compressed runtime budget; `--chrome <path>` adds the
-module-worker smoke used in CI. The binding is not part of the Python or core
-release.
+The binding is not part of the Python or core release.
 
 ## Code layout
 

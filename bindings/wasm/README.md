@@ -6,7 +6,8 @@ crate: no backend, crates.io package, or npm package.
 ## Verify locally
 
 From the repo root, use the pinned Rust toolchain, Node 22 LTS or later, and
-Python 3.13 (no extra Python packages).
+Python 3.13 (no extra Python packages). `check_wasm` runs on Windows and Linux;
+the bundle commands below use PowerShell.
 
 ```powershell
 rustup target add wasm32-unknown-unknown
@@ -15,7 +16,8 @@ python -m scripts.check_wasm
 ```
 
 - **Parity and size:** The check builds a temporary bundle, compares all policy
-  fixtures with native, and caps the sum of gzip-9 asset sizes at 512 KiB.
+  fixtures with native, and caps the total gzip-9 size of the JS entry,
+  generated JS, and WASM at 512 KiB. TypeScript declarations do not count.
 - **Browser:** Add `--chrome <path>` to check the Chromium worker, verify its
   fixture asset requests, and confirm CSP blocks a fetch to a second origin.
 - **CLI:** Use `--wasm-bindgen <path>` to select an existing binary.
@@ -35,22 +37,43 @@ and archive checksum together.
 
 </details>
 
+The browser needs module workers and `String.prototype.isWellFormed`; CI tests
+only Chromium.
+
+For a strict CSP, allow `script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'`.
+WASM will not load without `'wasm-unsafe-eval'` under that policy.
+
 ## Worker example
 
 ```js
 import { createNormalizer } from "./index.mjs";
 
-const ready = createNormalizer();
+let ready;
 self.onmessage = async ({ data: { id, input } }) => {
-  const normalizer = await ready;
-  self.postMessage({
-    id,
-    outcomes: ["Preserve", "Reject", "Fallback"].map((policy) =>
+  try {
+    const normalizer = await (ready ??= createNormalizer());
+    const outcomes = ["Preserve", "Reject", "Fallback"].map((policy) =>
       normalizer.normalize(input, { policy }),
-    ),
-  });
+    );
+    self.postMessage({ id, outcomes });
+  } catch {
+    self.postMessage({ id, fatal: true }); // Main thread: recreate the worker.
+  }
 };
 ```
+
+Convert byte ranges before slicing JavaScript strings:
+
+```js
+import { sourceRangeMapper } from "./index.mjs";
+
+const source = "🧪 1.234";
+const { start, end } = sourceRangeMapper(source)({ start: 5, end: 10 });
+source.slice(start, end); // "1.234", at UTF-16 indices [3, 8)
+```
+
+Hint example: `normalizer.normalize("IV", { hints: [{ start: 0, end: 2, kind: "Roman" }] })` reads `dört`.
+Hint kinds and result labels use Rust/Serde names such as `"Roman"` and `"Pronunciation"`, not Python’s lowercase labels.
 
 ## API essentials
 
@@ -63,8 +86,11 @@ self.onmessage = async ({ data: { id, input } }) => {
 - **Offsets:** Hints and results use half-open UTF-8 byte ranges.
   `sourceRangeMapper(input)` converts scalar-aligned ranges to UTF-16 for JS
   slicing. Pass the original string; malformed UTF-16 is rejected.
-- **Result limit:** `LimitExceeded(Result)` can differ from 64-bit native
-  builds because the budget uses each target's record sizes.
+- **Limits:** Input over 32 KiB UTF-8 or more than 256 hints returns
+  `LimitExceeded`; oversized options JSON returns a short `InvalidOptions`
+  (see the [limits table](../../docs/normalization.md#hints-coordinates-and-errors)).
+  `LimitExceeded(Result)` can differ from 64-bit native builds because the
+  budget uses each target's record sizes.
 - **Worker lifecycle:** Reuse the normalizer and call `free()` when done.
   Calls are synchronous, without built-in timeouts or cancellation. Use IDs to
   discard stale replies. On a hard timeout or a thrown `normalize()` error,
