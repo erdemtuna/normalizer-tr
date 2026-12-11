@@ -5,6 +5,7 @@
 [![crates.io total downloads](https://img.shields.io/crates/d/normalizer-tr?label=crates.io%20total%20downloads)](https://crates.io/crates/normalizer-tr)
 [![PyPI](https://img.shields.io/pypi/v/normalizer-tr)](https://pypi.org/project/normalizer-tr/)
 [![PyPI total downloads](https://static.pepy.tech/badge/normalizer-tr)](https://pepy.tech/projects/normalizer-tr)
+[![npm](https://img.shields.io/npm/v/normalizer-tr)](https://www.npmjs.com/package/normalizer-tr)
 [![Apache-2.0 license](https://img.shields.io/github/license/erdemtuna/normalizer-tr)](https://github.com/erdemtuna/normalizer-tr/blob/main/LICENSE)
 
 Turkish text normalization for speech, with a Rust core and a typed Python API.
@@ -96,10 +97,10 @@ Enable the optional `serde` feature to serialize results.
 
 ## JavaScript and TypeScript
 
-After the first npm release, install the ESM package from the public registry:
+Install the ESM package from npm:
 
 ```sh
-npm install normalizer-tr --registry https://registry.npmjs.org
+npm install normalizer-tr
 ```
 
 ```js
