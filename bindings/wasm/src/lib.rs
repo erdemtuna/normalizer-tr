@@ -1,8 +1,8 @@
 #![cfg(target_arch = "wasm32")]
 
 use normalizer_tr::{
-    AmbiguityPolicy, Hint, HintKind, Issue, LimitKind, NormalizeError, NormalizeOptions,
-    NormalizeResult, Normalizer, SourceRange,
+    AmbiguityPolicy, Hint, HintKind, Issue, LimitKind, MAX_HINTS, MAX_INPUT_BYTES, NormalizeError,
+    NormalizeOptions, NormalizeResult, Normalizer, SourceRange,
 };
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
@@ -84,6 +84,39 @@ impl From<NormalizeError> for Outcome {
     }
 }
 
+#[derive(Serialize)]
+struct PreflightLimit {
+    max: usize,
+    outcome: Outcome,
+}
+
+impl PreflightLimit {
+    fn new(max: usize, kind: LimitKind) -> Self {
+        Self {
+            max,
+            outcome: NormalizeError::LimitExceeded(kind).into(),
+        }
+    }
+}
+
+#[wasm_bindgen]
+pub fn preflight_limits() -> Result<String, JsValue> {
+    #[derive(Serialize)]
+    struct Limits {
+        input: PreflightLimit,
+        hints: PreflightLimit,
+    }
+
+    to_json(&Limits {
+        input: PreflightLimit::new(MAX_INPUT_BYTES, LimitKind::Input),
+        hints: PreflightLimit::new(MAX_HINTS, LimitKind::Hints),
+    })
+}
+
+fn to_json(value: &impl Serialize) -> Result<String, JsValue> {
+    serde_json::to_string(value).map_err(|error| JsValue::from_str(&error.to_string()))
+}
+
 #[wasm_bindgen]
 pub struct WasmNormalizer(Normalizer);
 
@@ -107,6 +140,6 @@ impl WasmNormalizer {
                 message: error.to_string(),
             },
         };
-        serde_json::to_string(&outcome).map_err(|error| JsValue::from_str(&error.to_string()))
+        to_json(&outcome)
     }
 }

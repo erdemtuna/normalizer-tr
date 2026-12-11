@@ -19,6 +19,11 @@ second.free();
 const browserOutcomes = {};
 
 try {
+  const loadFailure = new Error("later loader failed");
+  await assert.rejects(createNormalizer(Promise.reject(loadFailure)), (error) => error === loadFailure);
+  const reused = await createNormalizer(Promise.resolve(new Uint8Array()));
+  reused.free();
+
   for (const { id, policy, outcome } of rows) {
     const { text, hint } = map.get(id);
     const hints = hint && [{
@@ -52,6 +57,12 @@ try {
   assert.deepEqual(normalizer.normalize("25 TL"), normalizer.normalize("25 TL", { policy: "Preserve" }));
   assert.equal(normalizer.normalize("25 TL", { policy: "Other" }).code, "InvalidOptions");
   assert.equal(normalizer.normalize("25 TL", { unknown: true }).code, "InvalidOptions");
+  const circular = {};
+  circular.hints = [circular];
+  for (const options of [{ hints: [{ start: 0n }] }, circular, { toJSON: () => undefined }]) {
+    assert.equal(normalizer.normalize("25 TL", options).code, "InvalidOptions");
+  }
+  await checkPreflight(normalizer);
   assert.equal(normalizer.normalize("\ud800").code, "InvalidInput");
   const toUtf16 = sourceRangeMapper("İ€🧪o\u0308");
   assert.deepEqual(toUtf16({ start: 5, end: 9 }), { start: 2, end: 4 });
@@ -68,4 +79,28 @@ try {
   }
 } finally {
   normalizer.free();
+}
+
+async function checkPreflight(normalizer) {
+  const api = await import(pathToFileURL(join(bundle, "generated", "normalizer_tr.js")).href);
+  const { memory } = await api.default();
+  const { input, hints } = JSON.parse(api.preflight_limits());
+  const hint = { start: 0, end: 2, kind: "Cardinal" };
+  const multibyte = "ö".repeat(Math.floor(input.max / 2) + 1);
+  const oversizedHints = Array(hints.max * 256).fill(hint);
+
+  const before = memory.buffer.byteLength;
+  assert.deepEqual(normalizer.normalize("x".repeat(input.max * 256)), input.outcome);
+  assert.deepEqual(normalizer.normalize(multibyte, { hints: oversizedHints }), input.outcome);
+  assert.deepEqual(normalizer.normalize("25 TL", { hints: oversizedHints }), hints.outcome);
+  assert.equal(memory.buffer.byteLength, before, "preflight rejections must not grow WASM memory");
+
+  const raw = new api.WasmNormalizer();
+  try {
+    assert.deepEqual(JSON.parse(raw.normalize(multibyte, "{}")), input.outcome);
+    const options = JSON.stringify({ hints: Array(hints.max + 1).fill(hint) });
+    assert.deepEqual(JSON.parse(raw.normalize("25 TL", options)), hints.outcome);
+  } finally {
+    raw.free();
+  }
 }

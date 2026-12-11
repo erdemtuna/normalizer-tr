@@ -141,6 +141,9 @@ jobs:
           toolchain: "1.99.0"
           targets: wasm32-unknown-unknown
           components: clippy
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "22"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.13"
@@ -162,6 +165,7 @@ jobs:
         run: |
           node --version
           chrome=$(command -v google-chrome)
+          "$chrome" --version
           python -m scripts.check_wasm --wasm-bindgen "$RUNNER_TEMP/wasm-bindgen/wasm-bindgen" --chrome "$chrome"
 
   contracts:

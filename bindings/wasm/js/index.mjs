@@ -1,16 +1,45 @@
-import init, { WasmNormalizer } from "./generated/normalizer_tr.js";
+import init, { preflight_limits, WasmNormalizer } from "./generated/normalizer_tr.js";
 
 let initialization;
+const tooManyHints = Symbol();
+
+function utf8Width(scalar) {
+  const cp = scalar.codePointAt(0);
+  return cp <= 0x7f ? 1 : cp <= 0x7ff ? 2 : cp <= 0xffff ? 3 : 4;
+}
+
+function exceedsByteLimit(input, limit) {
+  let bytes = 0;
+  for (const scalar of input) {
+    bytes += utf8Width(scalar);
+    if (bytes > limit) return true;
+  }
+  return false;
+}
+
+function invalidOptions() {
+  return { status: "error", code: "InvalidOptions", message: "Options must serialize to JSON." };
+}
 
 export async function createNormalizer(moduleOrPath) {
-  initialization ??= init({ module_or_path: moduleOrPath }).catch((error) => {
-    initialization = undefined;
-    throw error;
-  });
-  await initialization;
+  let limits;
+  if (initialization === undefined) {
+    initialization = init({ module_or_path: moduleOrPath })
+      .then(() => JSON.parse(preflight_limits()))
+      .catch((error) => {
+        initialization = undefined;
+        throw error;
+      });
+    limits = await initialization;
+  } else {
+    [limits] = await Promise.all([initialization, moduleOrPath]);
+  }
   const normalizer = new WasmNormalizer();
   return {
     normalize(input, options = {}) {
+      if (typeof input === "string" && input.length > limits.input.max) {
+        return { ...limits.input.outcome };
+      }
       if (typeof input !== "string" || !input.isWellFormed()) {
         return {
           status: "error",
@@ -18,7 +47,24 @@ export async function createNormalizer(moduleOrPath) {
           message: "Input must be a well-formed Unicode string.",
         };
       }
-      return JSON.parse(normalizer.normalize(input, JSON.stringify(options)));
+      if (exceedsByteLimit(input, limits.input.max)) return { ...limits.input.outcome };
+
+      let root;
+      let optionsJson;
+      try {
+        optionsJson = JSON.stringify(options, function (key, value) {
+          if (root === undefined) root = value;
+          // Check the serialized root's hints before stringify visits any entries.
+          else if (this === root && key === "hints" && Array.isArray(value) && value.length > limits.hints.max) {
+            throw tooManyHints;
+          }
+          return value;
+        });
+      } catch (error) {
+        return error === tooManyHints ? { ...limits.hints.outcome } : invalidOptions();
+      }
+      if (typeof optionsJson !== "string") return invalidOptions();
+      return JSON.parse(normalizer.normalize(input, optionsJson));
     },
     free() {
       normalizer.free();
@@ -34,8 +80,7 @@ export function sourceRangeMapper(input) {
   let bytes = 0;
   let units = 0;
   for (const scalar of input) {
-    const cp = scalar.codePointAt(0);
-    bytes += cp <= 0x7f ? 1 : cp <= 0x7ff ? 2 : cp <= 0xffff ? 3 : 4;
+    bytes += utf8Width(scalar);
     units += scalar.length;
     offsets.set(bytes, units);
   }
