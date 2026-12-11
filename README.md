@@ -13,6 +13,9 @@ spoken Turkish, with original-source ranges and structured diagnostics.
 Runs offline, without a speech model or service. Decimal and money arithmetic
 is exact.
 
+[EMA Lightning](https://github.com/canberk7/ema-lightning) uses `normalizer-tr`
+to prepare Turkish text before speech synthesis.
+
 ## At a glance
 
 Examples use the default `preserve` policy unless noted.
