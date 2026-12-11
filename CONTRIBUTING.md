@@ -366,6 +366,10 @@ Response-read timeouts retain a failed registry result and do not prevent other
 requested checks; the final report still causes a nonzero outcome.
 The verifier never uploads or retries publication.
 
+After both registries are verified, review the README quickstarts and package
+links. If an installation example pins a version, make sure it points to a
+published release.
+
 Never paste credentials into chat, command arguments or source. If an upload has
 an uncertain result, inspect the registry before retrying. Do not reuse a version
 for different artifacts. Registry publishing is owner-controlled after
