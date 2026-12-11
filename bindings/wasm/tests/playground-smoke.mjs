@@ -210,8 +210,9 @@ async function checkPlayground(origin, { command, listen, signal }) {
     await command("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", buttons: 0, clickCount: 1 });
     await until(`(window.recordedClicks ?? 0) > ${clicks}`);
   };
-  await evaluate(`document.addEventListener("click", () => {
+  await evaluate(`document.addEventListener("click", ({ target, detail }) => {
     window.recordedClicks = (window.recordedClicks ?? 0) + 1;
+    (window.clickLog ??= []).push(\`\${target.tagName}.\${target.className}:\${target.textContent.slice(0, 20)}:\${detail}\`);
   }, true)`);
   await press("Tab", "Tab", 9);
   assert.equal(await marked(), undefined, "Keyboard preview ends when focus leaves the record");
@@ -226,7 +227,8 @@ async function checkPlayground(origin, { command, listen, signal }) {
   assert.equal(await marked(), undefined, "Leaving the results must clear a hover preview");
   assert.equal(await evaluate('document.querySelector("[data-inspected]")'), null);
   await clickAt("#reject .record-button");
-  assert.equal(await pressed("#reject .record-button"), "true");
+  assert.equal(await pressed("#reject .record-button"), "true",
+    JSON.stringify(await evaluate(`({ clicks: window.clickLog, pressed: Array.from(document.querySelectorAll("[aria-pressed=true]"), (b) => b.textContent), size: [innerWidth, innerHeight] })`)));
   await hover("h1");
   assert.equal(await marked(), "AB12", "A clicked record stays selected after pointer exit");
   await hover("#money-segment");
