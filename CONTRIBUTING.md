@@ -29,8 +29,8 @@ py -3.13 -m venv .venv
 
 Core/binding development needs no Torch, model files or credentials.
 
-For the private browser binding, see [WASM development](bindings/wasm/README.md).
-The binding is not part of the Python or core release.
+For the browser and Node.js binding, see [WASM development](bindings/wasm/README.md).
+The binding crate remains private; npm packages are released separately.
 
 ## Code layout
 
@@ -372,6 +372,53 @@ The verifier never uploads or retries publication.
 After both registries are verified, review the README quickstarts and package
 links. If an installation example pins a version, make sure it points to a
 published release.
+
+### npm (WASM)
+
+The [npm release workflow](.github/workflows/release-npm.yml) is manual and
+build-only by default. It packages the same version as the root Cargo manifest
+and Python build; do not edit an independent npm version. It tests and retains
+the `.tgz`, with a manifest on release tags. Branch builds cannot publish or
+attest. Tagged runs require the matching stable `v<version>` tag, source in
+`main` history and a green main-push CI run on that exact commit.
+
+1. **Before the first release:** confirm `normalizer-tr` is claimable on
+   the public registry (`npm view normalizer-tr name version --registry https://registry.npmjs.org`).
+   Enable 2FA on the maintainer's npm account. Configure a GitHub environment
+   named `npm` with a release-tag deployment rule and required reviewer; protect
+   release-tag creation. Never configure a CI publish token.
+2. **First release only:** select the shared release tag and dispatch with
+   `bootstrap=true`, `publish=false`. Download `verified-npm`, verify its
+   manifest and GitHub attestation, then publish the exact verified tarball
+   interactively with the owner's npm account and 2FA. The manual release has
+   GitHub artifact provenance, not npm Trusted Publishing provenance.
+3. **Subsequent releases:** configure the npm Trusted Publisher for
+   `erdemtuna/normalizer-tr`, `release-npm.yml`, environment `npm`, allowing
+   direct publication without dist-tag management. Set up trust when the next
+   release is ready: npm expires a new configuration if not validated by a
+   successful release within two days. Dispatch with `publish=true`,
+   `bootstrap=false` on the matching tag and approve the deployment. Only the
+   publish job has npm OIDC access; it does not rebuild or repack. Once trust is
+   confirmed, set publishing access to require 2FA and disallow tokens.
+
+For the bootstrap commands below, use a checkout at the release tag. Replace
+`<tag>` and `<tarball>` with the released tag and the filename printed by
+`verify`, respectively.
+
+```powershell
+python -m scripts.wasm_package verify verified --tag "<tag>"
+gh attestation verify ".\verified\<tarball>" --repo erdemtuna/normalizer-tr --signer-workflow erdemtuna/normalizer-tr/.github/workflows/release-npm.yml --source-ref "refs/tags/<tag>"
+npm publish ".\verified\<tarball>" --access public --tag latest --ignore-scripts --fetch-retries=0 --registry https://registry.npmjs.org
+```
+
+After publication, run `python -m scripts.wasm_package registry verified` to
+compare registry metadata and downloaded bytes with the retained artifact.
+For OIDC releases, also perform a fresh exact-version install against
+`https://registry.npmjs.org`, run `npm audit signatures --registry https://registry.npmjs.org`
+in that consumer, and check npm's provenance points to the expected source
+and workflow. If a publish result is unclear, inspect registry state before
+retrying; never overwrite a release. A GitHub Release attachment is optional
+and must reuse the exact verified `.tgz`, not a rebuild.
 
 Never paste credentials into chat, command arguments or source. If an upload has
 an uncertain result, inspect the registry before retrying. Do not reuse a version

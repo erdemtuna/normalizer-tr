@@ -89,6 +89,7 @@ export async function checkBrowser(bundle, chrome, source, expected) {
     ["/", ["text/html; charset=utf-8", page]],
     ["/worker.mjs", ["text/javascript", worker]],
     ["/index.mjs", ["text/javascript", await readFile(join(bundle, "index.mjs"))]],
+    ["/runtime.mjs", ["text/javascript", await readFile(join(bundle, "runtime.mjs"))]],
     ["/generated/normalizer_tr.js", ["text/javascript", await readFile(join(bundle, "generated", "normalizer_tr.js"))]],
     ["/generated/normalizer_tr_bg.wasm", ["application/wasm", await readFile(join(bundle, "generated", "normalizer_tr_bg.wasm"))]],
   ];

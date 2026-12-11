@@ -1,5 +1,8 @@
 export type AmbiguityPolicy = "Preserve" | "Reject" | "Fallback";
-export type WasmInput = string | URL | Request | Response | BufferSource | WebAssembly.Module;
+type WasmModule = typeof globalThis extends {
+  WebAssembly: { Module: abstract new (...args: never[]) => infer Module };
+} ? Module : never;
+export type WasmInput = string | URL | Request | Response | ArrayBuffer | ArrayBufferView | WasmModule;
 export type HintKind =
   | "Cardinal" | "Digits" | "Date" | "Time" | "Ordinal"
   | "Roman" | "Range" | "Telephone" | "Electronic";

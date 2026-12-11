@@ -13,5 +13,6 @@
 *.whl
 *.crate
 *.pyd
+node_modules/
 /dist/
 /release-manifest.json

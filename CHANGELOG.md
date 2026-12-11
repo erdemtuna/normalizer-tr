@@ -7,6 +7,10 @@ Platform requirements are in the [README](README.md) and
 
 ## Unreleased
 
+- Prepare the typed ESM npm package for the next shared release. The package
+  ships one prebuilt WASM binary for browser/module-worker and Node.js
+  consumers; the existing Rust and Python APIs are unchanged.
+
 ## 0.9.0 - 2026-12-10
 
 Public API signatures, policy defaults and supported platforms are unchanged.
