@@ -387,12 +387,16 @@ because npm Trusted Publishing requires an existing package. Its tarball has
 GitHub artifact provenance, not npm provenance. The token, its environment and
 the one-time workflow were removed afterwards. Do not reintroduce CI publish
 tokens; the `npm` GitHub environment keeps its release-tag rule and required
-reviewer, and `v*` tags are protected against creation by non-admins, updates
-and deletion.
+reviewer, `v*` tags are protected against creation by non-admins, updates
+and deletion, and npm publishing access requires 2FA and disallows bypass
+tokens.
 
 Subsequent releases use npm Trusted Publishing for `erdemtuna/normalizer-tr`,
 `release-npm.yml` and environment `npm`, allowing direct publication without
-dist-tag management. Dispatch with `publish=true`, `bootstrap=false` on the
+dist-tag management. npm deletes a new trusted publisher connection that is not
+validated by a successful publish within two days, so check it on the
+package's access settings right before each release and recreate it if it
+is missing. Dispatch with `publish=true`, `bootstrap=false` on the
 matching tag and approve the deployment. Publish one version at a time; the
 workflow serializes publication across tags and requires the new version to
 exceed npm's current `latest`. Only the publish job has npm OIDC access; it does
