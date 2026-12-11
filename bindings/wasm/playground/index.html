@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>normalizer-tr playground</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./playground.mjs"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">normalizer-tr / playground</p>
+      <h1>Turkish text, ready for speech.</h1>
+      <p>Compare three ways to normalize written Turkish. Processing stays in this browser; your text is not uploaded.</p>
+    </header>
+
+    <div class="workspace">
+      <section class="panel" aria-labelledby="input-title">
+        <h2 id="input-title"><label for="input">Written text</label></h2>
+        <label for="preset">Try an example</label>
+        <select id="preset" disabled></select>
+        <textarea id="input" lang="tr" dir="auto" rows="4" spellcheck="false"
+          autocapitalize="off" autocomplete="off" aria-describedby="bytes" disabled></textarea>
+        <p id="bytes" class="muted"></p>
+      </section>
+      <section class="panel" aria-labelledby="source-title">
+        <h2 id="source-title">Source inspector</h2>
+        <p class="muted">Hover, focus, or tap a segment or diagnostic to see its original text.</p>
+        <div id="source" class="source" lang="tr" dir="auto"></div>
+        <div id="source-details" aria-live="polite" aria-atomic="true"></div>
+      </section>
+    </div>
+
+    <section aria-labelledby="results-title">
+      <h2 id="results-title">Policy comparison</h2>
+      <p id="status" role="status"></p>
+      <button id="retry" type="button" hidden>Restart worker and retry</button>
+      <div class="policies">
+        <article class="panel" aria-labelledby="preserve-title">
+          <h3 id="preserve-title">Preserve</h3>
+          <p class="muted">Keep unresolved text as written.</p>
+          <div id="preserve"></div>
+        </article>
+        <article class="panel" aria-labelledby="reject-title">
+          <h3 id="reject-title">Reject</h3>
+          <p class="muted">Return no text if any span is unresolved.</p>
+          <div id="reject"></div>
+        </article>
+        <article class="panel" aria-labelledby="fallback-title">
+          <h3 id="fallback-title">Fallback</h3>
+          <p class="muted">Try an alternate reading and show the assumptions.</p>
+          <div id="fallback"></div>
+        </article>
+      </div>
+    </section>
+    <noscript><p>This playground needs JavaScript and WebAssembly.</p></noscript>
+  </main>
+</body>
+</html>

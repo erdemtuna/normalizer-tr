@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { once } from "node:events";
 import { readFile } from "node:fs/promises";
-import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { withChrome, withServer } from "./chrome-harness.mjs";
 
 const csp = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'";
 const page = '<!doctype html><meta charset="utf-8"><script type="module" src="/page.mjs"></script>';
@@ -86,18 +84,6 @@ export async function createNormalizer(...args) {
 }`;
 }
 
-async function withServer(handler, run) {
-  const server = createServer(handler);
-  try {
-    server.listen(0, "127.0.0.1");
-    await once(server, "listening");
-    return await run(`http://127.0.0.1:${server.address().port}`);
-  } finally {
-    server.close();
-    server.closeAllConnections();
-  }
-}
-
 export async function checkBrowser(bundle, chrome, source, expected) {
   const assets = [
     ["/", ["text/html; charset=utf-8", page]],
@@ -156,50 +142,10 @@ export async function checkBrowser(bundle, chrome, source, expected) {
   console.log("Chrome module worker: parity and fixture GETs verified; CSP blocked the sentinel and detected a fire-and-forget fetch.");
 }
 
-async function browserResult(chrome, profile, url) {
-  const signal = AbortSignal.timeout(30_000);
-  const browser = spawn(chrome, [
-    "--headless", "--no-first-run", "--disable-background-networking",
-    "--remote-debugging-port=0", `--user-data-dir=${profile}`, url,
-  ], { stdio: ["ignore", "ignore", "pipe"] });
-  const closed = new Promise((resolve) => browser.once("close", resolve));
-  let launchError;
-  let stderr = "";
-  browser.once("error", (error) => { launchError = error; });
-  browser.stderr.setEncoding("utf8").on("data", (chunk) => { stderr += chunk; });
-
-  let socket;
-  try {
-    let debuggerUrl;
-    while (!debuggerUrl) {
-      if (launchError) throw launchError;
-      assert.equal(browser.exitCode, null, stderr);
-      const port = stderr.match(/DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)/)?.[1];
-      if (port) {
-        const response = await fetch(`http://127.0.0.1:${port}/json/list`, { signal });
-        assert.ok(response.ok, `Chrome target discovery failed: ${response.status}`);
-        const target = (await response.json()).find((target) => target.url === url);
-        debuggerUrl = target?.webSocketDebuggerUrl;
-      }
-      if (!debuggerUrl) await sleep(50, undefined, { signal });
-    }
-
-    socket = new WebSocket(debuggerUrl);
-    await once(socket, "open", { signal });
-    let id = 0;
-    async function evaluate(expression, awaitPromise = false) {
-      const message = once(socket, "message", { signal });
-      socket.send(JSON.stringify({
-        id: ++id,
-        method: "Runtime.evaluate",
-        params: { expression, awaitPromise, returnByValue: true },
-      }));
-      const [{ data }] = await message;
-      const response = JSON.parse(data);
-      assert.equal(response.id, id);
-      return response;
-    }
-
+function browserResult(chrome, profile, url) {
+  return withChrome(chrome, profile, url, async ({ send, signal }) => {
+    const evaluate = (expression, awaitPromise = false) =>
+      send("Runtime.evaluate", { expression, awaitPromise, returnByValue: true });
     while (true) {
       const { error, result } = await evaluate("Boolean(window.workerResult)");
       // The target may be listed just before its navigation swaps the JS context.
@@ -213,9 +159,5 @@ async function browserResult(chrome, profile, url) {
     assert.ok(!error, JSON.stringify(error));
     assert.ok(!result.exceptionDetails, JSON.stringify(result.exceptionDetails));
     return result.result.value;
-  } finally {
-    socket?.close();
-    if (browser.exitCode === null) browser.kill();
-    await closed;
-  }
+  });
 }
