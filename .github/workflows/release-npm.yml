@@ -45,6 +45,8 @@ jobs:
     needs: preflight
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -74,9 +76,10 @@ jobs:
             --registry https://registry.npmjs.org "$PWD"/target/wasm-npm/*.tgz
           cp bindings/wasm/tests/npm/node-smoke.cjs "$consumer/"
           node "$consumer/node-smoke.cjs"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: verified-npm
+          name: verified-npm-${{ github.run_attempt }}
           path: target/wasm-npm/
           if-no-files-found: error
 
@@ -91,9 +94,13 @@ jobs:
       id-token: write
       attestations: write
     steps:
+      - name: Require a build artifact ID
+        env:
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact-id }}
+        run: test -n "$ARTIFACT_ID"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          name: verified-npm
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
           path: verified
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
         with:
@@ -106,6 +113,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: npm
+    concurrency:
+      group: publish-normalizer-tr-npm
+      cancel-in-progress: false
     permissions:
       contents: read
       id-token: write
@@ -121,14 +131,18 @@ jobs:
           node-version: "24.23.0"
           package-manager-cache: false
           registry-url: "https://registry.npmjs.org"
+      - name: Require a build artifact ID
+        env:
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact-id }}
+        run: test -n "$ARTIFACT_ID"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          name: verified-npm
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
           path: verified
       - name: Publish the exact archive with npm Trusted Publishing
         env:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          archive=$(python -m scripts.wasm_package verify verified --tag "$RELEASE_TAG")
-          npm publish "./verified/$archive" --access public --tag latest --ignore-scripts \
+          archive=$(python -m scripts.wasm_package verify verified --tag "$RELEASE_TAG" --for-publish)
+          npm publish "./verified/$archive" --access public --ignore-scripts \
             --fetch-retries=0 --registry https://registry.npmjs.org

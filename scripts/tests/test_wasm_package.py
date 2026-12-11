@@ -14,6 +14,7 @@ from scripts.wasm_package import (
     check_dispatch,
     inspect,
     release_record,
+    require_newer_than_latest,
     verify_artifact,
     verify_registry,
 )
@@ -102,3 +103,25 @@ class WasmPackageTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Registry integrity differs"):
             verify_registry(Path("verified"))
         npm.assert_called_once()
+
+    @patch("scripts.wasm_package.npm_metadata")
+    def test_publication_requires_a_strictly_newer_stable_registry_version(
+        self, metadata
+    ):
+        metadata.return_value = "0.9.9"
+        require_newer_than_latest("0.10.0")
+        metadata.assert_called_once_with("normalizer-tr", "dist-tags.latest")
+        for latest in ("0.10.0", "0.11.0", "1.0.0"):
+            metadata.return_value = latest
+            with (
+                self.subTest(latest=latest),
+                self.assertRaisesRegex(RuntimeError, "newer"),
+            ):
+                require_newer_than_latest("0.10.0")
+        for latest in (None, "0.9.9-beta.1", {"version": "0.9.9"}):
+            metadata.return_value = latest
+            with (
+                self.subTest(latest=latest),
+                self.assertRaisesRegex(RuntimeError, "stable"),
+            ):
+                require_newer_than_latest("0.10.0")

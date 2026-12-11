@@ -21,11 +21,11 @@ function invalidOptions(message = "Options must serialize to JSON.") {
   return { status: "error", code: "InvalidOptions", message };
 }
 
-export async function initializeNormalizer(moduleOrPath, defaultSource) {
+export async function initializeNormalizer(moduleOrPath, loadSource = (source) => source) {
   let limits;
   if (initialization === undefined) {
-    initialization = Promise.resolve()
-      .then(() => moduleOrPath === undefined ? defaultSource?.() : moduleOrPath)
+    initialization = Promise.resolve(moduleOrPath)
+      .then(loadSource)
       .then((source) => init({ module_or_path: source }))
       .then(() => JSON.parse(preflight_limits()))
       .catch((error) => {

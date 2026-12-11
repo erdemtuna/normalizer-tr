@@ -21,6 +21,7 @@ NAME = "normalizer-tr"
 REGISTRY = "https://registry.npmjs.org/"
 REPOSITORY = "erdemtuna/normalizer-tr"
 MANIFEST = "npm-release.json"
+STABLE_VERSION = re.compile(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}")
 NPM_SOURCE = BINDING / "npm"
 BROWSER_FILES = (*RUNTIME_FILES, "index.d.mts")
 GENERATED_FILES = {
@@ -265,7 +266,9 @@ def check_dispatch(repository, ref, publish, bootstrap):
     if ref.startswith("refs/tags/"):
         if repository != REPOSITORY:
             raise RuntimeError("npm releases require the upstream repository")
-        if not re.fullmatch(r"refs/tags/v(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}", ref):
+        if not ref.startswith("refs/tags/v") or not STABLE_VERSION.fullmatch(
+            ref.removeprefix("refs/tags/v")
+        ):
             raise RuntimeError("npm releases require a stable vMAJOR.MINOR.PATCH tag")
         preflight(ref.removeprefix("refs/tags/"), repository)
     elif publish or bootstrap:
@@ -276,14 +279,14 @@ def check_dispatch(repository, ref, publish, bootstrap):
         check_versions()
 
 
-def verify_registry(directory):
-    record = verify_artifact(directory, f"v{version()}")
-    package = f"{NAME}@{record['version']}"
+def npm_metadata(package, field):
     result = npm(
         "view",
         package,
-        "dist.integrity",
+        field,
         "--json",
+        "--prefer-online",
+        "--fetch-retries=0",
         "--registry",
         REGISTRY,
         text=True,
@@ -294,7 +297,25 @@ def verify_registry(directory):
         raise RuntimeError(
             f"Cannot read npm metadata for {package}:\n{result.stderr.strip()}"
         )
-    if json.loads(result.stdout) != record["integrity"]:
+    return json.loads(result.stdout) if result.stdout.strip() else None
+
+
+def require_newer_than_latest(release):
+    latest = npm_metadata(NAME, "dist-tags.latest")
+    if not isinstance(latest, str) or not STABLE_VERSION.fullmatch(latest):
+        raise RuntimeError(
+            "npm latest must be an existing stable version before OIDC publication"
+        )
+    if tuple(map(int, release.split("."))) <= tuple(map(int, latest.split("."))):
+        raise RuntimeError(
+            f"npm release {release} must be newer than latest ({latest})"
+        )
+
+
+def verify_registry(directory):
+    record = verify_artifact(directory, f"v{version()}")
+    package = f"{NAME}@{record['version']}"
+    if npm_metadata(package, "dist.integrity") != record["integrity"]:
         raise RuntimeError(
             f"Registry integrity differs from the release manifest for {package}"
         )
@@ -329,6 +350,7 @@ def main():
     verify = commands.add_parser("verify")
     verify.add_argument("directory", type=Path)
     verify.add_argument("--tag", required=True)
+    verify.add_argument("--for-publish", action="store_true")
     registry = commands.add_parser("registry")
     registry.add_argument("directory", type=Path)
     args = parser.parse_args()
@@ -347,7 +369,10 @@ def main():
             os.environ["NPM_BOOTSTRAP"] == "true",
         )
     elif args.action == "verify":
-        print(verify_artifact(args.directory, args.tag)["file"])
+        record = verify_artifact(args.directory, args.tag)
+        if args.for_publish:
+            require_newer_than_latest(record["version"])
+        print(record["file"])
     else:
         verify_registry(args.directory)
 

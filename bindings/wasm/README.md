@@ -10,6 +10,8 @@ After the first npm release, use `npm install normalizer-tr --registry https://r
 In an ES module, `import { createNormalizer } from "normalizer-tr"` and call
 `await createNormalizer()`. Node.js 22.12 or later loads the installed binary
 from disk without a network request. CommonJS callers can use `import()`.
+For an explicit local asset, pass a `file:` URL or URL string, for example
+`createNormalizer(import.meta.resolve("normalizer-tr/wasm"))`.
 
 In browser builds the default loader fetches the separate `.wasm` asset on
 initialization. CI exercises Vite and webpack 5 production builds and Chromium
@@ -137,7 +139,11 @@ Hint kinds and result labels use Rust/Serde names such as `"Roman"` and `"Pronun
 
 - **Initialization:** The first `createNormalizer()` call chooses the WASM
   source. Later calls reuse it; a later loader promise can reject its own call
-  but cannot replace the module. Failed initialization can be retried.
+  but cannot replace the module. Retry is supported if loading or compiling
+  fails before the generated bindings cache an instance. Use the WASM asset
+  from the same package version as the JavaScript. If the bindings cache an
+  incompatible instance, retrying in the same context cannot replace it;
+  recreate the worker, reload the page, or restart the Node.js process.
 - **Results:** Preserve is the default. Check `status` before reading `result`.
   Reject returns `Unresolved` with `issues`, never partial output. Fallback does
   not hide resource errors. See the [TypeScript API](js/index.d.mts).

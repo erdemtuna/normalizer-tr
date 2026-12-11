@@ -385,11 +385,13 @@ attest. Tagged runs require the matching stable `v<version>` tag, source in
 1. **Before the first release:** confirm `normalizer-tr` is claimable on
    the public registry (`npm view normalizer-tr name version --registry https://registry.npmjs.org`).
    Enable 2FA on the maintainer's npm account. Configure a GitHub environment
-   named `npm` with a release-tag deployment rule and required reviewer; protect
-   release-tag creation. Never configure a CI publish token.
+   named `npm` with a release-tag deployment rule and required reviewer; restrict
+   release-tag creation and block updates and deletions. Never configure a CI
+   publish token.
 2. **First release only:** select the shared release tag and dispatch with
-   `bootstrap=true`, `publish=false`. Download `verified-npm`, verify its
-   manifest and GitHub attestation, then publish the exact verified tarball
+   `bootstrap=true`, `publish=false`. Download the `verified-npm-<attempt>`
+   artifact from the successful bootstrap run, verify its manifest and GitHub
+   attestation, then publish the exact verified tarball
    interactively with the owner's npm account and 2FA. The manual release has
    GitHub artifact provenance, not npm Trusted Publishing provenance.
 3. **Subsequent releases:** configure the npm Trusted Publisher for
@@ -397,18 +399,28 @@ attest. Tagged runs require the matching stable `v<version>` tag, source in
    direct publication without dist-tag management. Set up trust when the next
    release is ready: npm expires a new configuration if not validated by a
    successful release within two days. Dispatch with `publish=true`,
-   `bootstrap=false` on the matching tag and approve the deployment. Only the
-   publish job has npm OIDC access; it does not rebuild or repack. Once trust is
+   `bootstrap=false` on the matching tag and approve the deployment. Publish
+   one version at a time; the workflow serializes publication across tags and
+   requires the new version to exceed npm's current `latest`. Only the publish
+   job has npm OIDC access; it does not rebuild or repack. Once trust is
    confirmed, set publishing access to require 2FA and disallow tokens.
 
-For the bootstrap commands below, use a checkout at the release tag. Replace
-`<tag>` and `<tarball>` with the released tag and the filename printed by
-`verify`, respectively.
+For the bootstrap commands below, use a checkout at the release tag, replace
+`<tag>`, and run the entire block. Use npm's default publication tag (`latest`);
+do not override it via a flag, environment variable or npm configuration.
 
 ```powershell
-python -m scripts.wasm_package verify verified --tag "<tag>"
-gh attestation verify ".\verified\<tarball>" --repo erdemtuna/normalizer-tr --signer-workflow erdemtuna/normalizer-tr/.github/workflows/release-npm.yml --source-ref "refs/tags/<tag>"
-npm publish ".\verified\<tarball>" --access public --tag latest --ignore-scripts --fetch-retries=0 --registry https://registry.npmjs.org
+& {
+    $tag = "<tag>"
+    $sourceSha = git rev-parse HEAD
+    if ($LASTEXITCODE -ne 0) { throw "Cannot identify the release checkout." }
+    $archive = python -m scripts.wasm_package verify verified --tag $tag
+    if ($LASTEXITCODE -ne 0) { throw "Manifest verification failed." }
+    $tarball = Join-Path ".\verified" $archive
+    gh attestation verify $tarball --repo erdemtuna/normalizer-tr --signer-workflow erdemtuna/normalizer-tr/.github/workflows/release-npm.yml --source-ref "refs/tags/$tag" --source-digest $sourceSha
+    if ($LASTEXITCODE -ne 0) { throw "Attestation verification failed." }
+    npm publish $tarball --access public --ignore-scripts --fetch-retries=0 --registry https://registry.npmjs.org
+}
 ```
 
 After publication, run `python -m scripts.wasm_package registry verified` to

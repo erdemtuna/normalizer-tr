@@ -79,5 +79,9 @@ export interface Normalizer {
   free(): void;
 }
 
+/**
+ * Use the matching WASM asset for this package version.
+ * If an incompatible instance is cached by the bindings, restart the worker or process.
+ */
 export function createNormalizer(moduleOrPath?: WasmInput | Promise<WasmInput>): Promise<Normalizer>;
 export function sourceRangeMapper(input: string): (range: SourceRange) => Utf16Range;

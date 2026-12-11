@@ -103,8 +103,9 @@ try {
   for (const name of ["node-smoke.cjs", "types.mts", "worker-types.mts", "browser.mjs", "worker.mjs"]) {
     await copyFile(join(fixture, name), join(work, name));
   }
-  run(process.execPath, ["node-smoke.cjs"], work);
-  run(process.execPath, ["node-smoke.cjs", "--explicit"], work);
+  for (const mode of ["default", "bytes", "file-url", "file-string", "incompatible"]) {
+    run(process.execPath, ["node-smoke.cjs", mode], work);
+  }
   tool("publint/src/cli.js", [archive, "--strict"], work);
   tool("@arethetypeswrong/cli/dist/index.js", [archive, "--profile", "esm-only", "--exclude-entrypoints", "./wasm"], work);
   for (const [module, hostLib, types] of [["NodeNext", [], ["node"]], ["ESNext", ["WebWorker"], []]]) {
