@@ -1,7 +1,35 @@
-# Browser WASM binding
+# JavaScript WASM binding
 
-Run the same Rust normalizer in a browser worker. This is a private workspace
-crate: no backend, crates.io package, or npm package.
+Run the same Rust normalizer in Node.js or a browser, without a backend.
+The Rust binding crate is private; the JavaScript package ships one prebuilt
+WASM binary and its TypeScript declarations.
+
+## Install
+
+After the first npm release, use `npm install normalizer-tr --registry https://registry.npmjs.org`.
+In an ES module, `import { createNormalizer } from "normalizer-tr"` and call
+`await createNormalizer()`. Node.js 22.12 or later loads the installed binary
+from disk without a network request. CommonJS callers can use `import()`.
+For an explicit local asset, pass a `file:` URL or URL string, for example
+`createNormalizer(import.meta.resolve("normalizer-tr/wasm"))`.
+
+In browser builds the default loader fetches the separate `.wasm` asset on
+initialization. CI exercises Vite and webpack 5 production builds and Chromium
+module workers (Vite: `worker: { format: "es" }`). Use a same-origin worker and
+serve the asset as `application/wasm`. If your bundler does not emit URL assets (for example
+bare Rollup), copy `normalizer-tr/wasm` as a static asset and pass its served
+URL to `createNormalizer(url)`. Externalize the package
+for Node-side SSR rather than bundling the browser loader on the server.
+
+For static browser hosting without a bundler, keep `index.mjs`, `runtime.mjs`
+and `generated/` together. Same-origin hosting is preferred. After publication,
+jsDelivr (`https://cdn.jsdelivr.net/npm/normalizer-tr@VERSION/index.mjs`) and
+UNPKG (`https://unpkg.com/normalizer-tr@VERSION/index.mjs`) can serve the same
+layout; use an exact version and raw assets, not `latest` or transformed
+endpoints. Cross-origin loads need CORS and CSP permission. SRI on the entry
+script does not cover imported modules or the WASM fetch. For a known WASM
+hash, pass `fetch(wasmUrl, { integrity: "sha384-…" })` on the first
+initialization and obtain the hash from a trusted copy of the archive.
 
 ## Playground
 
@@ -36,7 +64,7 @@ headers, also send the CSP on the worker response to enforce it in the worker.
 
 ## Verify locally
 
-From the repo root, use the pinned Rust toolchain, Node 22 LTS or later, and
+From the repo root, use the pinned Rust toolchain, Node 22.12 or later, and
 Python 3.13 (no extra Python packages). `check_wasm` runs on Windows and Linux;
 the bundle commands below use PowerShell.
 
@@ -47,22 +75,22 @@ python -m scripts.check_wasm
 ```
 
 - **Parity and size:** The check builds a temporary bundle, compares all policy
-  fixtures with native, and caps the total gzip-9 size of the JS entry,
-  generated JS, and WASM at 512 KiB. TypeScript declarations do not count.
+  fixtures with native, and caps the total gzip-9 size of browser runtime
+  files at 512 KiB. TypeScript declarations and the Node loader do not count.
 - **Browser:** Add `--chrome <path>` to check the Chromium worker, verify its
   fixture asset requests, and confirm CSP blocks a fetch to a second origin.
 - **CLI:** Use `--wasm-bindgen <path>` to select an existing binary.
 
 <details>
-<summary>Build a bundle to keep</summary>
+<summary>Build an installable npm tarball</summary>
 
 ```powershell
-cargo build --locked -p normalizer-tr-wasm --target wasm32-unknown-unknown --profile wasm-release
-wasm-bindgen .\target\wasm32-unknown-unknown\wasm-release\normalizer_tr_wasm.wasm --target web --out-dir .\target\wasm-bundle\generated --out-name normalizer_tr --remove-name-section --remove-producers-section
-Copy-Item .\bindings\wasm\js\index.mjs, .\bindings\wasm\js\index.d.mts .\target\wasm-bundle
+python -m scripts.wasm_package pack
 ```
 
-Serve `index.mjs` and `generated/` as static files (`.wasm`: `application/wasm`).
+The result is `target/wasm-npm/normalizer-tr-<version>.tgz`. Install it into a
+test project with `npm install <path-to-tarball>` or unpack it for static
+hosting. Use a fresh `--output` directory for another build.
 When updating wasm-bindgen, update the crate pin, lockfile, and the CLI version
 and archive checksum in `.github/actions/install-wasm-bindgen/action.yml`
 together.
@@ -78,7 +106,7 @@ WASM will not load without `'wasm-unsafe-eval'` under that policy.
 ## Worker example
 
 ```js
-import { createNormalizer } from "./index.mjs";
+import { createNormalizer } from "normalizer-tr";
 
 let ready;
 self.onmessage = async ({ data: { id, input } }) => {
@@ -97,7 +125,7 @@ self.onmessage = async ({ data: { id, input } }) => {
 Convert byte ranges before slicing JavaScript strings:
 
 ```js
-import { sourceRangeMapper } from "./index.mjs";
+import { sourceRangeMapper } from "normalizer-tr";
 
 const source = "🧪 1.234";
 const { start, end } = sourceRangeMapper(source)({ start: 5, end: 10 });
@@ -111,7 +139,11 @@ Hint kinds and result labels use Rust/Serde names such as `"Roman"` and `"Pronun
 
 - **Initialization:** The first `createNormalizer()` call chooses the WASM
   source. Later calls reuse it; a later loader promise can reject its own call
-  but cannot replace the module. Failed initialization can be retried.
+  but cannot replace the module. Retry is supported if loading or compiling
+  fails before the generated bindings cache an instance. Use the WASM asset
+  from the same package version as the JavaScript. If the bindings cache an
+  incompatible instance, retrying in the same context cannot replace it;
+  recreate the worker, reload the page, or restart the Node.js process.
 - **Results:** Preserve is the default. Check `status` before reading `result`.
   Reject returns `Unresolved` with `issues`, never partial output. Fallback does
   not hide resource errors. See the [TypeScript API](js/index.d.mts).
@@ -127,3 +159,12 @@ Hint kinds and result labels use Rust/Serde names such as `"Roman"` and `"Pronun
   Calls are synchronous, without built-in timeouts or cancellation. Use IDs to
   discard stale replies. On a hard timeout or a thrown `normalize()` error,
   terminate and recreate the worker; do not retry on the same instance.
+
+## Compatibility policy
+
+The npm version tracks the Rust/Python release. The root ESM API and declarations,
+initialization, policy defaults, result and error variants, UTF-8 ranges, and
+documented runtime requirements are public. Breaking changes (including new
+variants in exhaustive unions) get a minor bump before 1.0 or a major bump
+afterward, with migration notes. Bug fixes can change individual readings.
+`normalizer-tr/wasm` is a static asset path, not a supported raw WASM ABI.

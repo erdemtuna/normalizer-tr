@@ -1,0 +1,16 @@
+{
+  "name": "normalizer-tr-npm-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:consumer": "node consumer.mjs"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "0.18.5",
+    "@types/node": "22.20.7",
+    "publint": "0.3.25",
+    "typescript": "5.9.3",
+    "vite": "8.4.1",
+    "webpack": "5.113.0"
+  }
+}

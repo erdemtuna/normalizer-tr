@@ -94,6 +94,29 @@ fn main() -> Result<(), NormalizeError> {
 Reuse a `Normalizer` across calls. It is cloneable and `Send + Sync`.
 Enable the optional `serde` feature to serialize results.
 
+## JavaScript and TypeScript
+
+After the first npm release, install the ESM package from the public registry:
+
+```sh
+npm install normalizer-tr --registry https://registry.npmjs.org
+```
+
+```js
+import { createNormalizer } from "normalizer-tr";
+
+const normalizer = await createNormalizer();
+try {
+  const outcome = normalizer.normalize("25 TL");
+  if (outcome.status === "ok") console.log(outcome.result.normalized_text);
+} finally {
+  normalizer.free();
+}
+```
+
+See the [WASM guide](https://github.com/erdemtuna/normalizer-tr/blob/main/bindings/wasm/README.md)
+for Node.js, browser bundlers and module workers.
+
 ## Choose how to handle ambiguity
 
 | Policy | Behavior |

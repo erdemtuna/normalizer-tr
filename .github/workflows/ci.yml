@@ -155,7 +155,13 @@ jobs:
           node --version
           chrome=$(command -v google-chrome)
           "$chrome" --version
-          python -m scripts.check_wasm --chrome "$chrome"
+          python -m scripts.check_wasm --chrome "$chrome" --npm-output target/wasm-npm
+      - name: Test installed npm tarball in Node, TypeScript and browser bundles
+        run: |
+          python -m unittest scripts.tests.test_wasm_package
+          npm ci --prefix bindings/wasm/tests/npm --ignore-scripts --no-audit --no-fund --registry https://registry.npmjs.org
+          npm --prefix bindings/wasm/tests/npm run test:consumer -- \
+            "$PWD"/target/wasm-npm/*.tgz "$(command -v google-chrome)"
       - name: Build and smoke-test the static playground
         run: |
           python -m scripts.build_playground

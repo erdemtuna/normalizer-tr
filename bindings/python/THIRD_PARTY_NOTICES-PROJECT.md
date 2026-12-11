@@ -27,6 +27,11 @@ texts and the toolchain's `COPYRIGHT-library.html` notices under
 `licenses/rust-std-1.99.0/`. Those upstream terms are separate from our owned
 Apache-2.0 source. These binary redistribution assets are not core dependencies.
 
+The npm WASM package includes the same Rust standard-library notices, plus
+license assets under `licenses/` for the locked WASM runtime graph, including
+wasm-bindgen and its shipped JavaScript glue. `scripts/wasm_package.py` checks
+this target's dependency inventory before packaging.
+
 | Package | Locked version | Declared license |
 |---|---|---|
 | regex | 1.13.2 | MIT OR Apache-2.0 |

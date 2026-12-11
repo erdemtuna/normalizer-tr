@@ -1,5 +1,8 @@
 export type AmbiguityPolicy = "Preserve" | "Reject" | "Fallback";
-export type WasmInput = string | URL | Request | Response | BufferSource | WebAssembly.Module;
+type WasmModule = typeof globalThis extends {
+  WebAssembly: { Module: abstract new (...args: never[]) => infer Module };
+} ? Module : never;
+export type WasmInput = string | URL | Request | Response | ArrayBuffer | ArrayBufferView | WasmModule;
 export type HintKind =
   | "Cardinal" | "Digits" | "Date" | "Time" | "Ordinal"
   | "Roman" | "Range" | "Telephone" | "Electronic";
@@ -76,5 +79,9 @@ export interface Normalizer {
   free(): void;
 }
 
+/**
+ * Use the matching WASM asset for this package version.
+ * If an incompatible instance is cached by the bindings, restart the worker or process.
+ */
 export function createNormalizer(moduleOrPath?: WasmInput | Promise<WasmInput>): Promise<Normalizer>;
 export function sourceRangeMapper(input: string): (range: SourceRange) => Utf16Range;

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { checkBrowser } from "./worker-smoke.mjs";
 
-const [bundle, inputs, outcomes, chrome] = process.argv.slice(2);
+const [bundle, inputs, outcomes, chrome, installed] = process.argv.slice(2);
 const readJson = async (path) => JSON.parse(await readFile(path, "utf8"));
 const [{ createNormalizer, sourceRangeMapper }, cases, rows, wasm] = await Promise.all([
   import(pathToFileURL(join(bundle, "index.mjs")).href),
@@ -17,6 +17,10 @@ const map = new Map(cases.map((entry) => [entry.id, entry]));
 const [normalizer, second] = await Promise.all([createNormalizer(wasm), createNormalizer()]);
 second.free();
 const browserOutcomes = {};
+const packed = installed
+  ? await import(pathToFileURL(installed).href)
+  : undefined;
+const installedNormalizer = await packed?.createNormalizer();
 
 try {
   const loadFailure = new Error("later loader failed");
@@ -32,6 +36,9 @@ try {
     }];
     const actual = normalizer.normalize(text, { policy: policyNames[policy], hints });
     const label = `${id}/${policy}`;
+    if (installedNormalizer) {
+      assert.deepEqual(installedNormalizer.normalize(text, { policy: policyNames[policy], hints }), actual, label);
+    }
     if (outcome.result) {
       assert.deepEqual(actual, { status: "ok", result: outcome.result }, label);
     } else {
@@ -79,6 +86,7 @@ try {
   }
 } finally {
   normalizer.free();
+  installedNormalizer?.free();
 }
 
 async function checkPreflight(normalizer) {

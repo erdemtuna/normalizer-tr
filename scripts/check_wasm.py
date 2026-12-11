@@ -1,4 +1,4 @@
-"""Build and check the private browser binding against the native contract."""
+"""Build and check the browser binding against the native contract."""
 
 import argparse
 import gzip
@@ -18,6 +18,7 @@ BINDING = ROOT / "bindings" / "wasm"
 GZIP_BUDGET = 512 * 1024
 RUNTIME_FILES = (
     "index.mjs",
+    "runtime.mjs",
     "generated/normalizer_tr.js",
     "generated/normalizer_tr_bg.wasm",
 )
@@ -65,7 +66,7 @@ def build_bundle(binder, target_dir, bundle):
         ],
         check=True,
     )
-    for name in ("index.mjs", "index.d.mts"):
+    for name in ("index.mjs", "index.d.mts", "runtime.mjs"):
         shutil.copyfile(BINDING / "js" / name, bundle / name)
 
 
@@ -104,6 +105,9 @@ def main():
     parser.add_argument(
         "--chrome", type=Path, help="Chromium/Chrome for the worker smoke test"
     )
+    parser.add_argument(
+        "--npm-output", type=Path, help="Pack and test the public npm entry"
+    )
     args = parser.parse_args()
 
     target_dir = ROOT / "target"
@@ -140,9 +144,29 @@ def main():
             str(bundle),
             str(inputs),
             str(work / "native" / "outcomes.json"),
+            str(args.chrome.resolve()) if args.chrome is not None else "",
         ]
-        if args.chrome is not None:
-            test.append(str(args.chrome.resolve()))
+        if args.npm_output is not None:
+            from .wasm_package import REGISTRY, npm, pack
+
+            archive = pack(args.wasm_bindgen, args.npm_output.resolve(), bundle)
+            consumer = work / "npm-consumer"
+            consumer.mkdir()
+            write(consumer / "package.json", {"private": True})
+            npm(
+                "install",
+                "--no-audit",
+                "--no-fund",
+                "--ignore-scripts",
+                "--no-package-lock",
+                "--registry",
+                REGISTRY,
+                str(archive),
+                cwd=consumer,
+            )
+            entry = consumer / "entry.mjs"
+            entry.write_text('export * from "normalizer-tr";\n', encoding="utf-8")
+            test.append(str(entry))
         subprocess.run(test, check=True)
 
 

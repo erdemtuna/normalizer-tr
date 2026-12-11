@@ -10,7 +10,7 @@ assert.ok(site && chrome, "Usage: playground-smoke.mjs <built site> <Chrome> [sc
 const prefix = "/normalizer-tr/";
 const files = [
   "index.html", "styles.css", "playground.mjs", "worker.mjs", "examples.mjs",
-  "index.mjs", "generated/normalizer_tr.js", "generated/normalizer_tr_bg.wasm",
+  "index.mjs", "runtime.mjs", "generated/normalizer_tr.js", "generated/normalizer_tr_bg.wasm",
 ];
 const entries = await readdir(site, { recursive: true, withFileTypes: true });
 assert.deepEqual(

@@ -1,0 +1,148 @@
+name: Release npm package
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the verified tarball to npm using OIDC (release tag only)
+        type: boolean
+        default: false
+      bootstrap:
+        description: Attest the tarball for the first manual npm release (no publish)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-npm-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.13"
+      - name: Check release intent, version, tag, and exact main CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NPM_PUBLISH: ${{ inputs.publish }}
+          NPM_BOOTSTRAP: ${{ inputs.bootstrap }}
+        run: python -m scripts.wasm_package preflight
+
+  build:
+    needs: preflight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: "24.23.0"
+          package-manager-cache: false
+      - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d
+        with:
+          toolchain: "1.99.0"
+          targets: wasm32-unknown-unknown
+      - uses: ./.github/actions/install-wasm-bindgen
+      - name: Pack and test the reviewed release bytes
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          args=(pack)
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then args+=(--tag "$RELEASE_TAG"); fi
+          python -m scripts.wasm_package "${args[@]}"
+          consumer=$(mktemp -d)
+          printf '{"private":true}\n' > "$consumer/package.json"
+          npm install --prefix "$consumer" --ignore-scripts --no-audit --no-fund --no-package-lock \
+            --registry https://registry.npmjs.org "$PWD"/target/wasm-npm/*.tgz
+          cp bindings/wasm/tests/npm/node-smoke.cjs "$consumer/"
+          node "$consumer/node-smoke.cjs"
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: verified-npm-${{ github.run_attempt }}
+          path: target/wasm-npm/
+          if-no-files-found: error
+
+  attest-bootstrap:
+    name: Attest the first npm release tarball
+    if: inputs.bootstrap && !inputs.publish && github.repository == 'erdemtuna/normalizer-tr' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Require a build artifact ID
+        env:
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact-id }}
+        run: test -n "$ARTIFACT_ID"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
+          path: verified
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: verified/*.tgz
+
+  publish:
+    name: Owner-controlled npm publication
+    if: inputs.publish && !inputs.bootstrap && github.repository == 'erdemtuna/normalizer-tr' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: npm
+    concurrency:
+      group: publish-normalizer-tr-npm
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: "24.23.0"
+          package-manager-cache: false
+          registry-url: "https://registry.npmjs.org"
+      - name: Require a build artifact ID
+        env:
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact-id }}
+        run: test -n "$ARTIFACT_ID"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
+          path: verified
+      - name: Publish the exact archive with npm Trusted Publishing
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          archive=$(python -m scripts.wasm_package verify verified --tag "$RELEASE_TAG" --for-publish)
+          npm publish "./verified/$archive" --access public --ignore-scripts \
+            --fetch-retries=0 --registry https://registry.npmjs.org
