@@ -29,6 +29,9 @@ py -3.13 -m venv .venv
 
 Core/binding development needs no Torch, model files or credentials.
 
+For the private browser binding, see [WASM development](bindings/wasm/README.md).
+The binding is not part of the Python or core release.
+
 ## Code layout
 
 | Module | Responsibility |

@@ -24,9 +24,17 @@ default = []
 serde = ["dep:serde"]
 
 [workspace]
-members = ["bindings/python"]
+members = ["bindings/python", "bindings/wasm"]
 default-members = ["."]
 resolver = "3"
+
+[profile.wasm-release]
+inherits = "release"
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "debuginfo"
 
 [dependencies]
 regex = "=1.13.2"

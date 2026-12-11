@@ -20,6 +20,7 @@ DEPENDENCY_FILES = {
     "bindings/python/requirements-dev.in",
     "bindings/python/requirements-dev.txt",
     "bindings/python/constraints.lock",
+    "bindings/wasm/Cargo.toml",
     ".github/dependabot.yml",
 }
 PORTABILITY_PACKAGES = {
