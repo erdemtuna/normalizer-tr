@@ -10,4 +10,4 @@ Cargo.lock text eol=lf
 *.pyi text eol=lf
 *.json text eol=lf
 *.lock text eol=lf
-bindings/python/licenses/** -text
+bindings/python/licenses/** -text linguist-vendored
