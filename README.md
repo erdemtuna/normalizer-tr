@@ -2,7 +2,10 @@
 
 [![CI](https://github.com/erdemtuna/normalizer-tr/actions/workflows/ci.yml/badge.svg)](https://github.com/erdemtuna/normalizer-tr/actions/workflows/ci.yml)
 [![crates.io](https://img.shields.io/crates/v/normalizer-tr)](https://crates.io/crates/normalizer-tr)
+[![crates.io total downloads](https://img.shields.io/crates/d/normalizer-tr?label=crates.io%20total%20downloads)](https://crates.io/crates/normalizer-tr)
 [![PyPI](https://img.shields.io/pypi/v/normalizer-tr)](https://pypi.org/project/normalizer-tr/)
+[![PyPI monthly downloads](https://img.shields.io/pypi/dm/normalizer-tr?label=PyPI%20downloads)](https://pypi.org/project/normalizer-tr/)
+[![Apache-2.0 license](https://img.shields.io/github/license/erdemtuna/normalizer-tr)](https://github.com/erdemtuna/normalizer-tr/blob/main/LICENSE)
 
 Turkish text normalization for speech, with a Rust core and a typed Python API.
 Convert numbers, money, dates, measurements and other supported notation into
