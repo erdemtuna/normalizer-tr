@@ -87,7 +87,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d
         with:
           toolchain: "1.94.0"
+          targets: wasm32-unknown-unknown
       - run: cargo +1.94.0 test --locked --all-features
+      - run: cargo +1.94.0 check --locked -p normalizer-tr-wasm --target wasm32-unknown-unknown
 
   portable-binding:
     name: Installed binding (${{ matrix.os }}, CPython ${{ matrix.python }})
@@ -125,6 +127,44 @@ jobs:
           python -m pip install --no-deps target/ci-wheels/*.whl
       - name: Test installed public API
         run: python -m pytest bindings/python/tests -q
+
+  browser-wasm:
+    name: Browser WASM binding
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d # stable
+        with:
+          toolchain: "1.99.0"
+          targets: wasm32-unknown-unknown
+          components: clippy
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.13"
+      - name: Install matching wasm-bindgen CLI
+        env:
+          BINDGEN_VERSION: "0.2.130"
+          BINDGEN_SHA256: 9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f
+        run: |
+          cd "$RUNNER_TEMP"
+          asset="wasm-bindgen-${BINDGEN_VERSION}-x86_64-unknown-linux-musl.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$asset" "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/${BINDGEN_VERSION}/${asset}"
+          printf '%s  %s\n' "$BINDGEN_SHA256" "$asset" | sha256sum --check
+          mkdir wasm-bindgen
+          tar -xzf "$asset" --strip-components=1 -C wasm-bindgen
+      - name: Lint browser binding Rust
+        run: cargo clippy --locked -p normalizer-tr-wasm --target wasm32-unknown-unknown -- -D warnings
+      - name: Build, compare native outcomes, smoke-test the worker and check size
+        run: |
+          chrome=$(command -v google-chrome)
+          python -m scripts.check_wasm --wasm-bindgen "$RUNNER_TEMP/wasm-bindgen/wasm-bindgen" --chrome "$chrome"
 
   contracts:
     name: Public compatibility and workflow checks
@@ -226,7 +266,7 @@ jobs:
   gate:
     name: CI gate
     if: always()
-    needs: [windows, msrv, portable-binding, contracts, dependency-scope, advisories]
+    needs: [windows, msrv, portable-binding, browser-wasm, contracts, dependency-scope, advisories]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
