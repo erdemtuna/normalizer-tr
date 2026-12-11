@@ -208,6 +208,11 @@ async function checkPlayground(origin, { command, listen, signal }) {
   assert.equal(await read("#source mark:not([hidden])"), "25 TL");
   assert.match(await read("#source-details"), /Kind.+Rule ID.+UTF-8 bytes/u);
   await evaluate('document.querySelector("#preserve details:last-child").open = false');
+  await viewport(320, 844);
+  assert.equal(await evaluate("document.documentElement.scrollWidth"), await evaluate("document.documentElement.clientWidth"));
+  assert.ok(await evaluate(`document.querySelector("#preset").getBoundingClientRect().right <=
+    document.querySelector("#input").getBoundingClientRect().right`),
+    "The longest preset label must not widen the select beyond its panel");
   await viewport(390, 844);
   await colorScheme("light");
   const touchPoint = await evaluate(`(() => {
