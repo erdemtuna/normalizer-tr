@@ -204,11 +204,15 @@ async function checkPlayground(origin, { command, listen, signal }) {
   };
   const clickAt = async (selector) => {
     const { x, y } = await pointAt(selector);
+    const clicks = await evaluate("window.recordedClicks ?? 0");
     await command("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
-    for (const type of ["mousePressed", "mouseReleased"]) {
-      await command("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
-    }
+    await command("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", buttons: 1, clickCount: 1 });
+    await command("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", buttons: 0, clickCount: 1 });
+    await until(`(window.recordedClicks ?? 0) > ${clicks}`);
   };
+  await evaluate(`document.addEventListener("click", () => {
+    window.recordedClicks = (window.recordedClicks ?? 0) + 1;
+  }, true)`);
   await press("Tab", "Tab", 9);
   assert.equal(await marked(), undefined, "Keyboard preview ends when focus leaves the record");
   await evaluate('document.querySelector("#preserve details:last-child").open = true');
