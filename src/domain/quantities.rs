@@ -8,7 +8,7 @@ pub(crate) use range::NumericRange;
 use super::lexicon::{self, Currency, Lexeme};
 use crate::{
     IssueCategory,
-    morphology::{Inflection, Realization, Spoken, TailInflection, Word, case_inflection},
+    morphology::{Harmony, Inflection, Realization, Spoken, TailInflection, Word, case_inflection},
     notation::split_suffix,
     numerals::{self, Amount, Number},
 };
@@ -32,6 +32,9 @@ pub(crate) struct Quantity {
     lexeme: Lexeme,
     prefix: Option<Lexeme>,
     tail: Option<QuantityTail>,
+    /// A unit symbol accepts the written suffix in any harmony class; money,
+    /// rates and spelled labels keep the strict allomorph check.
+    tolerant_harmony: bool,
 }
 
 impl Quantity {
@@ -45,6 +48,7 @@ impl Quantity {
         suffix: Option<&str>,
     ) -> Result<Self, IssueCategory> {
         let invalid = IssueCategory::InvalidExpression;
+        let tolerant_harmony = lexicon::unit(base).is_some() && Currency::parse(base).is_none();
         let (value, lexeme, prefix) = if let Some(currency) = Currency::parse(base) {
             (
                 QuantityValue::Money(Amount::parse(number).ok_or(invalid)?, currency),
@@ -69,6 +73,7 @@ impl Quantity {
             lexeme,
             prefix,
             tail: None,
+            tolerant_harmony,
         };
         quantity.tail = suffix
             .map(|suffix| quantity.select_tail(suffix))
@@ -149,21 +154,34 @@ impl Quantity {
     }
 
     fn select_tail(&self, suffix: &str) -> Result<QuantityTail, IssueCategory> {
-        if self
-            .lexeme
-            .source
-            .strip_suffix_prefix(Inflection::Derivation, suffix)
-            == Some("")
-        {
+        if !self.tolerant_harmony {
+            return self.tail_for(self.lexeme.source, suffix);
+        }
+        for source in harmony_variants(self.lexeme.source) {
+            match self.tail_for(source, suffix) {
+                Ok(tail) => return Ok(tail),
+                // The declared class found two analyses that speak differently.
+                // That is a real ambiguity, not a class mismatch: a wrong class
+                // must not replace it with a different reading.
+                Err(IssueCategory::Ambiguous) => return Err(IssueCategory::Ambiguous),
+                Err(IssueCategory::InvalidExpression) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        Err(IssueCategory::InvalidExpression)
+    }
+
+    fn tail_for(&self, source: Word, suffix: &str) -> Result<QuantityTail, IssueCategory> {
+        if source.strip_suffix_prefix(Inflection::Derivation, suffix) == Some("") {
             return self.admit_derived_tail().map(|()| QuantityTail::Derivation);
         }
-        if let Some(case) = case_inflection(self.lexeme.source, suffix) {
+        if let Some(case) = case_inflection(source, suffix) {
             return Ok(QuantityTail::Nominal(TailInflection::case(case)));
         }
         let mut selected = None;
         let mut realization: Option<(&str, Realization)> = None;
         let mut ambiguous = false;
-        TailInflection::analyses(self.lexeme.source, suffix, |form| {
+        TailInflection::analyses(source, suffix, |form| {
             let (head, target, target_form) = self.target_tail(form);
             let candidate = target_form.realization(target);
             if realization
@@ -234,6 +252,23 @@ impl Quantity {
     pub(crate) fn is_money(&self) -> bool {
         matches!(self.value, QuantityValue::Money(..))
     }
+}
+
+/// The declared class first, then the other three. A surface that resolves under
+/// the declared class keeps its reading; the rest only widen what the written
+/// suffix admits.
+fn harmony_variants(word: Word) -> [Word; 4] {
+    let end = word.end();
+    let mut classes = [
+        Harmony::BackFlat,
+        Harmony::FrontFlat,
+        Harmony::BackRound,
+        Harmony::FrontRound,
+    ];
+    if let Some(index) = classes.iter().position(|class| *class == word.harmony()) {
+        classes.swap(0, index);
+    }
+    classes.map(|harmony| Word::new(word.text, harmony, end))
 }
 
 #[cfg(test)]

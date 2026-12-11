@@ -207,10 +207,13 @@ fn run(
 
 /// The next token is a quantity owner, so the number is a value even when a cue
 /// is nearby: `Kart 250000 TL`, `Ürün 123456 kg'ye`, `7340 1129 58 TL`.
+/// An identifier-shaped tail is not a quantity owner: `Kod 1234 m2` keeps its
+/// digit reading and the tail stays a protected identifier.
 fn quantity_follows(ctx: &Context<'_>, end: usize) -> bool {
     ctx.tokens.get(end + 1).is_some_and(|next| {
         whitespace_between(ctx.text, ctx.tokens[end].range.end, next.range.start)
             && quantity_tail(next.text)
+            && !super::super::scan::identifier(next.text)
     })
 }
 

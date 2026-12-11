@@ -132,7 +132,7 @@ for the accepted frames and the
 
 In failed quantity expressions, approved labels are recognized in numeric
 context before symbol/letter splitting: `01 °C` reads
-`sıfır bir derece Santigrat` with an InvalidForm diagnostic, not a validated
+`sıfır bir santigrat derece` with an InvalidForm diagnostic, not a validated
 Unit segment. Bare `V`/`GB` do not gain unit meanings.
 Paired quote/list punctuation in unclaimed prose gaps remains punctuation.
 

@@ -67,6 +67,12 @@ impl Word {
     pub(crate) const fn new(text: &'static str, harmony: Harmony, end: WordEnd) -> Self {
         Self { text, harmony, end }
     }
+    pub(crate) const fn harmony(self) -> Harmony {
+        self.harmony
+    }
+    pub(crate) const fn end(self) -> WordEnd {
+        self.end
+    }
     #[cfg(test)]
     pub(crate) fn source_suffix(self, inflection: Inflection) -> String {
         self.suffix_parts(inflection).concat()

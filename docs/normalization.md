@@ -142,51 +142,88 @@ result instead of `Unresolved`, and the previous issue/fallback diagnostics
 disappear. Public API signatures and existing grouping readings are unchanged.
 No global whitespace rewriting is performed.
 
-Approved unit labels are exactly `kg`, `g`, `km`, `m`, `cm`, `mm`, `L`, `mL`,
-`mg`, `µg`, `μg`, `gr`, `ml`, `lt`, `dk`, `sn`, `ms`, `sa`, `m²`, `cm²`, `km²`, `m³`,
-`°C`, `°F`, `°`, `V`, `kW`, `kWh` and `GB`.
-Aliases are explicit: there is no arbitrary case-folding or NFKC expansion.
-Rates are only `km/sa`, `km/h` and `m/s`. They use written unit order:
-`5 km/sa` -> `beş kilometre saat`, `5 m/s` -> `beş metre saniye`.
-The denominator supplies the suffix tail: `5 km/sa'tir` ->
-`beş kilometre saattir`. This deliberately changes earlier `saatte` /
-`saniyede` readings; see the [0.7.0 migration notes](../CHANGELOG.md#070---2026-10-11).
-Number/label adjacency is supported: `5kg` -> `beş kilogram`.
-A unit label may also precede a spaced number: `° 25` -> `yirmi beş derece`,
-`°F 25` -> `yirmi beş derece Fahrenhayt`. A suffix attaches only to the
-number-first form; `° 25'te` stays unresolved.
+### Units
 
-| Label | Reading in numeric quantity context |
+A unit symbol reads only after its number. The catalog is closed: one row per
+written symbol and one spoken name per row, with no prefix × body product.
+
+| Family | Symbols |
 |---|---|
-| `°C` | `derece Santigrat` |
-| `°F` | `derece Fahrenhayt` |
-| `°` | `derece` |
-| `V` | `volt` |
-| `kW` | `kilovat` |
-| `kWh` | `kilovat saat` |
-| `ms` | `milisaniye` |
-| `GB` | `gigabayt` |
+| SI base | `s` saniye · `m` metre · `kg` kilogram · `A` amper · `K` kelvin · `mol` mol · `cd` kandela |
+| SI derived | `Hz` hertz · `N` nevton · `Pa` paskal · `J` jul · `W` vat · `C` coulomb · `V` volt · `Ω` ohm · `S` siemens · `F` farad · `H` henry · `T` tesla · `Wb` weber · `lm` lümen · `lx` lüks · `Bq` bekerel · `Gy` gray · `Sv` sievert · `rad` radyan · `sr` steradyan |
+| Mass and length | `g` `gr` gram · `mg` `µg` `μg` miligram/mikrogram · `km` `cm` `mm` `dm` `nm` `µm` `μm` metre prefixes |
+| Volume | `L` `lt` litre · `mL` `ml` mililitre · `cl` `dl` `hl` · `µL` `μL` mikrolitre |
+| Time | `dk` dakika · `s` `sn` saniye · `ms` `ns` `µs` `μs` · `sa` `h` saat |
+| Electrical and magnetic | `kW` `MW` `GW` `mW` · `Wh` `kWh` `MWh` vat saat · `mV` `kV` · `mA` `µA` `μA` · `mF` `µF` `μF` `nF` `pF` · `mH` `µH` · `kΩ` `MΩ` · `kHz` `MHz` `GHz` |
+| Pressure and energy | `hPa` `kPa` `MPa` paskal prefixes · `kJ` `MJ` · `kcal` kilokalori |
+| Area and volume | `mm²` `cm²` `dm²` `m²` `km²` kare · `mm³` `cm³` `dm³` `m³` `km³` küp · ASCII twins `m2` … `km3` |
+| Temperature | `°` derece · `°C` santigrat derece · `°F` fahrenhayt derece |
+| Data size | `GB` gigabayt |
 
-Bare symbols do not become unit readings. Supported case families are validated
-against the approved spoken names: `75 kW'tan` -> `yetmiş beş kilovattan`;
-`10 kWh'ten` -> `on kilovat saatten`. `KW`/`kw`, arbitrary suffix chains and
-unapproved units remain unsupported.
+Names follow TDK GTS first, then CLDR `tr`. One deviation is deliberate: `N`
+reads `nevton`, the TDK headword, while CLDR says `newton`.
 
-A single `-lik` derivation is admitted on an approved reading:
-`5 kg'lık` -> `beş kilogramlık`, `3 GB'lık` -> `üç gigabaytlık`, `100 TL'lik` ->
-`yüz Türk liralık`, `100,50 TL'lik` -> `yüz Türk lirası elli kuruşluk`,
-`45 ms'lik` -> `kırk beş milisaniyelik`. The suffix is validated against the
-label's approved reading and rendered on the spoken head, so `TL'lik` keeps its
-written front vowel while the expanded `Türk lira` takes `lık`. Readings that
-own more than one word (`°C`, `kWh`, rates such as `km/sa`) and any longer
-suffix chain stay unsupported: `5 °C'lik`, `5 km/sa'lik` and `5 kg'lıklar`
-remain whole failed owners.
+A bare symbol does not read: `K vitamini` -> `ke vitamini`. The prefix form does
+not read either: `A 5` stays unresolved, because a unit letter only follows its
+number. `5 A sınıfı` -> `beş amper sınıfı` is an accepted limit.
+
+Number/label adjacency is supported: `5kg` -> `beş kilogram`. Rates are only
+`km/sa`, `km/h` and `m/s`, read in written order: `5 km/sa` ->
+`beş kilometre saat`, `5 m/s` -> `beş metre saniye`; the denominator supplies
+the suffix tail, `5 km/sa'tir` -> `beş kilometre saattir`. This deliberately
+changes earlier `saatte` / `saniyede` readings; see the
+[0.7.0 migration notes](../CHANGELOG.md#070---2026-10-11). A temperature label
+may precede a spaced number: `° 25` -> `yirmi beş derece`.
+
+Case is exact. `60w`, `KW` and `Mhz` are `Unsupported` owners, not readings:
+`unit_marker()` compares case-insensitively, so a wrong case becomes an explicit
+failure instead of a silent unit.
+
+TDK decides how the written suffix attaches, in three regimes:
+
+| Abbreviation | Suffix follows | Example |
+|---|---|---|
+| lowercase | the spoken word | `5 kg'dan` -> `beş kilogramdan` |
+| uppercase | the last letter's reading | `5 A'lık` -> `beş amperlik` |
+| exponent symbol | the spoken word, no apostrophe | `5 m²ye` -> `beş metrekareye` |
+
+Both uppercase spellings occur in real text, so a unit symbol accepts the
+written suffix in any harmony class and renders from the declared one:
+`5 A'lık` and `5 A'lik` both read `beş amperlik`; `5 kg'den` reads
+`beş kilogramdan`. Recognition widens only for unit symbols. Money, rates and
+spelled labels keep the strict allomorph check: `25 TL'dan` and `5 km/sa'lik`
+stay failed owners.
+
+A single `-lik` derivation is admitted on a one-word reading: `5 kg'lık` ->
+`beş kilogramlık`, `3 GB'lık` -> `üç gigabaytlık`, `45 ms'lik` ->
+`kırk beş milisaniyelik`. Readings that own more than one word (`°C`, `kWh`,
+rates) take no derivation: `5 °C'lik` and `5 kWh'lik` remain `Unsupported`, and
+a longer chain such as `5 kg'lıklar` stays `InvalidExpression`. A spaced suffix
+token is admitted as the same derivation: `5 A lik bir akım` ->
+`beş amperlik bir akım`. Only the four `lık/lik/luk/lük` forms qualify.
 
 A plain count takes the same single derivation on its own reading:
 `10'luk` -> `onluk`, `25'lik` -> `yirmi beşlik`, `100'lük` -> `yüzlük`,
 `30'luk bir indirim` -> `otuzluk bir indirim`. Only an unsigned whole number
 qualifies, so `-5'lik`, `1,5'luk` and the chain `10'luklar` stay failed
 owners, and an ordinal keeps its own suffix family (`40'ıncılık` is not read).
+
+Known limits: an unknown exponent (`3 m4`, `3 km⁴`) is an `Unsupported` owner
+and never a unit reading; an ASCII exponent after an identifier cue stays an
+identifier (`Kod 1234 m2`); compound units (`m/s²`, `kg/m³`, `N·m`) and the rest
+of the data-size family are out of scope.
+
+Why: TDK owns the Turkish spelling and the suffix rules
+([abbreviations](https://tdk.gov.tr/icerik/yazim-kurallari/kisaltmalar/),
+[dictionary](https://sozluk.gov.tr/gts?ara=nevton)); CLDR `tr` owns the
+inventory and the prefix names
+([tr.xml](https://github.com/unicode-org/cldr/blob/main/common/main/tr.xml),
+[UTS #35 units](https://unicode.org/reports/tr35/tr35-info.html#Unit_Identifiers)).
+The catalog shape follows the flat NeMo unit table
+([unit.tsv](https://github.com/NVIDIA/NeMo-text-processing/blob/main/nemo_text_processing/text_normalization/en/data/measure/unit.tsv));
+prefix × body composition was left out on purpose, as in
+[pint](https://github.com/hgrecco/pint/blob/master/pint/default_en.txt). Scope
+issue: [#69](https://github.com/erdemtuna/normalizer-tr/issues/69).
 
 Numeric ranges keep exact endpoint order and use compact or spaced `-` / `–` plus an
 approved unit or `kişi`, `adet`, `gün`, `yaş` context, or a whole Range hint. Bare `10-15`,

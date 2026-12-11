@@ -18,6 +18,7 @@ use crate::{
         composite::{Component, ComponentValue, Composite},
         electronic::Electronic,
         identifiers::Telephone,
+        lexicon,
         numeric::Numeric,
         quantities::NumericRange,
     },
@@ -256,6 +257,17 @@ fn unsupported_quantity(ctx: &Context<'_>, index: usize) -> Option<Attempt> {
         return Some((Err(IssueCategory::Unsupported), index + 1));
     }
     if numbers::unsupported_label(token.text)
+        && next.is_some_and(|t| {
+            t.text.chars().any(|c| c.is_ascii_digit())
+                && whitespace_between(text, token.range.end, t.range.start)
+        })
+    {
+        return Some((Err(IssueCategory::Unsupported), index + 1));
+    }
+    // A unit symbol reads only after its number; the prefix form `A 5` stays
+    // unresolved instead of falling through to the bare-letter reading.
+    if lexicon::unit(token.text).is_some()
+        && !numbers::prefix_label(token.text)
         && next.is_some_and(|t| {
             t.text.chars().any(|c| c.is_ascii_digit())
                 && whitespace_between(text, token.range.end, t.range.start)

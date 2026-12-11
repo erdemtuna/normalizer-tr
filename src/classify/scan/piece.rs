@@ -45,7 +45,7 @@ impl Piece {
         self.letters |= ch.is_alphabetic() && !ch.is_numeric();
         self.digits |= ch.is_numeric();
         self.underscore |= ch == '_';
-        if self.label && !(ch.is_alphabetic() || matches!(ch, '/' | '°' | '²' | '³')) {
+        if self.label && !(ch.is_alphanumeric() || matches!(ch, '/' | '°' | '²' | '³')) {
             self.broken_label = true;
         }
         self.label |= ch.is_alphabetic() || ch == '°';

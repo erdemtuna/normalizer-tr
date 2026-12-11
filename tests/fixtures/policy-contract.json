@@ -34,5 +34,6 @@
   "policy-contract/money-dot-minor.json",
   "policy-contract/temporal-minutes-and-between.json",
   "policy-contract/compact-division.json",
-  "policy-contract/identifier-digit-runs.json"
+  "policy-contract/identifier-digit-runs.json",
+  "policy-contract/si-units.json"
 ]
