@@ -13,6 +13,8 @@ pub(crate) enum Inflection {
     Ablative,
     Genitive,
     Derivation,
+    /// `-li`, as in `80'li yıllar`.
+    Attributive,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -105,6 +107,7 @@ impl Word {
             Inflection::Genitive if vowel => ["n", high, "n", ""],
             Inflection::Genitive => [high, "n", "", ""],
             Inflection::Derivation => ["l", high, "k", ""],
+            Inflection::Attributive => ["l", high, "", ""],
         }
     }
 }
@@ -182,7 +185,9 @@ impl Spoken {
 impl Word {
     pub(crate) fn inflected(self, inflection: Inflection) -> Self {
         let (harmony, end) = match inflection {
-            Inflection::Ordinal | Inflection::Accusative => (self.harmony, WordEnd::Vowel),
+            Inflection::Ordinal | Inflection::Accusative | Inflection::Attributive => {
+                (self.harmony, WordEnd::Vowel)
+            }
             Inflection::Dative | Inflection::Locative => (self.harmony.flat(), WordEnd::Vowel),
             Inflection::Ablative => (self.harmony.flat(), WordEnd::Voiced),
             Inflection::Genitive => (self.harmony, WordEnd::Voiced),

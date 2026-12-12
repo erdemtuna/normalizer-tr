@@ -16,6 +16,7 @@ pub(crate) struct Numeric {
 #[derive(Clone, Copy, Debug)]
 enum NumericTail {
     Derivation,
+    Attributive(Option<TailInflection>),
     Nominal(TailInflection),
 }
 
@@ -168,12 +169,23 @@ impl Numeric {
                 if ordinal_hint || suffixes.len() != 1 {
                     return Err(invalid);
                 }
+                let plain_count =
+                    number.sign() == numerals::Sign::None && number.fraction().is_empty();
                 tail = Some(
-                    if source.strip_suffix_prefix(Inflection::Derivation, first) == Some("")
-                        && number.sign() == numerals::Sign::None
-                        && number.fraction().is_empty()
+                    if plain_count
+                        && source.strip_suffix_prefix(Inflection::Derivation, first) == Some("")
                     {
                         NumericTail::Derivation
+                    } else if let Some(remaining) = plain_count
+                        .then(|| source.strip_suffix_prefix(Inflection::Attributive, first))
+                        .flatten()
+                    {
+                        let target = source.inflected(Inflection::Attributive);
+                        NumericTail::Attributive(if remaining.is_empty() {
+                            None
+                        } else {
+                            Some(TailInflection::select(target, remaining, target)?)
+                        })
                     } else {
                         NumericTail::Nominal(TailInflection::select(source, first, source)?)
                     },
@@ -216,6 +228,12 @@ impl Numeric {
         if let Some(tail) = self.tail {
             match tail {
                 NumericTail::Derivation => spoken.inflect(Inflection::Derivation),
+                NumericTail::Attributive(nominal) => {
+                    spoken.inflect(Inflection::Attributive);
+                    if let Some(nominal) = nominal {
+                        nominal.apply(&mut spoken);
+                    }
+                }
                 NumericTail::Nominal(nominal) => nominal.apply(&mut spoken),
             }
         }

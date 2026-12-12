@@ -188,6 +188,12 @@ A plain count takes the same single derivation on its own reading:
 qualifies, so `-5'lik`, `1,5'luk` and the chain `10'luklar` stay failed
 owners, and an ordinal keeps its own suffix family (`40'ıncılık` is not read).
 
+An unsigned whole number also takes `-li`, alone or with nominal suffixes after it:
+`1990'lı yıllarda` -> `bin dokuz yüz doksanlı yıllarda`, `80'li yıllar` ->
+`seksenli yıllar`, `3'lü paket` -> `üçlü paket`, `90'lılardan` -> `doksanlılardan`.
+The suffix must fit the spoken number, so `1990'li`, `-5'li`, `1,5'li` and the
+chain `5'lilik` stay failed owners. Quantities, percentages and dates do not take it.
+
 Numeric ranges keep exact endpoint order and use compact or spaced `-` / `–` plus an
 approved unit or `kişi`, `adet`, `gün`, `yaş` context, or a whole Range hint. Bare `10-15`,
 mathematical subtraction/equations and date/currency ranges are not guessed.
