@@ -6,7 +6,7 @@ WASM binary and its TypeScript declarations.
 
 ## Install
 
-After the first npm release, use `npm install normalizer-tr --registry https://registry.npmjs.org`.
+Install with `npm install normalizer-tr`.
 In an ES module, `import { createNormalizer } from "normalizer-tr"` and call
 `await createNormalizer()`. Node.js 22.12 or later loads the installed binary
 from disk without a network request. CommonJS callers can use `import()`.

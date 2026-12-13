@@ -7,9 +7,22 @@ Platform requirements are in the [README](README.md) and
 
 ## Unreleased
 
-- Prepare the typed ESM npm package for the next shared release. The package
-  ships one prebuilt WASM binary for browser/module-worker and Node.js
-  consumers; the existing Rust and Python APIs are unchanged.
+## 0.10.0 - 2026-12-11
+
+Public Rust and Python API signatures, policy defaults, readings and supported
+platforms are unchanged. Package and build identity becomes `0.10.0`,
+including `normalizer-tr/0.10.0`. Normalized text is unchanged, so cached audio
+and golden outputs from 0.9.0 remain valid.
+
+### Added
+
+- A typed ESM npm package, `normalizer-tr`, ships one prebuilt WASM binary for
+  browsers, module workers and Node.js 22.12 or newer, with the same three
+  policies, diagnostics and original UTF-8 ranges as the Rust core. It is
+  released with the same version as the crate and the Python package. See the
+  [WASM binding guide](bindings/wasm/README.md).
+- A browser playground at <https://erdemtuna.dev/normalizer-tr/> runs the same
+  engine locally in a module worker and compares all three policies.
 
 ## 0.9.0 - 2026-12-10
 
