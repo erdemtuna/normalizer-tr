@@ -12,6 +12,7 @@ from email.message import Message
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
+from urllib.parse import urlsplit
 
 from scripts.common import ROOT, version
 from scripts.release_artifacts import (
@@ -583,7 +584,8 @@ class ReleaseTests(unittest.TestCase):
         def response(url: str, timeout: float) -> io.BytesIO:
             self.assertEqual(timeout, NETWORK_TIMEOUT)
             requested.append(url)
-            if "pypi.org/pypi/" in url:
+            host = urlsplit(url).hostname
+            if host == "pypi.org":
                 if timed_out == "metadata":
                     return TimedOutBody()
                 return io.BytesIO(
@@ -601,11 +603,11 @@ class ReleaseTests(unittest.TestCase):
                 )
             if url == "https://registry/wheel":
                 return TimedOutBody()
-            if "crates.io/api/" in url:
+            if host == "crates.io":
                 return io.BytesIO(
                     json.dumps({"version": {"checksum": core_sha}}).encode("utf-8")
                 )
-            if "static.crates.io/" in url:
+            if host == "static.crates.io":
                 return io.BytesIO(core)
             raise AssertionError(f"unexpected URL: {url}")
 
@@ -625,8 +627,8 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(results["pypi"]["status"], "failed")
         self.assertIn("response read timed out", results["pypi"]["error"])
         self.assertEqual(results["crates"], {"status": "verified", "files": 1})
-        self.assertTrue(any("pypi.org/pypi/" in url for url in requested))
-        self.assertTrue(any("crates.io/api/" in url for url in requested))
+        self.assertIn("pypi.org", {urlsplit(url).hostname for url in requested})
+        self.assertIn("crates.io", {urlsplit(url).hostname for url in requested})
         consume.assert_called_once_with("crates", output / "crates", record)
 
     def test_disk_write_timeout_is_not_disguised_as_network_failure(self) -> None:
