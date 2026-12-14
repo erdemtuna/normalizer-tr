@@ -29,15 +29,13 @@ jobs:
         if: inputs.scan || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         with:
           persist-credentials: false
-      - id: python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         if: inputs.scan || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         with:
           python-version: "3.13"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         if: inputs.scan || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         with:
-          python-version: ${{ steps.python.outputs.python-path }}
           activate-environment: true
           enable-cache: false
       - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d
