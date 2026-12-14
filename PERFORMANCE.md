@@ -160,7 +160,7 @@ Rebuild, reinstall and test the exact wheel with one designated environment
 before sampling; version equality alone cannot detect a stale native module.
 Use the [wheel build command](bindings/python/README.md#development-and-verification)
 with the designated interpreter, install that fresh wheel with
-`& $python -m pip install --force-reinstall --no-deps <wheel-path>`, then run its
+`uv pip install --python $python --reinstall --no-deps <wheel-path>`, then run its
 installed tests from [CONTRIBUTING.md](CONTRIBUTING.md#checks). From clean committed
 source, with that same interpreter:
 
