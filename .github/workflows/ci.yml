@@ -151,7 +151,11 @@ jobs:
           components: clippy
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22"
+          node-version: "22.12.0"
+      - name: Install pinned JavaScript tools
+        run: npm ci --ignore-scripts --no-audit --no-fund --registry https://registry.npmjs.org
+      - name: Check JavaScript, TypeScript and CSS formatting and lint
+        run: npm run lint
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.13"
@@ -163,7 +167,7 @@ jobs:
           node --version
           chrome=$(command -v google-chrome)
           "$chrome" --version
-          python -m scripts.check_wasm --chrome "$chrome" --npm-output target/wasm-npm
+          python -m scripts.check_wasm --chrome "$chrome" --npm-output target/wasm-npm --bundle-output target/wasm-bundle
       - name: Test installed npm tarball in Node, TypeScript and browser bundles
         run: |
           python -m unittest scripts.tests.test_wasm_package
@@ -174,6 +178,8 @@ jobs:
         run: |
           python -m scripts.build_playground
           node bindings/wasm/tests/playground-smoke.mjs target/playground "$(command -v google-chrome)"
+      - name: Type-check the binding and playground JavaScript against the built output
+        run: npm run typecheck
 
   contracts:
     name: Public compatibility and workflow checks

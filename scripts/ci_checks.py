@@ -87,6 +87,20 @@ NARROW_SCOPES = (
         prefixes=("bindings/wasm/playground/", "bindings/wasm/tests/"),
     ),
     PathScope(
+        "JavaScript tooling",
+        frozenset({"browser-wasm"}),
+        files=frozenset(
+            {
+                "package.json",
+                "package-lock.json",
+                "biome.json",
+                "tsconfig.json",
+                "tsconfig.node.json",
+                "tsconfig.worker.json",
+            }
+        ),
+    ),
+    PathScope(
         "Python tool lock",
         frozenset({"windows", "portable-binding"}),
         files=frozenset(

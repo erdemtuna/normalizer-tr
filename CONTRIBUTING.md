@@ -30,6 +30,9 @@ py -3.13 -m venv .venv
 Core/binding development needs no Torch, model files or credentials.
 
 For the browser and Node.js binding, see [WASM development](bindings/wasm/README.md).
+Its hand-written JavaScript, TypeScript and CSS use the pinned Biome and
+TypeScript versions from the root `package.json`; run `npm ci` once, then
+`npm run lint` (or `npm run format` to apply fixes).
 The binding crate remains private; npm packages are released separately.
 
 ## Code layout
@@ -292,7 +295,8 @@ Pushes to `main` and manual runs execute every CI job. A PR skips a job only
 when every path changed since the PR base matches a narrow scope in
 `scripts/ci_checks.py` that excludes that job: presentation files (`assets/`,
 `SECURITY.md`, issue and PR templates) run no job, browser playground and test
-files run only the browser job, and Python tool lock updates run only the
+files and the root JavaScript tooling configuration run only the browser job,
+and Python tool lock updates run only the
 Windows and installed-binding jobs. Any other path, including README, docs and
 the changelog, runs everything. `CI gate` accepts a skipped job only when the
 successful scope job deselected it. Performance evidence instead considers the

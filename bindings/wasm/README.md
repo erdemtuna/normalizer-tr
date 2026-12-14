@@ -103,6 +103,23 @@ only Chromium.
 For a strict CSP, allow `script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'`.
 WASM will not load without `'wasm-unsafe-eval'` under that policy.
 
+### Lint and type-check the JavaScript
+
+The root `package.json` pins Biome and TypeScript for the hand-written binding,
+playground and test sources; no package is published from it.
+
+```powershell
+npm ci
+npm run lint       # Biome formatting, lint and import order; `npm run format` applies formatting
+python -m scripts.check_wasm --bundle-output target/wasm-bundle
+python -m scripts.build_playground
+npm run typecheck  # strict checkJs against js/index.d.mts and the generated declarations
+```
+
+The type-check reads the wasm-bindgen declarations and playground examples from
+those two build outputs, so empty `target/wasm-bundle` and `target/playground`
+before rebuilding.
+
 ## Worker example
 
 ```js
