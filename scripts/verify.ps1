@@ -79,8 +79,8 @@ try {
     if (-not (Test-Path -LiteralPath $audit)) {throw 'Missing local cargo-audit tool; provision it in the isolated target tool directory.'}
     Invoke-Step 'rust-advisories' $audit @('audit','--db',(Join-Path $root 'target\advisory-db'),'--no-fetch','--format','json')
     $auditedTools = Join-Path $OutputDirectory 'python-tools.txt'
-    Invoke-Step 'export-python-tools' 'uv' @('export','--locked','--all-groups','--no-emit-project','--format','requirements-txt','--output-file',$auditedTools)
-    Invoke-Step 'python-advisories' $PythonPath @('-m','pip_audit','--disable-pip','--require-hashes','--requirement',$auditedTools,'--cache-dir',(Join-Path $OutputDirectory 'audit-cache'),'--format','json')
+    Invoke-Step 'locked-python-tools' $PythonPath @('-m','scripts.ci_checks','locked-requirements','--output',$auditedTools)
+    Invoke-Step 'python-advisories' $PythonPath @('-m','pip_audit','--disable-pip','--no-deps','--requirement',$auditedTools,'--cache-dir',(Join-Path $OutputDirectory 'audit-cache'),'--format','json')
     Invoke-Step 'example-current' 'cargo' @('run','--locked','--example','normalize')
     Invoke-Step 'example-coverage' 'cargo' @('run','--locked','--example','general')
     Invoke-Step 'package-core' 'cargo' @('package','-p','normalizer-tr','--locked')

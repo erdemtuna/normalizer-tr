@@ -131,12 +131,23 @@ def read_tool_pins(root: Path = ROOT) -> dict[str, str]:
 
 
 def read_locked_versions(root: Path = ROOT) -> dict[str, str]:
+    """Return every registry package in the universal lock, on any platform."""
     lock = tomllib.loads((root / DEVELOPMENT_LOCK).read_text(encoding="utf-8"))
     return {
         package_name(package["name"]): package["version"]
         for package in lock.get("package", [])
-        if "version" in package
+        if "registry" in package.get("source", {})
     }
+
+
+def write_locked_requirements(output: Path, root: Path = ROOT) -> None:
+    """Write marker-free exact pins so audits cover every platform's packages."""
+    pins = sorted(read_locked_versions(root).items())
+    if not pins:
+        raise RuntimeError("no locked development packages")
+    output.write_text(
+        "".join(f"{name}=={version}\n" for name, version in pins), encoding="utf-8"
+    )
 
 
 def check_locked_pins(pins: Mapping[str, str], root: Path) -> None:
@@ -393,12 +404,14 @@ def main() -> None:
             "scope",
             "pins",
             "tool-version",
+            "locked-requirements",
             "performance-reference",
             "performance-scope",
         ),
     )
     parser.add_argument("--base")
     parser.add_argument("--tool")
+    parser.add_argument("--output", type=Path)
     parser.add_argument("--base-checkout", type=Path)
     args = parser.parse_args()
     if args.action == "gate":
@@ -411,6 +424,10 @@ def main() -> None:
         if not args.tool:
             parser.error("tool-version requires --tool")
         print(tool_version(args.tool))
+    elif args.action == "locked-requirements":
+        if not args.output:
+            parser.error("locked-requirements requires --output")
+        write_locked_requirements(args.output)
     elif args.action == "performance-reference":
         # Lazy: keep the required scope and gate entry points free of the performance stack.
         from .compare_performance import select_reference  # noqa: PLC0415

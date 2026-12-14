@@ -264,7 +264,10 @@ itself by changing `required-version`; `astral-sh/setup-uv` reads it.
 Workflows and `scripts/verify.ps1` consume these pins rather than maintain their
 own versions. The isolated-build maturin pin in `bindings/python/pyproject.toml`
 must still match; `python -m scripts.ci_checks pins` checks that invariant and
-rejects duplicated installer, action or uv version pins and retired lock files. No write-enabled PR repair workflow or automatic merge
+rejects duplicated installer, action or uv version pins and retired lock files.
+Dependabot's uv update does not edit that build manifest, so a maturin update PR
+fails `pins` until it also updates `bindings/python/pyproject.toml`; this keeps
+wheels, sdists and the development environment on one reviewed maturin. No write-enabled PR repair workflow or automatic merge
 policy is used. Native updates can still require maintainer reconciliation if
 upstream platform requirements change.
 
@@ -279,8 +282,8 @@ remove rules. mypy runs in strict mode over the binding, its tests, scripts and
 benchmarks; pytest runs in strict mode and treats warnings as errors. Suppressions
 name a specific code and give a reason.
 
-RustSec and the isolated Python development/build environment are audited on
-dependency/workflow PRs, scheduled maintenance and release builds. Network/tool
+RustSec and every package in the universal `uv.lock` (all platforms and Python
+versions, not only the auditing runner's) are audited on dependency/workflow PRs, scheduled maintenance and release builds. Network/tool
 failures are failures, not clean audits. Core/binding consumers still require
 no Python runtime dependency. There is no automatic dependency merge.
 

@@ -22,6 +22,7 @@ from scripts.ci_checks import (
     require_ci,
     select_jobs,
     tool_version,
+    write_locked_requirements,
 )
 from scripts.common import ROOT
 from scripts.compare_performance import PRE_V2_BASE_SHA, V2_REFERENCE_SHA
@@ -701,7 +702,8 @@ class ToolPinTests(unittest.TestCase):
 
     def write_lock(self, **versions: str) -> None:
         packages = "".join(
-            f'[[package]]\nname = "{name}"\nversion = "{version}"\n\n'
+            f'[[package]]\nname = "{name}"\nversion = "{version}"\n'
+            'source = { registry = "https://pypi.org/simple" }\n\n'
             for name, version in versions.items()
         )
         self.lock.write_text(
@@ -819,6 +821,18 @@ class ToolPinTests(unittest.TestCase):
         self.write_lock(maturin="1.15.0", pytest="9.0.3")
         with self.assertRaisesRegex(RuntimeError, "lock differs"):
             tool_version("pytest", self.root)
+
+    def test_locked_requirements_cover_every_platform_without_markers(self) -> None:
+        self.write_lock(maturin="1.15.0", pytest="9.1.1", **{"pywin32-ctypes": "0.2.3"})
+        output = self.root / "audit.txt"
+        write_locked_requirements(output, self.root)
+        self.assertEqual(
+            output.read_text(),
+            "maturin==1.15.0\npytest==9.1.1\npywin32-ctypes==0.2.3\n",
+        )
+        self.lock.write_text('version = 1\n\n[[package]]\nname = "dev"\n')
+        with self.assertRaisesRegex(RuntimeError, "no locked"):
+            write_locked_requirements(output, self.root)
 
     def test_groups_reject_ranges_markers_conflicts_and_empty_pins(self) -> None:
         for groups in (
