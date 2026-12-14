@@ -99,6 +99,13 @@ def check_size(bundle):
         )
 
 
+def keep_bundle(bundle, output):
+    """Copy the checked bundle, generated declarations included, for static analysis."""
+    if output.exists() and any(output.iterdir()):
+        raise RuntimeError(f"Expected an empty bundle output directory: {output}")
+    shutil.copytree(bundle, output, dirs_exist_ok=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--wasm-bindgen", default="wasm-bindgen")
@@ -107,6 +114,11 @@ def main():
     )
     parser.add_argument(
         "--npm-output", type=Path, help="Pack and test the public npm entry"
+    )
+    parser.add_argument(
+        "--bundle-output",
+        type=Path,
+        help="Keep the checked bundle for type-checking the hand-written JavaScript",
     )
     args = parser.parse_args()
 
@@ -168,6 +180,8 @@ def main():
             entry.write_text('export * from "normalizer-tr";\n', encoding="utf-8")
             test.append(str(entry))
         subprocess.run(test, check=True)
+        if args.bundle_output is not None:
+            keep_bundle(bundle, args.bundle_output.resolve())
 
 
 if __name__ == "__main__":

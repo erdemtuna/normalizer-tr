@@ -9,7 +9,7 @@
   "scripts": {
     "lint": "biome ci",
     "format": "biome format --write",
-    "typecheck": "tsc --project tsconfig.json && tsc --project tsconfig.worker.json"
+    "typecheck": "tsc --project tsconfig.json && tsc --project tsconfig.worker.json && tsc --project tsconfig.node.json"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

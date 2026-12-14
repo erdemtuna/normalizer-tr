@@ -1,0 +1,9 @@
+{
+  // The Node.js entry point reads the WASM file with node:fs.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["es2024"],
+    "types": ["node"]
+  },
+  "files": ["bindings/wasm/js/node.mjs"]
+}
