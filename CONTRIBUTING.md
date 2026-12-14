@@ -180,13 +180,15 @@ cargo test --locked --all-features
 cargo doc --locked --no-deps --all-features
 .\.venv\Scripts\python.exe -m ruff check bindings\python benches scripts
 .\.venv\Scripts\python.exe -m ruff format --check bindings\python benches scripts
-.\.venv\Scripts\python.exe -m mypy bindings\python\python --check-untyped-defs
+.\.venv\Scripts\python.exe -m mypy
+.\.venv\Scripts\python.exe -m mypy.stubtest normalizer_tr._native
 .\.venv\Scripts\python.exe -m unittest discover -s scripts\tests -t .
 .\.venv\Scripts\python.exe -m scripts.ci_checks pins
 ```
 
 Rebuild/reinstall the binding after native/facade changes before running its
-tests. CI also checks default/no-default Rust configurations and installed-wheel
+tests or `stubtest`, which compares the shipped `.pyi` stubs with the compiled
+module. CI also checks default/no-default Rust configurations and installed-wheel
 tests, without models.
 
 The default Rust API check uses the PR base directly. The all-feature check
@@ -278,8 +280,11 @@ wheel license assets with the exact upstream crates. Preserve license bytes and
 label historical inventories as snapshots. Release helper tests reject stale
 asset versions and mismatched notice copies.
 
-`ruff.toml` explicitly preserves the existing lint-rule policy; a Ruff version
-update does not implicitly add or remove rule families.
+The root `pyproject.toml` holds the Ruff, mypy and pytest policy. Ruff selects
+explicit rule families, so a Ruff version update does not implicitly add or
+remove rules. mypy runs in strict mode over the binding, its tests, scripts and
+benchmarks; pytest runs in strict mode and treats warnings as errors. Suppressions
+name a specific code and give a reason.
 
 RustSec and the isolated Python development/build environment are audited on
 dependency/workflow PRs, scheduled maintenance and release builds. Network/tool

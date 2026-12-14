@@ -9,7 +9,8 @@ from .common import ROOT
 
 
 class PlaygroundHandler(SimpleHTTPRequestHandler):
-    extensions_map = {
+    # typeshed declares this as an instance attribute, so a ClassVar override fails mypy.
+    extensions_map = {  # noqa: RUF012 - see comment above
         **SimpleHTTPRequestHandler.extensions_map,
         ".mjs": "text/javascript",
         ".js": "text/javascript",
@@ -17,7 +18,7 @@ class PlaygroundHandler(SimpleHTTPRequestHandler):
     }
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--directory", type=Path, default=ROOT / "target" / "playground"

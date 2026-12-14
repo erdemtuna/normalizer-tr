@@ -6,14 +6,14 @@ import threading
 import time
 from pathlib import Path
 
-import pytest
 import normalizer_tr
+import pytest
 from normalizer_tr import CancellationToken, Hint, NormalizationError, Normalizer
 
 FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures"
 
 
-def test_public_exports_call_defaults_and_record_fields():
+def test_public_exports_call_defaults_and_record_fields() -> None:
     assert set(normalizer_tr.__all__) == {
         "Normalizer",
         "NormalizationError",
@@ -72,7 +72,7 @@ def test_public_exports_call_defaults_and_record_fields():
     assert dataclasses.fields(normalizer_tr.NormalizeResult)[-1].default == ()
 
 
-def test_golden_and_exact_original_ranges():
+def test_golden_and_exact_original_ranges() -> None:
     text = (FIXTURES / "financial-input.txt").read_text(encoding="utf-8").rstrip("\r\n")
     expected = (
         (FIXTURES / "financial-output.txt").read_text(encoding="utf-8").rstrip("\r\n")
@@ -80,7 +80,8 @@ def test_golden_and_exact_original_ranges():
     for policy in ("preserve", "reject"):
         result = Normalizer().normalize(text, ambiguity_policy=policy)
         assert result.normalized_text == expected
-        assert result.complete and result.issues == ()
+        assert result.complete
+        assert result.issues == ()
         assert result.locale == "tr-TR"
         assert [
             (s.kind, s.start_byte, s.end_byte)
@@ -95,14 +96,15 @@ def test_golden_and_exact_original_ranges():
         ]
         assert "".join(s.text for s in result.segments) == expected
         with pytest.raises(dataclasses.FrozenInstanceError):
-            result.complete = False
+            result.complete = False  # type: ignore[misc]  # asserts the runtime freeze
         with pytest.raises(dataclasses.FrozenInstanceError):
-            result.segments[0].text = "changed"
-    assert "torch" not in sys.modules and "huggingface_hub" not in sys.modules
+            result.segments[0].text = "changed"  # type: ignore[misc]  # asserts the runtime freeze
+    assert "torch" not in sys.modules
+    assert "huggingface_hub" not in sys.modules
 
 
 @pytest.mark.parametrize("policy", ["preserve", "reject", "fallback"])
-def test_crlf_and_decomposed_hints_keep_original_coordinates(policy):
+def test_crlf_and_decomposed_hints_keep_original_coordinates(policy: str) -> None:
     normalizer = Normalizer()
     source = "o\u0308\r\n1;\r\n2;\t3"
     result = normalizer.normalize(
@@ -115,7 +117,9 @@ def test_crlf_and_decomposed_hints_keep_original_coordinates(policy):
         ),
     )
     assert result.normalized_text == "o\u0308\r\nbir;\r\niki;\tüç"
-    assert result.complete and not result.issues and not result.fallbacks
+    assert result.complete
+    assert not result.issues
+    assert not result.fallbacks
     assert [
         (s.start_byte, s.end_byte, s.kind, s.rule_id)
         for s in result.segments
@@ -131,7 +135,8 @@ def test_crlf_and_decomposed_hints_keep_original_coordinates(policy):
     for segment in result.segments:
         assert segment.start_byte == cursor
         assert segment.start_byte < segment.end_byte
-        assert segment.start_byte in boundaries and segment.end_byte in boundaries
+        assert segment.start_byte in boundaries
+        assert segment.end_byte in boundaries
         if segment.kind == "verbatim":
             original = encoded[segment.start_byte : segment.end_byte].decode()
             assert segment.text == original
@@ -156,18 +161,19 @@ def test_crlf_and_decomposed_hints_keep_original_coordinates(policy):
     ],
 )
 def test_invalid_original_hints_remain_errors_in_all_policies(
-    policy, source, start, end
-):
+    policy: str, source: str, start: int, end: int
+) -> None:
     with pytest.raises(NormalizationError) as error:
         Normalizer().normalize(
             source, ambiguity_policy=policy, hints=(Hint(start, end, "cardinal"),)
         )
     assert error.value.code == "invalid_hint"
-    assert error.value.issues == () and error.value.limit_kind is None
+    assert error.value.issues == ()
+    assert error.value.limit_kind is None
     assert not hasattr(error.value, "normalized_text")
 
 
-def test_partial_strict_and_unicode():
+def test_partial_strict_and_unicode() -> None:
     normalizer = Normalizer()
     partial = normalizer.normalize("25 TL; 1.234")
     assert not partial.complete
@@ -178,7 +184,7 @@ def test_partial_strict_and_unicode():
     assert error.value.issues == partial.issues
     assert not hasattr(error.value, "normalized_text")
     with pytest.raises(AttributeError):
-        error.value.issues = ()
+        error.value.issues = ()  # type: ignore[misc]  # asserts the read-only property
     text = "ü 4’u\u0308n"
     result = normalizer.normalize(text)
     assert result.normalized_text == "ü dördün"
@@ -191,18 +197,24 @@ def test_partial_strict_and_unicode():
 
 
 @pytest.mark.parametrize("value", [True, False, -1, 1.5, "2", 1 << 80])
-def test_hint_integer_types(value):
+def test_hint_integer_types(value: object) -> None:
     with pytest.raises((TypeError, ValueError)):
-        Hint(value, 3, "digits")
+        Hint(value, 3, "digits")  # type: ignore[arg-type]  # exercises runtime validation
+
+
+@pytest.mark.parametrize("kind", ["Digits", "", None, 1, ["digits"], {"digits": 1}])
+def test_hint_kind_rejects_unknown_values(kind: object) -> None:
+    with pytest.raises(ValueError, match="unsupported hint kind"):
+        Hint(0, 1, kind)  # type: ignore[arg-type]  # exercises runtime validation
 
 
 @pytest.mark.parametrize("deadline", [True, False, 0, -1, 60001, 1.5, "1", 1 << 80])
-def test_deadline_types(deadline):
+def test_deadline_types(deadline: object) -> None:
     with pytest.raises((TypeError, ValueError)):
-        Normalizer().normalize("1", deadline_ms=deadline)
+        Normalizer().normalize("1", deadline_ms=deadline)  # type: ignore[arg-type]  # exercises runtime validation
 
 
-def test_real_errors_and_control():
+def test_real_errors_and_control() -> None:
     n = Normalizer()
     for text, code in [
         ("", "invalid_input"),
@@ -216,7 +228,7 @@ def test_real_errors_and_control():
         if code == "limit_exceeded":
             assert error.value.limit_kind == "input"
     with pytest.raises(TypeError):
-        Normalizer("latest")
+        Normalizer("latest")  # type: ignore[call-arg]  # the constructor takes no version
     with pytest.raises(NormalizationError) as error:
         n.normalize("ü12", hints=[Hint(1, 4, "cardinal")])
     assert error.value.code == "invalid_hint"
@@ -227,16 +239,20 @@ def test_real_errors_and_control():
     assert error.value.code == "cancelled"
     for value in (1, b"1", None):
         with pytest.raises(TypeError):
-            n.normalize(value)
+            n.normalize(value)  # type: ignore[arg-type]  # exercises runtime validation
 
 
 @pytest.mark.parametrize("policy", ["preserve", "reject", "fallback"])
-def test_cancellation_token_reuse_preserves_results_and_shared_state(policy):
+def test_cancellation_token_reuse_preserves_results_and_shared_state(
+    policy: str,
+) -> None:
     normalizer = Normalizer()
     token = CancellationToken()
     expected = normalizer.normalize("ö 25 TL", ambiguity_policy=policy)
     assert expected.normalized_text == "ö yirmi beş Türk lirası"
-    assert expected.complete and not expected.issues and not expected.fallbacks
+    assert expected.complete
+    assert not expected.issues
+    assert not expected.fallbacks
     for _ in range(2):
         assert (
             normalizer.normalize("ö 25 TL", ambiguity_policy=policy, cancellation=token)
@@ -248,9 +264,9 @@ def test_cancellation_token_reuse_preserves_results_and_shared_state(policy):
     assert error.value.code == "cancelled"
 
 
-def test_deadline_is_a_real_monotonic_core_error():
+def test_deadline_is_a_real_monotonic_core_error() -> None:
     n = Normalizer()
-    errors = []
+    errors: list[str] = []
     for _ in range(5):
         try:
             n.normalize("a" + "\u0315\u0300" * 8000, deadline_ms=1)
@@ -259,7 +275,7 @@ def test_deadline_is_a_real_monotonic_core_error():
     assert "cancelled" in errors
 
 
-def test_actual_concurrent_calls_and_other_thread_cancellation():
+def test_actual_concurrent_calls_and_other_thread_cancellation() -> None:
     n = Normalizer()
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
         results = list(pool.map(lambda _: n.normalize("25 TL"), range(100)))
@@ -267,7 +283,7 @@ def test_actual_concurrent_calls_and_other_thread_cancellation():
     token = CancellationToken()
     began = threading.Event()
 
-    def work():
+    def work() -> str:
         began.set()
         for _ in range(10000):
             try:

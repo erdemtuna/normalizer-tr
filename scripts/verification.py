@@ -2,16 +2,29 @@
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import platform
 import shutil
+import socket
+import sys
 import tarfile
 import tomllib
 import zipfile
 from pathlib import Path
+from typing import TYPE_CHECKING, NoReturn
 
-from .common import ROOT, command, policy_contract_fixture, record, sha, version, write
+from .common import (
+    ROOT,
+    JsonObject,
+    command,
+    policy_contract_fixture,
+    record,
+    sha,
+    version,
+    write,
+)
 from .performance_report import (
     VERSION,
     admit_native,
@@ -21,8 +34,19 @@ from .performance_report import (
     load,
 )
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
-def prepare(output):
+COHORTS = ("short", "medium")
+POLICIES = ("preserve", "reject", "fallback")
+MEASURED_CALLS = 10_000
+P95_REGRESSION_LIMIT_NS = 1_000_000
+NS_PER_US = 1000
+NATIVE_REPETITIONS = 3
+CONSUMER_FALLBACKS = 2
+
+
+def prepare(output: Path) -> None:
     release = version(ROOT)
     archive = ROOT / "target" / "package" / f"normalizer-tr-{release}.crate"
     packages = output / "packages"
@@ -72,14 +96,14 @@ def prepare(output):
     )
 
 
-def wheel(output):
+def wheel(output: Path) -> Path:
     candidates = list((output / "packages").glob("normalizer_tr-*.whl"))
     if len(candidates) != 1:
         raise RuntimeError("expected one authoritative wheel")
     return inspect_wheel(candidates[0])
 
 
-def inspect_wheel(path):
+def inspect_wheel(path: Path) -> Path:
     with zipfile.ZipFile(path) as archive:
         names = archive.namelist()
         if any(
@@ -105,11 +129,14 @@ def inspect_wheel(path):
     return path
 
 
-def consume(output):
-    import importlib.util
-    import socket
-    import normalizer_tr
-    import sys
+def _network_disabled(*_args: object, **_kwargs: object) -> NoReturn:
+    raise RuntimeError("network disabled for consumer")
+
+
+def consume(output: Path) -> None:
+    # The wheel is installed only for this stage; other actions run without it.
+    import normalizer_tr  # noqa: PLC0415 - optional until the consumer stage
+    from normalizer_tr import _native  # noqa: PLC0415 - optional until the consumer stage
 
     if (
         importlib.util.find_spec("torch") is not None
@@ -118,13 +145,12 @@ def consume(output):
         raise RuntimeError("fresh binding consumer must not require engine packages")
     if "site-packages" not in normalizer_tr.__file__:
         raise RuntimeError("consumer imported source tree instead of installed wheel")
-    socket.socket = lambda *args, **kwargs: (_ for _ in ()).throw(
-        RuntimeError("network disabled for consumer")
-    )
+    # Poison socket construction for the rest of this consumer process.
+    socket.socket = _network_disabled  # type: ignore[misc, assignment]
     normalizer = normalizer_tr.Normalizer()
     if normalizer.normalize("25 TL").normalized_text != "yirmi beş Türk lirası":
         raise RuntimeError("installed-wheel IO differs")
-    for policy in ("preserve", "reject", "fallback"):
+    for policy in POLICIES:
         for text, expected in (
             ("1 234,50TL", "bin iki yüz otuz dört Türk lirası elli kuruş"),
             ("5°C", "beş derece Santigrat"),
@@ -159,7 +185,7 @@ def consume(output):
         or not fallback.complete
         or fallback.issues
         or not fallback.fallback_used
-        or len(fallback.fallbacks) != 2
+        or len(fallback.fallbacks) != CONSUMER_FALLBACKS
     ):
         raise RuntimeError("installed-wheel fallback IO differs")
     if hasattr(normalizer_tr, "LEGACY_RULESET_ID"):
@@ -168,11 +194,11 @@ def consume(output):
         output / "reports" / "python-consumer.json",
         {
             "normalizer_id": normalizer.normalizer_id,
-            "native_sha256": sha(Path(normalizer_tr._native.__file__)),
+            "native_sha256": sha(Path(_native.__file__)),
             "python": platform.python_version(),
             "implementation": platform.python_implementation(),
             "executable": str(Path(sys.executable).resolve()),
-            "native_path": str(Path(normalizer_tr._native.__file__).resolve()),
+            "native_path": str(Path(_native.__file__).resolve()),
             "build_version": normalizer_tr.BUILD_VERSION,
             "import_path": str(Path(normalizer_tr.__file__).resolve()),
             "network_used": False,
@@ -181,17 +207,13 @@ def consume(output):
     )
 
 
-def validate_policy_contract_measurement(value):
+def validate_policy_contract_measurement(value: JsonObject) -> None:
     cases, _ = policy_contract_fixture()
-    keys = {
-        f"{cohort}:{policy}"
-        for cohort in ("short", "medium")
-        for policy in ("preserve", "reject", "fallback")
-    }
+    keys = {f"{cohort}:{policy}" for cohort in COHORTS for policy in POLICIES}
     classes = {
         f"{cohort}:{case['class']}:{policy}"
-        for cohort in ("short", "medium")
-        for policy in ("preserve", "reject", "fallback")
+        for cohort in COHORTS
+        for policy in POLICIES
         for case in cases
     }
     if value.get("input_cases") != cases:
@@ -199,7 +221,7 @@ def validate_policy_contract_measurement(value):
             "policy-contract measurement inputs differ from reviewed fixture"
         )
     if set(value.get("cohorts", {})) != keys or any(
-        cohort["count"] != 10000 for cohort in value["cohorts"].values()
+        cohort["count"] != MEASURED_CALLS for cohort in value["cohorts"].values()
     ):
         raise RuntimeError(
             "policy-contract measurement cohorts are missing or undersampled"
@@ -213,20 +235,20 @@ def validate_policy_contract_measurement(value):
             for name, row in value["per_class_policy"].items()
             if name.startswith(cohort + ":") and name.endswith(":" + policy)
         )
-        if count != 10000:
+        if count != MEASURED_CALLS:
             raise RuntimeError(
                 "policy-contract measurement class counts differ from cohort"
             )
 
 
-def finalize(output):
+def finalize(output: Path) -> None:
     stages = json.loads((output / "stages.json").read_text(encoding="utf-8-sig"))
     if any(stage["status"] != "passed" for stage in stages):
         raise RuntimeError("failed stage cannot become a successful verification")
     head = command("git", "rev-parse", "HEAD")
     if command("git", "status", "--porcelain"):
         raise RuntimeError("final source revision is not clean")
-    native = []
+    native: list[JsonObject] = []
     for path in sorted((output / "reports").glob("rust-*.json")):
         value = load(path)
         admitted = admit_native(value)
@@ -235,7 +257,8 @@ def finalize(output):
                 "native sampler source revision differs from clean source"
             )
         if any(
-            cohort["count"] < 10000 or cohort["p95_ns"] >= 1000000
+            cohort["count"] < MEASURED_CALLS
+            or cohort["p95_ns"] >= P95_REGRESSION_LIMIT_NS
             for cohort in value["cohorts"].values()
         ):
             raise RuntimeError("warm short/medium Rust p95 regression")
@@ -257,7 +280,7 @@ def finalize(output):
                 "supplementary_scaling": value["supplementary_scaling"],
             }
         )
-    if len(native) != 3:
+    if len(native) != NATIVE_REPETITIONS:
         raise RuntimeError("expected three measured native repetitions")
     package = output / "core" / f"normalizer-tr-{version()}"
     vcs = json.loads((package / ".cargo_vcs_info.json").read_text(encoding="utf-8"))
@@ -340,7 +363,7 @@ def finalize(output):
     ]
     for index, row in enumerate(native, 1):
         lines.append(
-            f"  repetition{index}: short {row['cohorts']['short']['p95_ns'] / 1000:g}us; medium {row['cohorts']['medium']['p95_ns'] / 1000:g}us"
+            f"  repetition{index}: short {row['cohorts']['short']['p95_ns'] / NS_PER_US:g}us; medium {row['cohorts']['medium']['p95_ns'] / NS_PER_US:g}us"
         )
     lines += [
         "No all-input/cold/Python/audio1ms claim.",
@@ -350,7 +373,9 @@ def finalize(output):
         stream.write("\n".join(lines) + "\n")
 
 
-def validate_python_identity(report, installed, head):
+def validate_python_identity(
+    report: JsonObject, installed: JsonObject, head: str
+) -> None:
     identity = report["identity"]
     for key in (
         "normalizer_id",
@@ -368,14 +393,18 @@ def validate_python_identity(report, installed, head):
         raise RuntimeError("Python latency source/tooling revision differs")
 
 
-def main():
+def main() -> None:
+    actions: dict[str, Callable[[Path], object]] = {
+        "prepare": prepare,
+        "wheel": wheel,
+        "consume": consume,
+        "finalize": finalize,
+    }
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=("prepare", "wheel", "consume", "finalize"))
+    parser.add_argument("action", choices=tuple(actions))
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
-    {"prepare": prepare, "wheel": wheel, "consume": consume, "finalize": finalize}[
-        args.action
-    ](args.output)
+    actions[args.action](args.output)
 
 
 if __name__ == "__main__":

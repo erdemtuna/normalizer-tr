@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from scripts.common import JsonObject
 from scripts.performance_report import (
     admit_native,
     admit_python,
@@ -16,42 +17,41 @@ from scripts.performance_report import (
 )
 from scripts.tests.performance_fixtures import (
     ReportTestCase,
-    full_inventory,
     python_report,
     result,
 )
 from scripts.verification import validate_python_identity
 
 
+def bounds(start: int, end: int, *, python: bool) -> JsonObject:
+    return (
+        {"start_byte": start, "end_byte": end}
+        if python
+        else {"range": {"start": start, "end": end}}
+    )
+
+
 class ReportAdmissionTests(ReportTestCase):
-    def test_output_endpoints_cannot_split_utf8_scalars_in_either_schema(self):
+    def test_output_endpoints_cannot_split_utf8_scalars_in_either_schema(self) -> None:
         for python in (False, True):
-
-            def bounds(start, end):
-                return (
-                    {"start_byte": start, "end_byte": end}
-                    if python
-                    else {"range": {"start": start, "end": end}}
-                )
-
             issue = {
-                **bounds(0, 1),
+                **bounds(0, 1, python=python),
                 "category": "ambiguous" if python else "Ambiguous",
                 "explanation": "split",
             }
             for kind in ("segments", "issues", "fallbacks", "unresolved"):
-                value = result("ö", python)
+                value = result("ö", python=python)
                 record = value["result"]
                 if kind == "segments":
                     record["segments"] = [
                         {
-                            **bounds(0, 1),
+                            **bounds(0, 1, python=python),
                             "kind": "verbatim" if python else "Verbatim",
                             "text": "ö",
                             "rule_id": "text.verbatim",
                         },
                         {
-                            **bounds(1, 2),
+                            **bounds(1, 2, python=python),
                             "kind": "verbatim" if python else "Verbatim",
                             "text": "",
                             "rule_id": "text.verbatim",
@@ -63,7 +63,7 @@ class ReportAdmissionTests(ReportTestCase):
                 elif kind == "fallbacks":
                     record["fallbacks"] = [
                         {
-                            **bounds(1, 2),
+                            **bounds(1, 2, python=python),
                             "attempted_class": "symbol" if python else "Symbol",
                             "reason": "unhandled_symbol"
                             if python
@@ -88,13 +88,15 @@ class ReportAdmissionTests(ReportTestCase):
                     self.subTest(python=python, kind=kind),
                     self.assertRaisesRegex(RuntimeError, "UTF-8 scalar"),
                 ):
-                    validate_outcome(value, "ö", "outcome", python)
+                    validate_outcome(value, "ö", "outcome", python=python)
 
-    def test_valid_multibyte_and_decomposed_output_endpoints_remain_valid(self):
+    def test_valid_multibyte_and_decomposed_output_endpoints_remain_valid(self) -> None:
         for python in (False, True):
             for text in ("ö", "o\u0308", "ö 1\r\n"):
                 with self.subTest(python=python, text=text):
-                    validate_outcome(result(text, python), text, "valid", python)
+                    validate_outcome(
+                        result(text, python=python), text, "valid", python=python
+                    )
             bounds = (
                 {"start_byte": 0, "end_byte": 3}
                 if python
@@ -115,7 +117,7 @@ class ReportAdmissionTests(ReportTestCase):
                 if python
                 else {"error": "Unresolved", "issues": [issue]}
             )
-            validate_outcome(value, "o\u0308", "valid", python)
+            validate_outcome(value, "o\u0308", "valid", python=python)
         fingerprint = {
             "text": "ö",
             "options": {
@@ -137,7 +139,7 @@ class ReportAdmissionTests(ReportTestCase):
             fingerprint, "intentional-invalid-python-input-hint", python=True
         )
 
-    def test_only_clock_overhead_can_have_zero_quantiles(self):
+    def test_only_clock_overhead_can_have_zero_quantiles(self) -> None:
         value = self.report()
         value["clock_overhead"]["p50_ns"] = 0
         admit_native(value)
@@ -145,7 +147,7 @@ class ReportAdmissionTests(ReportTestCase):
         with self.assertRaises(RuntimeError):
             admit_native(value)
 
-    def test_mixed_native_identity_is_not_accepted(self):
+    def test_mixed_native_identity_is_not_accepted(self) -> None:
         value = self.report()
         value["reviewed_recognition_scaling"]["scaling"][0]["outcome"]["result"][
             "normalizer_id"
@@ -153,14 +155,16 @@ class ReportAdmissionTests(ReportTestCase):
         with self.assertRaisesRegex(RuntimeError, "identity mismatch"):
             admit_native(value)
 
-    def test_native_and_python_methods_are_separate(self):
+    def test_native_and_python_methods_are_separate(self) -> None:
         self.assertEqual(len(admit_native(self.report()).scaling), 1)
         value = python_report(self.catalog)
         self.assertIs(admit_python(value), value)
         with self.assertRaisesRegex(RuntimeError, "wrong report kind"):
             admit_python(self.report())
 
-    def test_python_missing_snapshot_shared_coverage_and_stale_reports_fail(self):
+    def test_python_missing_snapshot_shared_coverage_and_stale_reports_fail(
+        self,
+    ) -> None:
         for change in (
             "version",
             "kind",
@@ -201,10 +205,10 @@ class ReportAdmissionTests(ReportTestCase):
             with self.subTest(change=change), self.assertRaises(RuntimeError):
                 admit_python(value)
 
-    def test_outcome_fields_ranges_and_derived_values_are_required(self):
+    def test_outcome_fields_ranges_and_derived_values_are_required(self) -> None:
         for python in (False, True):
             for field in ("complete", "fallback_used", "segments", "normalized_text"):
-                value = result("word", python)
+                value = result("word", python=python)
                 if field in ("complete", "fallback_used"):
                     value["result"][field] = not value["result"][field]
                 elif field == "segments":
@@ -217,19 +221,19 @@ class ReportAdmissionTests(ReportTestCase):
                     self.subTest(python=python, field=field),
                     self.assertRaises(RuntimeError),
                 ):
-                    validate_outcome(value, "word", "outcome", python)
+                    validate_outcome(value, "word", "outcome", python=python)
             for value in (
                 {},
                 {"result": {}},
-                {**result("word", python), "error": "InvalidInput"},
+                {**result("word", python=python), "error": "InvalidInput"},
             ):
                 with (
                     self.subTest(python=python, value=value),
                     self.assertRaises(RuntimeError),
                 ):
-                    validate_outcome(value, "word", "outcome", python)
+                    validate_outcome(value, "word", "outcome", python=python)
 
-    def test_error_envelopes_cannot_hide_control_or_limit_failures(self):
+    def test_error_envelopes_cannot_hide_control_or_limit_failures(self) -> None:
         validate_outcome(
             {"error": "LimitExceeded", "limit": "Candidates"}, "word", "error"
         )
@@ -250,17 +254,17 @@ class ReportAdmissionTests(ReportTestCase):
             ("invalid_hint", [], "input"),
             ("limit_exceeded", [], None),
         ):
-            value = {
+            envelope: JsonObject = {
                 "error": code,
                 "message": "failure",
                 "issues": issues,
                 "limit_kind": limit,
             }
             with self.subTest(code=code), self.assertRaises(RuntimeError):
-                validate_outcome(value, "word", "error", True)
+                validate_outcome(envelope, "word", "error", python=True)
 
-    def test_intentional_invalid_hints_are_recorded_not_repaired(self):
-        value = {
+    def test_intentional_invalid_hints_are_recorded_not_repaired(self) -> None:
+        value: JsonObject = {
             "text": "1\r\n1",
             "options": {
                 "ambiguity_policy": "Preserve",
@@ -274,7 +278,7 @@ class ReportAdmissionTests(ReportTestCase):
         with self.assertRaises(RuntimeError):
             validate_input(value, "input")
 
-    def test_installed_identity_matches_consumer_and_revision(self):
+    def test_installed_identity_matches_consumer_and_revision(self) -> None:
         value = python_report(self.catalog)
         identity = value["identity"]
         identity["source_sha"] = identity["tooling_sha"] = "head"
@@ -297,7 +301,7 @@ class ReportAdmissionTests(ReportTestCase):
             with self.subTest(key=key), self.assertRaisesRegex(RuntimeError, "differs"):
                 validate_python_identity(changed, installed, "head")
 
-    def test_json_duplicate_keys_and_nonfinite_numbers_fail(self):
+    def test_json_duplicate_keys_and_nonfinite_numbers_fail(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "report.json"
             for value in (
@@ -310,7 +314,7 @@ class ReportAdmissionTests(ReportTestCase):
                 with self.subTest(value=value), self.assertRaises(RuntimeError):
                     load(path)
 
-    def test_native_inventory_mutation_cannot_hide_shared_omission(self):
+    def test_native_inventory_mutation_cannot_hide_shared_omission(self) -> None:
         value = self.report()
         value["workload_inventory"]["native"] = []
         value["reviewed_recognition_scaling"]["scaling"] = []
@@ -319,8 +323,8 @@ class ReportAdmissionTests(ReportTestCase):
 
 
 class InventoryTests(unittest.TestCase):
-    def test_reconciled_inventory_is_exact_not_observed_count(self):
-        value, keys = full_inventory()
+    def test_reconciled_inventory_is_exact_not_observed_count(self) -> None:
+        value, keys = inventory()
         self.assertEqual(len(keys), 625)
         sizes = {
             suite: sum(key[0] == suite for key in keys)

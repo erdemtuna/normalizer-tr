@@ -7,6 +7,15 @@ Platform requirements are in the [README](README.md) and
 
 ## Unreleased
 
+### Python typing and development tooling
+
+- Mark the native `CancellationToken` and `NativeNormalizer` stubs `@final` and
+  declare the native module's `__all__`, matching the compiled extension; CI now
+  verifies the shipped stubs with `mypy.stubtest` on CPython 3.11, 3.13 and 3.14.
+- Development checks run mypy in strict mode across the binding, its tests,
+  scripts and benchmarks, a broader explicit Ruff rule set, and strict pytest
+  with warnings as errors. Configuration moves to the root `pyproject.toml`.
+
 ## 0.10.0 - 2026-12-11
 
 Public Rust and Python API signatures, policy defaults, readings and supported

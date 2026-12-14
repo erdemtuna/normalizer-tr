@@ -25,7 +25,7 @@ PRESETS = (
 SITE_FILES = ("index.html", "styles.css", "playground.mjs", "worker.mjs")
 
 
-def build_site(binder, target_dir, output):
+def build_site(binder: str, target_dir: Path, output: Path) -> None:
     output.mkdir(parents=True, exist_ok=True)
     if any(output.iterdir()):
         raise RuntimeError(f"Expected an empty playground output directory: {output}")
@@ -53,7 +53,7 @@ def build_site(binder, target_dir, output):
         )
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--wasm-bindgen", default="wasm-bindgen")
     parser.add_argument("--output", type=Path, default=ROOT / "target" / "playground")

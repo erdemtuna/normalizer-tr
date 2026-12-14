@@ -6,10 +6,14 @@ import os
 import shutil
 import subprocess
 import tomllib
+from collections.abc import Iterable, Sequence
 from pathlib import Path
+from typing import TypeAlias, TypedDict
 
 from .common import (
     ROOT,
+    JsonObject,
+    append_step_summary,
     check_source_revisions,
     policy_contract_fixture,
     source_revisions,
@@ -18,16 +22,33 @@ from .common import (
 
 POLICIES = {"preserve", "reject", "fallback"}
 
+ProbeKey: TypeAlias = tuple[str, str]
 
-def semantic_outcome(outcome):
-    value = json.loads(json.dumps(outcome))
+
+class ProbeRow(TypedDict):
+    id: str
+    policy: str
+    outcome: JsonObject
+
+
+class ContractChange(TypedDict):
+    id: str
+    policy: str
+    before: JsonObject
+    after: JsonObject
+
+
+def semantic_outcome(outcome: JsonObject) -> JsonObject:
+    value: JsonObject = json.loads(json.dumps(outcome))
     if "result" in value:
         value["result"].pop("normalizer_id", None)
     return value
 
 
-def index_rows(rows, case_ids=None):
-    indexed = {}
+def index_rows(
+    rows: Iterable[ProbeRow], case_ids: Iterable[str] | None = None
+) -> dict[ProbeKey, JsonObject]:
+    indexed: dict[ProbeKey, JsonObject] = {}
     for row in rows:
         key = (row["id"], row["policy"])
         if key in indexed or key[1] not in POLICIES:
@@ -45,7 +66,11 @@ def index_rows(rows, case_ids=None):
     return indexed
 
 
-def compare(base, head, case_ids=None):
+def compare(
+    base: Iterable[ProbeRow],
+    head: Iterable[ProbeRow],
+    case_ids: Iterable[str] | None = None,
+) -> list[ContractChange]:
     case_ids = None if case_ids is None else set(case_ids)
     before, after = index_rows(base, case_ids), index_rows(head, case_ids)
     if before.keys() != after.keys():
@@ -57,11 +82,14 @@ def compare(base, head, case_ids=None):
     ]
 
 
-def inputs(base, head):
-    cases, seen = [], set()
+def inputs(base: Path, head: Path) -> list[JsonObject]:
+    cases: list[JsonObject] = []
+    seen: set[str] = set()
     for origin, root in (("base", base), ("head", head)):
         for case in policy_contract_fixture(root)[0]:
-            payload = {key: case[key] for key in ("id", "text", "hint") if key in case}
+            payload: JsonObject = {
+                key: case[key] for key in ("id", "text", "hint") if key in case
+            }
             fingerprint = json.dumps(payload, sort_keys=True)
             if fingerprint not in seen:
                 seen.add(fingerprint)
@@ -80,7 +108,7 @@ def inputs(base, head):
     return cases
 
 
-def probe(root, directory, cases):
+def probe(root: Path, directory: Path, cases: Sequence[JsonObject]) -> list[ProbeRow]:
     directory.mkdir()
     manifest = directory / "Cargo.toml"
     dependency = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))[
@@ -132,13 +160,13 @@ def probe(root, directory, cases):
         stdout=subprocess.PIPE,
         check=True,
     )
-    rows = json.loads(completed.stdout)
+    rows: list[ProbeRow] = json.loads(completed.stdout)
     index_rows(rows, {case["id"] for case in cases})
     write(directory / "outcomes.json", rows)
     return rows
 
 
-def run_comparison(base, head, output):
+def run_comparison(base: Path, head: Path, output: Path) -> list[ContractChange]:
     revisions = source_revisions(base, head, ROOT)
     output.mkdir()
     cases = inputs(base, head)
@@ -165,28 +193,26 @@ def run_comparison(base, head, output):
     if changes:
         summary += "\n| Case | Policy | Changed fields |\n|---|---|---|\n"
         for row in changes:
-            before, after = row["before"], row["after"]
+            old, new = row["before"], row["after"]
             fields = [
                 key
-                for key in sorted(before.keys() | after.keys())
-                if before.get(key) != after.get(key)
+                for key in sorted(old.keys() | new.keys())
+                if old.get(key) != new.get(key)
             ]
-            if "result" in fields and "result" in before and "result" in after:
+            if "result" in fields and "result" in old and "result" in new:
                 fields = [
                     f"result.{key}"
-                    for key in sorted(before["result"].keys() | after["result"].keys())
-                    if before["result"].get(key) != after["result"].get(key)
+                    for key in sorted(old["result"].keys() | new["result"].keys())
+                    if old["result"].get(key) != new["result"].get(key)
                 ]
             summary += f"| {row['id']} | {row['policy']} | {', '.join(fields)} |\n"
     (output / "summary.md").write_text(summary, encoding="utf-8")
-    if os.environ.get("GITHUB_STEP_SUMMARY"):
-        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:
-            stream.write(summary)
+    append_step_summary(summary)
     print(summary)
     return changes
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--base", required=True, type=Path)
     parser.add_argument("--head", type=Path, default=ROOT)

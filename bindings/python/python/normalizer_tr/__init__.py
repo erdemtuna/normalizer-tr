@@ -1,27 +1,28 @@
 """Immutable typed Python facade; normalization executes the actual Rust core."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal, Sequence
+from typing import Literal, get_args
 
 from ._native import (
-    NORMALIZER_ID,
     BUILD_VERSION,
+    NORMALIZER_ID,
     CancellationToken,
     NativeNormalizationError,
     NativeNormalizer,
 )
 
 __all__ = [
-    "Normalizer",
-    "NormalizationError",
+    "BUILD_VERSION",
+    "NORMALIZER_ID",
+    "CancellationToken",
+    "FallbackDiagnostic",
     "Hint",
     "Issue",
-    "Segment",
+    "NormalizationError",
     "NormalizeResult",
-    "FallbackDiagnostic",
-    "CancellationToken",
-    "NORMALIZER_ID",
-    "BUILD_VERSION",
+    "Normalizer",
+    "Segment",
 ]
 
 HintKind = Literal[
@@ -35,9 +36,13 @@ HintKind = Literal[
     "telephone",
     "electronic",
 ]
+_HINT_KINDS: tuple[str, ...] = get_args(HintKind)
+_AMBIGUITY_POLICIES = ("preserve", "reject", "fallback")
+_MAX_NATIVE_INTEGER = (1 << 63) - 1
+_MAX_DEADLINE_MS = 60_000
 
 
-def _integer(value: int, name: str, maximum: int = (1 << 63) - 1) -> None:
+def _integer(value: object, name: str, maximum: int = _MAX_NATIVE_INTEGER) -> None:
     if not isinstance(value, int) or isinstance(value, bool):
         raise TypeError(f"{name} must be an integer, not bool")
     if not 0 <= value <= maximum:
@@ -53,17 +58,7 @@ class Hint:
     def __post_init__(self) -> None:
         _integer(self.start_byte, "start_byte")
         _integer(self.end_byte, "end_byte")
-        if self.kind not in (
-            "cardinal",
-            "digits",
-            "date",
-            "time",
-            "ordinal",
-            "roman",
-            "range",
-            "telephone",
-            "electronic",
-        ):
+        if self.kind not in _HINT_KINDS:
             raise ValueError("unsupported hint kind")
 
 
@@ -174,7 +169,7 @@ class Normalizer:
             raise NormalizationError(
                 "invalid_input", "input contains invalid Unicode"
             ) from None
-        if ambiguity_policy not in ("preserve", "reject", "fallback"):
+        if ambiguity_policy not in _AMBIGUITY_POLICIES:
             raise ValueError("ambiguity_policy must be preserve, reject or fallback")
         if not isinstance(hints, Sequence):
             raise TypeError("hints must be a sequence of Hint")
@@ -183,7 +178,7 @@ class Normalizer:
         if cancellation is not None and not isinstance(cancellation, CancellationToken):
             raise TypeError("cancellation must be CancellationToken or None")
         if deadline_ms is not None:
-            _integer(deadline_ms, "deadline_ms", 60_000)
+            _integer(deadline_ms, "deadline_ms", _MAX_DEADLINE_MS)
             if deadline_ms == 0:
                 raise ValueError("deadline_ms must be between 1 and 60000")
         try:
