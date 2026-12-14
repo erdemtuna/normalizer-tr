@@ -78,8 +78,9 @@ try {
     $audit = Join-Path $root 'target\audit-tool\bin\cargo-audit.exe'
     if (-not (Test-Path -LiteralPath $audit)) {throw 'Missing local cargo-audit tool; provision it in the isolated target tool directory.'}
     Invoke-Step 'rust-advisories' $audit @('audit','--db',(Join-Path $root 'target\advisory-db'),'--no-fetch','--format','json')
-    $site = Join-Path (Split-Path (Split-Path $PythonPath -Parent) -Parent) 'Lib\site-packages'
-    Invoke-Step 'python-advisories' $PythonPath @('-m','pip_audit','--path',$site,'--cache-dir',(Join-Path $OutputDirectory 'audit-cache'),'--format','json')
+    $auditedTools = Join-Path $OutputDirectory 'python-tools.txt'
+    Invoke-Step 'locked-python-tools' $PythonPath @('-m','scripts.ci_checks','locked-requirements','--output',$auditedTools)
+    Invoke-Step 'python-advisories' $PythonPath @('-m','pip_audit','--disable-pip','--no-deps','--requirement',$auditedTools,'--cache-dir',(Join-Path $OutputDirectory 'audit-cache'),'--format','json')
     Invoke-Step 'example-current' 'cargo' @('run','--locked','--example','normalize')
     Invoke-Step 'example-coverage' 'cargo' @('run','--locked','--example','general')
     Invoke-Step 'package-core' 'cargo' @('package','-p','normalizer-tr','--locked')
@@ -96,13 +97,15 @@ try {
     Invoke-Step 'build-sdist' $PythonPath @('-m','maturin','sdist','--manifest-path','bindings\python\Cargo.toml','--out',(Join-Path $OutputDirectory 'packages'))
     $sdist = (Get-ChildItem (Join-Path $OutputDirectory 'packages') -Filter '*.tar.gz').FullName
     Invoke-Step 'inspect-sdist' $PythonPath @('-c','import sys; from pathlib import Path; from scripts.release_artifacts import inspect_python; print(inspect_python(Path(sys.argv[1])))',$sdist)
-    Invoke-Step 'build-sdist-consumer' $PythonPath @('-m','pip','wheel','--no-index','--no-deps','--no-build-isolation',$sdist,'--wheel-dir',(Join-Path $OutputDirectory 'sdist-wheels'))
+    Invoke-Step 'build-sdist-consumer' 'uv' @('build','--wheel','--offline','--no-build-isolation','--python',$PythonPath,'--out-dir',(Join-Path $OutputDirectory 'sdist-wheels'),$sdist)
     Invoke-Step 'fresh-python-env' $PythonPath @('-m','venv',(Join-Path $OutputDirectory 'py'))
     $consumerPython = Join-Path $OutputDirectory 'py\Scripts\python.exe'
     $wheel = (Get-ChildItem (Join-Path $OutputDirectory 'packages') -Filter '*.whl').FullName
     Invoke-Step 'install-wheel' $consumerPython @('-m','pip','install','--no-deps',$wheel)
-    Invoke-Step 'install-test-tool' $consumerPython @('-m','pip','install','--constraint','bindings\python\requirements-dev.txt','pytest','mypy')
-    Invoke-Step 'installed-test-tool-pins' $consumerPython @('-m','scripts.ci_checks','installed','--tools','pytest','mypy')
+    $consumerTools = Join-Path $OutputDirectory 'consumer-tools.txt'
+    Invoke-Step 'export-test-tools' 'uv' @('export','--locked','--no-default-groups','--group','test','--group','typecheck','--no-emit-project','--format','requirements-txt','--output-file',$consumerTools)
+    Invoke-Step 'install-test-tool' $consumerPython @('-m','pip','install','--require-hashes','--no-deps','--requirement',$consumerTools)
+    Invoke-Step 'installed-test-tool-check' $consumerPython @('-m','pip','check')
     # stubtest reports success for a submodule it cannot import, so import first.
     Invoke-Step 'installed-native-module' $consumerPython @('-c','import normalizer_tr._native')
     Invoke-Step 'installed-type-stubs' $consumerPython @('-m','mypy.stubtest','normalizer_tr._native')

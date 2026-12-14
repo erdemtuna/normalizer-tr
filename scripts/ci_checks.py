@@ -8,7 +8,6 @@ import subprocess
 import tomllib
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
-from importlib import metadata
 from pathlib import Path
 from typing import Any
 
@@ -20,19 +19,25 @@ DEPENDENCY_FILES = {
     "rust-toolchain.toml",
     "bindings/python/Cargo.toml",
     "bindings/python/pyproject.toml",
-    "bindings/python/requirements-dev.in",
-    "bindings/python/requirements-dev.txt",
-    "bindings/python/constraints.lock",
     "bindings/wasm/Cargo.toml",
+    "pyproject.toml",
+    "uv.lock",
     ".github/dependabot.yml",
 }
-PORTABILITY_PACKAGES = {
-    "colorama",
-    "pywin32-ctypes",
-    "secretstorage",
-    "importlib-metadata",
-    "backports-tarfile",
-}
+DEVELOPMENT_PROJECT = "pyproject.toml"
+DEVELOPMENT_LOCK = "uv.lock"
+BINDING_PROJECT = "bindings/python/pyproject.toml"
+RETIRED_TOOL_FILES = (
+    "bindings/python/constraints.lock",
+    "bindings/python/requirements-dev.in",
+    "bindings/python/requirements-dev.txt",
+)
+EXACT_PIN = re.compile(r"([A-Za-z0-9][A-Za-z0-9_.-]*)==([A-Za-z0-9][A-Za-z0-9.!+_-]*)")
+# `tool==1.2` installer pins and `tool@1.2` runner pins such as `uvx ruff@0.17.6`.
+INSTALLER_PIN = re.compile(r"\b([A-Za-z0-9_-]+)(?:==|@)v?[0-9][0-9.]*\b")
+SETUP_UV_USE = re.compile(r"\buses:\s*['\"]?astral-sh/setup-uv@")
+SETUP_UV_VERSION = re.compile(r"(?<![\w-])version\s*:")
+STEP_START = re.compile(r"^\s*-\s")
 PERFORMANCE_FILES = {
     "Cargo.toml",
     "Cargo.lock",
@@ -89,14 +94,9 @@ NARROW_SCOPES = (
         prefixes=("bindings/wasm/playground/", "bindings/wasm/tests/"),
     ),
     PathScope(
-        "Python tool lock",
+        "Python development environment",
         frozenset({"windows", "portable-binding"}),
-        files=frozenset(
-            {
-                "bindings/python/requirements-dev.in",
-                "bindings/python/requirements-dev.txt",
-            }
-        ),
+        files=frozenset({DEVELOPMENT_PROJECT, DEVELOPMENT_LOCK}),
     ),
 )
 
@@ -111,88 +111,63 @@ def append_to_file_from_env(variable: str, text: str) -> None:
         stream.write(text)
 
 
-def read_requirements(path: Path, *, source: bool = False) -> dict[str, str | None]:
-    """Read exact pins; only `source` inputs may leave portability packages unpinned."""
-    requirements: dict[str, str | None] = {}
-    for number, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-        line = raw.partition("#")[0].strip()
-        if not line:
+def read_tool_pins(root: Path = ROOT) -> dict[str, str]:
+    """Return the exact direct tool pins declared by the development dependency groups."""
+    project = tomllib.loads((root / DEVELOPMENT_PROJECT).read_text(encoding="utf-8"))
+    pins: dict[str, str] = {}
+    for group, entries in project.get("dependency-groups", {}).items():
+        for entry in entries:
+            if isinstance(entry, dict) and entry.keys() == {"include-group"}:
+                continue
+            match = EXACT_PIN.fullmatch(entry) if isinstance(entry, str) else None
+            if not match:
+                raise RuntimeError(f"{group}: expected an exact tool pin: {entry!r}")
+            name, version = package_name(match[1]), match[2]
+            if pins.setdefault(name, version) != version:
+                raise RuntimeError(f"conflicting tool pins: {name}")
+    if not pins:
+        raise RuntimeError("no development tool pins")
+    return pins
+
+
+def read_locked_versions(root: Path = ROOT) -> dict[str, str]:
+    """Return every registry package in the universal lock, on any platform."""
+    lock = tomllib.loads((root / DEVELOPMENT_LOCK).read_text(encoding="utf-8"))
+    versions: dict[str, str] = {}
+    for package in lock.get("package", []):
+        if "registry" not in package.get("source", {}):
             continue
-        match = re.fullmatch(
-            r"([A-Za-z0-9][A-Za-z0-9_.-]*)(?:==([A-Za-z0-9][A-Za-z0-9.!+_-]*))?",
-            line,
-        )
-        if not match:
-            raise RuntimeError(f"{path}:{number}: expected an exact package pin")
-        name = package_name(match[1])
-        version = match[2]
-        if name in requirements:
-            raise RuntimeError(f"{path}:{number}: duplicate package: {name}")
-        if version is None and not (source and name in PORTABILITY_PACKAGES):
-            raise RuntimeError(f"{path}:{number}: missing exact pin: {name}")
-        requirements[name] = version
-    if not requirements:
-        raise RuntimeError(f"empty tool requirements: {path}")
-    return requirements
+        name = package_name(package["name"])
+        # A forked resolution would otherwise drop one version from pin checks and audits.
+        if versions.setdefault(name, package["version"]) != package["version"]:
+            raise RuntimeError(f"multiple locked versions are unsupported: {name}")
+    return versions
+
+
+def write_locked_requirements(output: Path, root: Path = ROOT) -> None:
+    """Write marker-free exact pins so audits cover every platform's packages."""
+    pins = sorted(read_locked_versions(root).items())
+    if not pins:
+        raise RuntimeError("no locked development packages")
+    output.write_text(
+        "".join(f"{name}=={version}\n" for name, version in pins), encoding="utf-8"
+    )
+
+
+def check_locked_pins(pins: Mapping[str, str], root: Path) -> None:
+    locked = read_locked_versions(root)
+    for name, version in pins.items():
+        if locked.get(name) != version:
+            raise RuntimeError(f"development lock differs: {name}")
 
 
 def tool_version(name: str, root: Path = ROOT) -> str:
-    source = read_requirements(
-        root / "bindings/python/requirements-dev.in", source=True
-    )
+    pins = read_tool_pins(root)
     name = package_name(name)
-    pin = source.get(name)
-    if not pin:
+    if name not in pins:
         raise RuntimeError(f"no direct tool pin: {name}")
-    pins = read_requirements(root / "bindings/python/requirements-dev.txt")
-    if pins.get(name) != pin:
-        raise RuntimeError(f"development lock differs: {name}")
-    return pin
-
-
-def check_installed_tools(
-    tools: Iterable[str] | None = None, root: Path = ROOT
-) -> None:
-    # Lazy: the CI scope job runs this module on a bare Python without packaging.
-    from packaging.requirements import Requirement  # noqa: PLC0415 - bare CI Python
-    from packaging.version import Version  # noqa: PLC0415 - bare CI Python
-
-    source = read_requirements(
-        root / "bindings/python/requirements-dev.in", source=True
-    )
-    pins = read_requirements(root / "bindings/python/requirements-dev.txt")
-    roots = list(source) if tools is None else [package_name(name) for name in tools]
-    if not roots or any(name not in source for name in roots):
-        raise RuntimeError(f"unknown or empty tool selection: {roots}")
-    installed = {
-        package_name(dist.metadata["Name"]): dist for dist in metadata.distributions()
-    }
-    pending: list[tuple[str, set[str]]] = [(name, set()) for name in roots]
-    visited: dict[str, set[str]] = {}
-    while pending:
-        name, extras = pending.pop()
-        if name in visited and extras <= visited[name]:
-            continue
-        extras = visited.get(name, set()) | extras
-        visited[name] = extras
-        pin = pins.get(name)
-        if pin is None or name not in installed:
-            raise RuntimeError(f"tool dependency is not installed and pinned: {name}")
-        dist = installed[name]
-        if Version(dist.version) != Version(pin):
-            raise RuntimeError(f"installed tool dependency differs from lock: {name}")
-        for raw in dist.requires or []:
-            requirement = Requirement(raw)
-            if requirement.marker and not any(
-                requirement.marker.evaluate({"extra": extra}) for extra in extras | {""}
-            ):
-                continue
-            dependency = package_name(requirement.name)
-            if dependency not in installed or not requirement.specifier.contains(
-                installed[dependency].version, prereleases=True
-            ):
-                raise RuntimeError(f"unsatisfied tool dependency: {name}: {raw}")
-            pending.append((dependency, set(requirement.extras)))
+    check_locked_pins({name: pins[name]}, root)
+    return pins[name]
 
 
 def dependency_changes(paths: Iterable[str]) -> bool:
@@ -358,44 +333,70 @@ def require_ci(needs: Mapping[str, Mapping[str, Any]]) -> None:
 
 
 def check_tool_pins(root: Path = ROOT) -> None:
-    if (root / "bindings/python/constraints.lock").exists():
-        raise RuntimeError("retired constraints file remains")
-    requirements = read_requirements(
-        root / "bindings/python/requirements-dev.in", source=True
-    )
-    constraints = read_requirements(root / "bindings/python/requirements-dev.txt")
-    for name, version in requirements.items():
-        if name not in constraints or (
-            version is not None and constraints[name] != version
-        ):
-            raise RuntimeError(f"development lock differs: {name}")
-    build = tomllib.loads(
-        (root / "bindings/python/pyproject.toml").read_text(encoding="utf-8")
-    )["build-system"]["requires"]
+    for retired in RETIRED_TOOL_FILES:
+        if (root / retired).exists():
+            raise RuntimeError(f"retired tool lock remains: {retired}")
+    pins = read_tool_pins(root)
+    check_locked_pins(pins, root)
+    build = tomllib.loads((root / BINDING_PROJECT).read_text(encoding="utf-8"))[
+        "build-system"
+    ]["requires"]
     maturin = [
         requirement
         for requirement in build
         if package_name(requirement.partition("==")[0]) == "maturin"
     ]
-    if maturin != [f"maturin=={requirements.get('maturin')}"]:
+    if maturin != [f"maturin=={pins.get('maturin')}"]:
         raise RuntimeError("build-system pins a different maturin")
-    for workflow in (root / ".github/workflows").glob("*.yml"):
-        text = workflow.read_text(encoding="utf-8")
-        for name, _version in re.findall(r"\b([A-Za-z0-9_-]+)==([0-9.]+)", text):
-            if package_name(name) in requirements:
-                raise RuntimeError(f"{workflow.name} duplicates a tool pin: {name}")
+    pinned_tools = {*pins, "uv"}
+    for consumer in tool_consumers(root):
+        text = consumer.read_text(encoding="utf-8")
+        for name in INSTALLER_PIN.findall(text):
+            if package_name(name) in pinned_tools:
+                raise RuntimeError(f"{consumer.name} duplicates a tool pin: {name}")
         if re.search(r'maturin-version:\s*["\']?[0-9]', text):
-            raise RuntimeError(f"{workflow.name} duplicates the maturin action pin")
-        if "constraints.lock" in text:
-            raise RuntimeError(f"{workflow.name} references the retired constraints")
+            raise RuntimeError(f"{consumer.name} duplicates the maturin action pin")
+        if any(map(SETUP_UV_VERSION.search, setup_uv_steps(text))):
+            raise RuntimeError(f"{consumer.name} duplicates the uv required-version")
+        if any(Path(retired).name in text for retired in RETIRED_TOOL_FILES):
+            raise RuntimeError(f"{consumer.name} references a retired tool lock")
+
+
+def tool_consumers(root: Path) -> list[Path]:
+    """Workflow, composite-action and local scripts that install development tools."""
+    github = root / ".github"
+    consumers = [
+        *github.glob("workflows/*.y*ml"),
+        *github.glob("actions/**/action.y*ml"),
+    ]
     verification = root / "scripts/verify.ps1"
     if verification.exists():
-        text = verification.read_text(encoding="utf-8")
-        if "constraints.lock" in text or any(
-            package_name(name) in requirements
-            for name in re.findall(r"\b([A-Za-z0-9_-]+)==[0-9.]+", text)
+        consumers.append(verification)
+    return sorted(consumers)
+
+
+def setup_uv_steps(workflow: str) -> list[str]:
+    """Return the text of each workflow step that uses astral-sh/setup-uv."""
+    lines = workflow.splitlines()
+    steps = []
+    for number, line in enumerate(lines):
+        if not SETUP_UV_USE.search(line):
+            continue
+        start = number
+        while start > 0 and not STEP_START.match(lines[start]):
+            start -= 1
+        step_indent = indentation(lines[start])
+        end = number + 1
+        while end < len(lines) and (
+            not lines[end].strip() or indentation(lines[end]) > step_indent
         ):
-            raise RuntimeError("verify.ps1 duplicates or uses retired tool pins")
+            end += 1
+        steps.append("\n".join(lines[start:end]))
+    return steps
+
+
+def indentation(line: str) -> int:
+    return len(line) - len(line.lstrip(" "))
 
 
 def main() -> None:
@@ -407,14 +408,14 @@ def main() -> None:
             "scope",
             "pins",
             "tool-version",
-            "installed",
+            "locked-requirements",
             "performance-reference",
             "performance-scope",
         ),
     )
     parser.add_argument("--base")
     parser.add_argument("--tool")
-    parser.add_argument("--tools", nargs="+")
+    parser.add_argument("--output", type=Path)
     parser.add_argument("--base-checkout", type=Path)
     args = parser.parse_args()
     if args.action == "gate":
@@ -427,8 +428,10 @@ def main() -> None:
         if not args.tool:
             parser.error("tool-version requires --tool")
         print(tool_version(args.tool))
-    elif args.action == "installed":
-        check_installed_tools(args.tools)
+    elif args.action == "locked-requirements":
+        if not args.output:
+            parser.error("locked-requirements requires --output")
+        write_locked_requirements(args.output)
     elif args.action == "performance-reference":
         # Lazy: keep the required scope and gate entry points free of the performance stack.
         from .compare_performance import select_reference  # noqa: PLC0415

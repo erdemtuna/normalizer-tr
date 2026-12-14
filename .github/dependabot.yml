@@ -7,13 +7,15 @@ updates:
     groups:
       rust-dependencies:
         update-types: [minor, patch]
-  - package-ecosystem: pip
-    directory: /bindings/python
+  - package-ecosystem: uv
+    directory: /
     schedule:
       interval: weekly
     groups:
       python-tools:
         update-types: [minor, patch]
+        # maturin also pins the binding build manifest; keep its manual edit isolated.
+        exclude-patterns: [maturin]
   - package-ecosystem: github-actions
     directory: /
     schedule:

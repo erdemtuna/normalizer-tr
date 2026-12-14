@@ -13,6 +13,9 @@ on:
 permissions:
   contents: read
 
+env:
+  UV_PYTHON_DOWNLOADS: never
+
 jobs:
   audit:
     name: Rust and Python dependency advisories
@@ -30,22 +33,24 @@ jobs:
         if: inputs.scan || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         with:
           python-version: "3.13"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: inputs.scan || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        with:
+          activate-environment: true
+          enable-cache: false
       - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d
         if: inputs.scan || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         with:
           toolchain: "1.99.0"
-      - name: Audit locked Rust and isolated Python tools
+      - name: Audit locked Rust crates and the universal Python tool lock
         if: inputs.scan || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |
           mkdir -p reports
           cargo install cargo-audit --version 0.22.2 --locked --root "$RUNNER_TEMP/audit-tool"
           "$RUNNER_TEMP/audit-tool/bin/cargo-audit" audit --json > reports/rust-advisories.json
-          python -m venv "$RUNNER_TEMP/audit-python"
-          "$RUNNER_TEMP/audit-python/bin/python" -m pip install -r bindings/python/requirements-dev.txt
-          "$RUNNER_TEMP/audit-python/bin/python" -m pip check
-          "$RUNNER_TEMP/audit-python/bin/python" -m scripts.ci_checks installed
-          SITE=$("$RUNNER_TEMP/audit-python/bin/python" -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
-          "$RUNNER_TEMP/audit-python/bin/python" -m pip_audit --path "$SITE" --format json > reports/python-advisories.json
+          uv sync --locked --no-default-groups --group audit
+          python -m scripts.ci_checks locked-requirements --output "$RUNNER_TEMP/python-tools.txt"
+          python -m pip_audit --disable-pip --no-deps --requirement "$RUNNER_TEMP/python-tools.txt" --format json > reports/python-advisories.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always() && (inputs.scan || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         with:
