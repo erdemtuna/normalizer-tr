@@ -167,3 +167,4 @@ for changed readings, diagnostics and exhaustive Rust enum matches.
 with [third party notices](https://github.com/erdemtuna/normalizer-tr/blob/main/THIRD_PARTY_NOTICES.md).
 
 Thanks to [@canberk7](https://github.com/canberk7) for his contribution to fallback support.
+
