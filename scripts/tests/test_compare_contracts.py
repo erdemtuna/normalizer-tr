@@ -8,10 +8,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts.common import ROOT
-from scripts.compare_contracts import compare, run_comparison
+from scripts.compare_contracts import ProbeRow, compare, run_comparison
 
 
-def rows():
+def rows() -> list[ProbeRow]:
     return [
         {
             "id": "quantity",
@@ -31,14 +31,14 @@ def rows():
 
 
 class ComparisonTests(unittest.TestCase):
-    def test_identity_is_provenance_not_changed_behavior(self):
+    def test_identity_is_provenance_not_changed_behavior(self) -> None:
         before = rows()
         after = copy.deepcopy(before)
         after[0]["outcome"]["result"]["normalizer_id"] = "normalizer-tr/0.8.0"
         self.assertEqual(compare(before, after), [])
         self.assertIn("normalizer_id", before[0]["outcome"]["result"])
 
-    def test_text_range_and_diagnostic_changes_are_visible(self):
+    def test_text_range_and_diagnostic_changes_are_visible(self) -> None:
         for field, value in (
             ("normalized_text", "different"),
             ("segments", [{"range": {"start": 0, "end": 3}}]),
@@ -53,12 +53,12 @@ class ComparisonTests(unittest.TestCase):
                 self.assertEqual(change[0]["policy"], "preserve")
                 self.assertEqual(change[0]["after"]["result"][field], value)
 
-    def test_structured_errors_are_compared(self):
+    def test_structured_errors_are_compared(self) -> None:
         after = rows()
         after[1]["outcome"] = {"error": "LimitExceeded", "limit": "Candidates"}
         self.assertEqual(compare(rows(), after)[0]["after"], after[1]["outcome"])
 
-    def test_missing_duplicate_or_unknown_policies_fail(self):
+    def test_missing_duplicate_or_unknown_policies_fail(self) -> None:
         for broken in ([], rows()[:2], rows() + rows()[:1]):
             with self.subTest(rows=broken), self.assertRaises(RuntimeError):
                 compare(rows(), broken)
@@ -72,7 +72,7 @@ class ComparisonTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "same cases"):
             compare(rows(), broken)
 
-    def test_requested_coverage_rejects_shared_omissions_and_extra_cases(self):
+    def test_requested_coverage_rejects_shared_omissions_and_extra_cases(self) -> None:
         with self.assertRaisesRegex(RuntimeError, "coverage differs"):
             compare(rows(), rows(), {"quantity", "omitted"})
         with self.assertRaisesRegex(RuntimeError, "coverage differs"):
@@ -85,7 +85,7 @@ class ComparisonTests(unittest.TestCase):
 
 
 class ComparisonSourceTests(unittest.TestCase):
-    def test_entry_revisions_are_recorded_and_checked_before_success(self):
+    def test_entry_revisions_are_recorded_and_checked_before_success(self) -> None:
         base, head = Path("base"), Path("head")
         revisions = {base: "base-A", head: "head-A", ROOT: "tooling-A"}
         with tempfile.TemporaryDirectory() as directory:
@@ -114,7 +114,7 @@ class ComparisonSourceTests(unittest.TestCase):
                 },
             )
 
-    def test_source_drift_prevents_success_report(self):
+    def test_source_drift_prevents_success_report(self) -> None:
         base, head = Path("base"), Path("head")
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "report"
@@ -140,7 +140,7 @@ class ComparisonSourceTests(unittest.TestCase):
             self.assertFalse((output / "comparison.json").exists())
             self.assertFalse((output / "summary.md").exists())
 
-    def test_dirty_sources_fail_before_probing_or_creating_output(self):
+    def test_dirty_sources_fail_before_probing_or_creating_output(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "report"
             with (
@@ -157,7 +157,9 @@ class ComparisonSourceTests(unittest.TestCase):
             probe.assert_not_called()
             self.assertFalse(output.exists())
 
-    def test_mutually_incomplete_probes_cannot_report_full_requested_coverage(self):
+    def test_mutually_incomplete_probes_cannot_report_full_requested_coverage(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "report"
             with (

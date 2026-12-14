@@ -5,15 +5,18 @@ import hashlib
 import unittest
 from unittest.mock import patch
 
-from scripts.common import ROOT
+from scripts.common import ROOT, JsonObject
 from scripts.performance_report import (
     NATIVE_METHOD,
-    inventory as full_inventory,
+    WorkloadKey,
     prepared_inputs,
     python_counts,
 )
+from scripts.performance_report import (
+    inventory as full_inventory,
+)
 
-CASES = [
+CASES: list[JsonObject] = [
     {"id": "short-case", "text": "text", "class": "quantity", "cohort": "short"},
     {
         "id": "medium-case",
@@ -22,10 +25,12 @@ CASES = [
         "cohort": "medium",
     },
 ]
-CONTRACT = [{"id": "example", "text": "text", "class": "quantity", "expected": "text"}]
+CONTRACT: list[JsonObject] = [
+    {"id": "example", "text": "text", "class": "quantity", "expected": "text"}
+]
 
 
-def timing(value=100, count=10000):
+def timing(value: int = 100, count: int = 10000) -> JsonObject:
     return {
         "count": count,
         "p50_ns": value,
@@ -35,7 +40,7 @@ def timing(value=100, count=10000):
     }
 
 
-def result(text, python=False):
+def result(text: str, *, python: bool = False) -> JsonObject:
     ranges = (
         {"start_byte": 0, "end_byte": len(text.encode())}
         if python
@@ -62,7 +67,7 @@ def result(text, python=False):
     }
 
 
-def catalog():
+def catalog() -> JsonObject:
     value = copy.deepcopy(full_inventory()[0])
     value["native"] = [
         {
@@ -75,9 +80,11 @@ def catalog():
     return value
 
 
-def section(policies, expanded=False, python=False):
+def section(
+    policies: tuple[str, ...], *, expanded: bool = False, python: bool = False
+) -> JsonObject:
     inputs = prepared_inputs(
-        CONTRACT if expanded else CASES, policies, expanded, python
+        CONTRACT if expanded else CASES, policies, expanded=expanded, python=python
     )
     if not python and not expanded:
         inputs = {
@@ -89,11 +96,11 @@ def section(policies, expanded=False, python=False):
         if expanded
         else {"short", "medium"}
     )
-    counts = python_counts(CONTRACT if expanded else CASES, policies, expanded)
+    counts = python_counts(CONTRACT if expanded else CASES, policies, expanded=expanded)
     return {
         "inputs": inputs,
         "snapshots": {
-            key: result(value["text"], python) for key, value in inputs.items()
+            key: result(value["text"], python=python) for key, value in inputs.items()
         },
         "order": list(inputs),
         "cohorts": {key: timing() for key in cohorts},
@@ -106,7 +113,7 @@ def section(policies, expanded=False, python=False):
     }
 
 
-def report(value=None):
+def report(value: JsonObject | None = None) -> JsonObject:
     value = catalog() if value is None else value
     return {
         **section(("preserve", "reject")),
@@ -123,7 +130,7 @@ def report(value=None):
         "distribution": [{"id": "example", "bytes": 4}],
         "fallback_measurement": section(("fallback",)),
         "expanded_coverage_measurement": {
-            **section(("preserve", "reject", "fallback"), True),
+            **section(("preserve", "reject", "fallback"), expanded=True),
             "scaling": [],
         },
         "large": [],
@@ -157,7 +164,7 @@ def report(value=None):
     }
 
 
-def python_report(value):
+def python_report(value: JsonObject) -> JsonObject:
     return {
         "schema_version": 2,
         "report_kind": "installed-python",
@@ -165,9 +172,8 @@ def python_report(value):
         "workload_inventory": copy.deepcopy(value),
         "methods": copy.deepcopy(value["python"]),
         "identity": {
-            **{
-                key: "sample"
-                for key in (
+            **dict.fromkeys(
+                (
                     "python",
                     "implementation",
                     "executable",
@@ -175,8 +181,9 @@ def python_report(value):
                     "build_version",
                     "source_sha",
                     "tooling_sha",
-                )
-            },
+                ),
+                "sample",
+            ),
             "import_path": "sample/site-packages/normalizer_tr/__init__.py",
             "normalizer_id": "old",
             "native_sha256": "a" * 64,
@@ -189,14 +196,17 @@ def python_report(value):
         "measurement": section(("preserve", "reject"), python=True),
         "fallback_measurement": section(("fallback",), python=True),
         "expanded_coverage_measurement": section(
-            ("preserve", "reject", "fallback"), True, True
+            ("preserve", "reject", "fallback"), expanded=True, python=True
         ),
         "clock_overhead": timing(),
     }
 
 
 class ReportTestCase(unittest.TestCase):
-    def setUp(self):
+    catalog: JsonObject
+    required: set[WorkloadKey]
+
+    def setUp(self) -> None:
         self.catalog = catalog()
         self.required = {("recognition", "phone", 1024, "preserve")}
         for target, kwargs in (
@@ -211,5 +221,5 @@ class ReportTestCase(unittest.TestCase):
             stub.start()
             self.addCleanup(stub.stop)
 
-    def report(self):
+    def report(self) -> JsonObject:
         return report(self.catalog)

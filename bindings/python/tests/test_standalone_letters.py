@@ -1,16 +1,29 @@
+from typing import NamedTuple
+
 import pytest
 from normalizer_tr import (
     CancellationToken,
+    FallbackDiagnostic,
     Hint,
+    Issue,
     NormalizationError,
     Normalizer,
+    NormalizeResult,
 )
 
 POLICIES = ("preserve", "reject", "fallback")
 WRAPPERS = (("'", "'"), ('"', '"'), ("‘", "’"), ("“", "”"))
 
 
-def assert_partition(source, result):
+class InvalidOwnerCase(NamedTuple):
+    source: str
+    expected: str
+    span: tuple[int, int]
+    category: str
+    attempted: str
+
+
+def assert_partition(source: str, result: NormalizeResult) -> None:
     original = source.encode("utf-8")
     cursor = 0
     for segment in result.segments:
@@ -29,11 +42,13 @@ def assert_partition(source, result):
 
 
 @pytest.mark.parametrize("policy", POLICIES)
-def test_primary_symbol_names_and_original_unicode_ranges(policy):
+def test_primary_symbol_names_and_original_unicode_ranges(policy: str) -> None:
     source = "ö I\u0307 ‘S’\tQ W X"
     result = Normalizer().normalize(source, ambiguity_policy=policy)
     assert result.normalized_text == "ö i ‘se’\tkü çift ve iks"
-    assert result.complete and result.issues == result.fallbacks == ()
+    assert result.complete
+    assert not result.issues
+    assert not result.fallbacks
     letters = [
         segment for segment in result.segments if segment.rule_id == "letter.name"
     ]
@@ -50,7 +65,7 @@ def test_primary_symbol_names_and_original_unicode_ranges(policy):
 
 @pytest.mark.parametrize("policy", POLICIES)
 @pytest.mark.parametrize(
-    "source,expected",
+    ("source", "expected"),
     [
         ("“'P' ve 'S' dalgaları”", "“'pe' ve 'se' dalgaları”"),
         ("S Yılmaz; O geldi.", "se Yılmaz; o geldi."),
@@ -71,15 +86,16 @@ def test_primary_symbol_names_and_original_unicode_ranges(policy):
         ("V. yüzyıl", "beşinci yüzyıl"),
     ],
 )
-def test_primary_letter_boundaries(policy, source, expected):
+def test_primary_letter_boundaries(policy: str, source: str, expected: str) -> None:
     result = Normalizer().normalize(source, ambiguity_policy=policy)
     assert result.normalized_text == expected
-    assert result.complete and not result.fallback_used
+    assert result.complete
+    assert not result.fallback_used
     assert_partition(source, result)
 
 
 @pytest.mark.parametrize("policy", POLICIES)
-def test_letter_names_leave_hints_and_whole_owners_intact(policy):
+def test_letter_names_leave_hints_and_whole_owners_intact(policy: str) -> None:
     n = Normalizer()
     result = n.normalize(
         "V yaka", ambiguity_policy=policy, hints=(Hint(0, 1, "roman"),)
@@ -102,7 +118,7 @@ def test_letter_names_leave_hints_and_whole_owners_intact(policy):
 
 
 @pytest.mark.parametrize("policy", POLICIES)
-def test_independent_letter_does_not_hide_invalid_address_field(policy):
+def test_independent_letter_does_not_hide_invalid_address_field(policy: str) -> None:
     source = "adres No: P ve S dalgaları Kat:3 D:4"
     n = Normalizer()
     if policy == "reject":
@@ -116,19 +132,22 @@ def test_independent_letter_does_not_hide_invalid_address_field(policy):
     result = n.normalize(source, ambiguity_policy=policy)
     assert "se dalgaları" in result.normalized_text
     assert result.normalized_text.endswith("kat üç daire dört")
-    records = result.fallbacks if policy == "fallback" else result.issues
+    records: tuple[Issue | FallbackDiagnostic, ...] = (
+        result.fallbacks if policy == "fallback" else result.issues
+    )
     assert len(records) == 1
     assert (records[0].start_byte, records[0].end_byte) == (6, 11)
     assert result.complete == (policy == "fallback")
     letters = [
         segment for segment in result.segments if segment.rule_id == "letter.name"
     ]
-    assert len(letters) == 1 and letters[0].text == "se"
+    assert len(letters) == 1
+    assert letters[0].text == "se"
     assert_partition(source, result)
 
 
 @pytest.mark.parametrize("policy", POLICIES)
-def test_singleton_amplification_does_not_become_preservation(policy):
+def test_singleton_amplification_does_not_become_preservation(policy: str) -> None:
     n = Normalizer()
     for source, limit in [
         (" ".join(["S"] * 4097), "candidates"),
@@ -146,16 +165,18 @@ def test_singleton_amplification_does_not_become_preservation(policy):
 
 
 @pytest.mark.parametrize("policy", POLICIES)
-@pytest.mark.parametrize("opening,closing", WRAPPERS)
-@pytest.mark.parametrize("leading", ("", " ", "\t", "\r\n"))
-@pytest.mark.parametrize("trailing", ("", " ", "\t", "\r\n"))
+@pytest.mark.parametrize(("opening", "closing"), WRAPPERS)
+@pytest.mark.parametrize("leading", ["", " ", "\t", "\r\n"])
+@pytest.mark.parametrize("trailing", ["", " ", "\t", "\r\n"])
 def test_certified_quote_edges_preserve_interior_whitespace(
-    policy, opening, closing, leading, trailing
-):
+    policy: str, opening: str, closing: str, leading: str, trailing: str
+) -> None:
     source = f"{opening}{leading}P ve S{trailing}{closing}"
     result = Normalizer().normalize(source, ambiguity_policy=policy)
     assert result.normalized_text == f"{opening}{leading}pe ve se{trailing}{closing}"
-    assert result.complete and result.issues == result.fallbacks == ()
+    assert result.complete
+    assert not result.issues
+    assert not result.fallbacks
     letters = [
         segment for segment in result.segments if segment.rule_id == "letter.name"
     ]
@@ -170,21 +191,28 @@ def test_certified_quote_edges_preserve_interior_whitespace(
 
 @pytest.mark.parametrize("policy", POLICIES)
 @pytest.mark.parametrize(
-    "outer,inner",
+    ("outer", "inner"),
     [(outer, inner) for outer in WRAPPERS for inner in WRAPPERS if outer != inner],
 )
-@pytest.mark.parametrize("letter,name", (("S", "se"), ("I\u0307", "i")))
+@pytest.mark.parametrize(("letter", "name"), [("S", "se"), ("I\u0307", "i")])
 def test_distinct_nested_quotes_own_only_the_original_grapheme(
-    policy, outer, inner, letter, name
-):
+    policy: str,
+    outer: tuple[str, str],
+    inner: tuple[str, str],
+    letter: str,
+    name: str,
+) -> None:
     source = f"{outer[0]}{inner[0]}{letter}{inner[1]}{outer[1]}"
     result = Normalizer().normalize(source, ambiguity_policy=policy)
     assert result.normalized_text == f"{outer[0]}{inner[0]}{name}{inner[1]}{outer[1]}"
-    assert result.complete and result.issues == result.fallbacks == ()
+    assert result.complete
+    assert not result.issues
+    assert not result.fallbacks
     letters = [
         segment for segment in result.segments if segment.rule_id == "letter.name"
     ]
-    assert len(letters) == 1 and letters[0].kind == "symbol"
+    assert len(letters) == 1
+    assert letters[0].kind == "symbol"
     start = len((outer[0] + inner[0]).encode("utf-8"))
     assert (letters[0].start_byte, letters[0].end_byte) == (
         start,
@@ -195,39 +223,54 @@ def test_distinct_nested_quotes_own_only_the_original_grapheme(
 
 @pytest.mark.parametrize("policy", POLICIES)
 @pytest.mark.parametrize(
-    "source,expected,kind,start,end",
+    ("source", "expected", "kind", "span"),
     [
-        ("' SGK'ya'", "' se ge kaya'", "abbreviation", 2, 8),
-        ("' 25 TL'", "' yirmi beş Türk lirası'", "money", 2, 7),
-        ("' V. yüzyıl'", "' beşinci yüzyıl'", "roman", 2, 4),
-        ("‘'S@ornek.com'’", "‘'S et ornek nokta kom'’", "electronic", 4, 15),
+        ("' SGK'ya'", "' se ge kaya'", "abbreviation", (2, 8)),
+        ("' 25 TL'", "' yirmi beş Türk lirası'", "money", (2, 7)),
+        ("' V. yüzyıl'", "' beşinci yüzyıl'", "roman", (2, 4)),
+        ("‘'S@ornek.com'’", "‘'S et ornek nokta kom'’", "electronic", (4, 15)),
     ],
 )
 def test_shared_quote_boundaries_preserve_stronger_primary_readers(
-    policy, source, expected, kind, start, end
-):
+    policy: str, source: str, expected: str, kind: str, span: tuple[int, int]
+) -> None:
     result = Normalizer().normalize(source, ambiguity_policy=policy)
     assert result.normalized_text == expected
-    assert result.complete and result.issues == result.fallbacks == ()
+    assert result.complete
+    assert not result.issues
+    assert not result.fallbacks
     assert result.segments[1].kind == kind
-    assert (result.segments[1].start_byte, result.segments[1].end_byte) == (start, end)
+    assert (result.segments[1].start_byte, result.segments[1].end_byte) == span
     assert not any(segment.rule_id == "letter.name" for segment in result.segments)
     assert_partition(source, result)
 
 
 @pytest.mark.parametrize("policy", POLICIES)
 @pytest.mark.parametrize(
-    "source,expected,start,end,category,attempted",
+    "case",
     [
-        ("' S123'", "' se bir iki üç'", 2, 6, "protected_identifier", "identifier"),
-        ("' 01 V'", "' sıfır bir volt'", 2, 6, "invalid_expression", "quantity"),
-        ("' SGK'a'", "' se ge ke kesme a'", 2, 7, "invalid_expression", "abbreviation"),
+        InvalidOwnerCase(
+            "' S123'", "' se bir iki üç'", (2, 6), "protected_identifier", "identifier"
+        ),
+        InvalidOwnerCase(
+            "' 01 V'", "' sıfır bir volt'", (2, 6), "invalid_expression", "quantity"
+        ),
+        InvalidOwnerCase(
+            "' SGK'a'",
+            "' se ge ke kesme a'",
+            (2, 7),
+            "invalid_expression",
+            "abbreviation",
+        ),
     ],
+    ids=lambda case: case.source,
 )
 def test_certified_closing_quote_is_not_an_invalid_owner_suffix(
-    policy, source, expected, start, end, category, attempted
-):
+    policy: str, case: InvalidOwnerCase
+) -> None:
+    source, expected, span, category, attempted = case
     n = Normalizer()
+    records: tuple[Issue | FallbackDiagnostic, ...]
     if policy == "reject":
         with pytest.raises(NormalizationError) as captured:
             n.normalize(source, ambiguity_policy=policy)
@@ -240,29 +283,33 @@ def test_certified_closing_quote_is_not_an_invalid_owner_suffix(
         records = result.fallbacks if policy == "fallback" else result.issues
         assert_partition(source, result)
     assert len(records) == 1
-    assert (records[0].start_byte, records[0].end_byte) == (start, end)
-    if policy == "fallback":
-        assert records[0].attempted_class == attempted
-        assert records[0].original_category == category
-        assert records[0].strategy == "literal"
+    record = records[0]
+    assert (record.start_byte, record.end_byte) == span
+    assert isinstance(record, FallbackDiagnostic) == (policy == "fallback")
+    if isinstance(record, FallbackDiagnostic):
+        assert record.attempted_class == attempted
+        assert record.original_category == category
+        assert record.strategy == "literal"
     else:
-        assert records[0].category == category
+        assert record.category == category
 
 
 @pytest.mark.parametrize("policy", POLICIES)
 @pytest.mark.parametrize(
-    "source,expected,ranges",
+    ("source", "expected", "ranges"),
     [
         ("“S ; ' P ve S'", "“S ; ' pe ve S'", [(9, 10)]),
         ("“P ; S”", "“pe ; se”", [(3, 4), (7, 8)]),
     ],
 )
 def test_quote_context_cannot_be_inferred_from_semicolon_concatenation(
-    policy, source, expected, ranges
-):
+    policy: str, source: str, expected: str, ranges: list[tuple[int, int]]
+) -> None:
     result = Normalizer().normalize(source, ambiguity_policy=policy)
     assert result.normalized_text == expected
-    assert result.complete and result.issues == result.fallbacks == ()
+    assert result.complete
+    assert not result.issues
+    assert not result.fallbacks
     letters = [
         segment for segment in result.segments if segment.rule_id == "letter.name"
     ]

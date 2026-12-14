@@ -1,14 +1,25 @@
-from typing import Sequence
+from collections.abc import Sequence
+from typing import final
+
+__all__ = [
+    "BUILD_VERSION",
+    "NORMALIZER_ID",
+    "CancellationToken",
+    "NativeNormalizationError",
+    "NativeNormalizer",
+]
 
 NORMALIZER_ID: str
 BUILD_VERSION: str
 
 class NativeNormalizationError(Exception): ...
 
+@final
 class CancellationToken:
     def __init__(self) -> None: ...
     def cancel(self) -> None: ...
 
+@final
 class NativeNormalizer:
     @property
     def normalizer_id(self) -> str: ...

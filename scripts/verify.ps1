@@ -72,7 +72,7 @@ try {
     Invoke-Step 'docs-serde' 'cargo' @('doc','--locked','--no-deps','--all-features')
     Invoke-Step 'ruff' $PythonPath @('-m','ruff','check','bindings\python','benches','scripts')
     Invoke-Step 'python-format' $PythonPath @('-m','ruff','format','--check','bindings\python','benches','scripts')
-    Invoke-Step 'typing' $PythonPath @('-m','mypy','bindings\python\python','--check-untyped-defs')
+    Invoke-Step 'typing' $PythonPath @('-m','mypy')
     Invoke-Step 'verification-machinery' $PythonPath @('-m','unittest','discover','-s','scripts\tests','-t','.')
     Invoke-Step 'development-tool-pins' $PythonPath @('-m','scripts.ci_checks','pins')
     $audit = Join-Path $root 'target\audit-tool\bin\cargo-audit.exe'
@@ -101,8 +101,11 @@ try {
     $consumerPython = Join-Path $OutputDirectory 'py\Scripts\python.exe'
     $wheel = (Get-ChildItem (Join-Path $OutputDirectory 'packages') -Filter '*.whl').FullName
     Invoke-Step 'install-wheel' $consumerPython @('-m','pip','install','--no-deps',$wheel)
-    Invoke-Step 'install-test-tool' $consumerPython @('-m','pip','install','--constraint','bindings\python\requirements-dev.txt','pytest')
-    Invoke-Step 'installed-test-tool-pins' $consumerPython @('-m','scripts.ci_checks','installed','--tools','pytest')
+    Invoke-Step 'install-test-tool' $consumerPython @('-m','pip','install','--constraint','bindings\python\requirements-dev.txt','pytest','mypy')
+    Invoke-Step 'installed-test-tool-pins' $consumerPython @('-m','scripts.ci_checks','installed','--tools','pytest','mypy')
+    # stubtest reports success for a submodule it cannot import, so import first.
+    Invoke-Step 'installed-native-module' $consumerPython @('-c','import normalizer_tr._native')
+    Invoke-Step 'installed-type-stubs' $consumerPython @('-m','mypy.stubtest','normalizer_tr._native')
     Invoke-Step 'installed-python-tests' $consumerPython @('-m','pytest','bindings\python\tests','-q')
     Invoke-Step 'python-independent-consumer' $consumerPython @('-m','scripts.verification','consume',$OutputDirectory)
     foreach ($repeat in 1..3) {

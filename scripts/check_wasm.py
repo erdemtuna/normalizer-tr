@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import tomllib
 from pathlib import Path
+from typing import Any
 
 from .common import ROOT, policy_contract_fixture, write
 from .compare_contracts import probe
@@ -24,7 +25,7 @@ RUNTIME_FILES = (
 )
 
 
-def build_bundle(binder, target_dir, bundle):
+def build_bundle(binder: str, target_dir: Path, bundle: Path) -> None:
     lock = tomllib.loads((ROOT / "Cargo.lock").read_text(encoding="utf-8"))
     (version,) = [
         package["version"]
@@ -70,8 +71,8 @@ def build_bundle(binder, target_dir, bundle):
         shutil.copyfile(BINDING / "js" / name, bundle / name)
 
 
-def check_size(bundle):
-    rows = []
+def check_size(bundle: Path) -> None:
+    rows: list[tuple[str, int, int]] = []
     for name in RUNTIME_FILES:
         content = (bundle / name).read_bytes()
         rows.append((name, len(content), len(gzip.compress(content, compresslevel=9))))
@@ -99,19 +100,19 @@ def check_size(bundle):
         )
 
 
-def require_empty_output(output):
+def require_empty_output(output: Path) -> None:
     """Reject a bundle output that could mix stale files with the checked bundle."""
     if output.exists() and (not output.is_dir() or any(output.iterdir())):
         raise RuntimeError(f"Expected an empty bundle output directory: {output}")
 
 
-def keep_bundle(bundle, output):
+def keep_bundle(bundle: Path, output: Path) -> None:
     """Copy the checked bundle, generated declarations included, for static analysis."""
     require_empty_output(output)
     shutil.copytree(bundle, output, dirs_exist_ok=True)
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--wasm-bindgen", default="wasm-bindgen")
     parser.add_argument(
@@ -126,7 +127,7 @@ def main():
         help="Keep the checked bundle for type-checking the hand-written JavaScript",
     )
     args = parser.parse_args()
-    bundle_output = None
+    bundle_output: Path | None = None
     if args.bundle_output is not None:
         bundle_output = args.bundle_output.resolve()
         # Fail before the slow build rather than after every check has passed.
@@ -140,7 +141,7 @@ def main():
         build_bundle(args.wasm_bindgen, target_dir, bundle)
         check_size(bundle)
         catalog, _ = policy_contract_fixture()
-        cases = [
+        cases: list[dict[str, Any]] = [
             {key: case[key] for key in ("id", "text", "hint") if key in case}
             for case in catalog
         ]
@@ -169,7 +170,8 @@ def main():
             str(args.chrome.resolve()) if args.chrome is not None else "",
         ]
         if args.npm_output is not None:
-            from .wasm_package import REGISTRY, npm, pack
+            # Lazy: wasm_package imports this module at load time.
+            from .wasm_package import REGISTRY, npm, pack  # noqa: PLC0415 - import cycle
 
             archive = pack(args.wasm_bindgen, args.npm_output.resolve(), bundle)
             consumer = work / "npm-consumer"

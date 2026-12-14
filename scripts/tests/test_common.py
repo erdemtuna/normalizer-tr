@@ -16,7 +16,9 @@ from scripts.common import (
 
 
 class CommonTests(unittest.TestCase):
-    def test_policy_fixture_groups_preserve_order_and_fail_on_invalid_inputs(self):
+    def test_policy_fixture_groups_preserve_order_and_fail_on_invalid_inputs(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             fixtures = root / "tests" / "fixtures"
@@ -43,7 +45,7 @@ class CommonTests(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):
                 policy_contract_fixture(root)
 
-    def test_reports_refuse_overwrite(self):
+    def test_reports_refuse_overwrite(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "report.json"
             write(path, {"status": "failed"})
@@ -53,7 +55,7 @@ class CommonTests(unittest.TestCase):
 
 
 class SourceRevisionTests(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name).resolve()
@@ -63,14 +65,14 @@ class SourceRevisionTests(unittest.TestCase):
         (self.root / ".gitignore").write_text("/target/\n", encoding="utf-8")
         self.commit()
 
-    def git(self, *args):
+    def git(self, *args: str) -> str:
         return subprocess.check_output(
             ["git", "-C", str(self.root), *args],
             text=True,
             stderr=subprocess.PIPE,
         ).strip()
 
-    def commit(self):
+    def commit(self) -> None:
         self.git("add", "source.rs", ".gitignore")
         self.git(
             "-c",
@@ -85,7 +87,7 @@ class SourceRevisionTests(unittest.TestCase):
             "Source fixture",
         )
 
-    def test_clean_sources_allow_unrelated_untracked_and_ignored_outputs(self):
+    def test_clean_sources_allow_unrelated_untracked_and_ignored_outputs(self) -> None:
         (self.root / "notes.txt").write_text("unrelated", encoding="utf-8")
         (self.root / "target").mkdir()
         (self.root / "target" / "binary").write_bytes(b"generated")
@@ -93,7 +95,7 @@ class SourceRevisionTests(unittest.TestCase):
         self.assertEqual(revisions, {self.root: self.git("rev-parse", "HEAD")})
         check_source_revisions(revisions)
 
-    def test_dirty_tracked_sources_fail_before_capture(self):
+    def test_dirty_tracked_sources_fail_before_capture(self) -> None:
         self.source.write_text("uncommitted source changes\n", encoding="utf-8")
         for staged in (False, True):
             with self.subTest(staged=staged):
@@ -102,23 +104,25 @@ class SourceRevisionTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "clean tracked sources"):
                     source_revisions(self.root)
 
-    def test_tracked_edits_during_comparison_fail(self):
+    def test_tracked_edits_during_comparison_fail(self) -> None:
         revisions = source_revisions(self.root)
         self.source.write_text("edited while running\n", encoding="utf-8")
         with self.assertRaisesRegex(RuntimeError, "clean tracked sources"):
             check_source_revisions(revisions)
 
-    def test_clean_revision_drift_during_comparison_fails(self):
+    def test_clean_revision_drift_during_comparison_fails(self) -> None:
         revisions = source_revisions(self.root)
         self.source.write_text("new committed source\n", encoding="utf-8")
         self.commit()
         with self.assertRaisesRegex(RuntimeError, "revision changed during"):
             check_source_revisions(revisions)
 
-    def test_revision_drift_while_capturing_fails(self):
-        with patch(
-            "scripts.common.subprocess.check_output",
-            side_effect=["old\n", "", "new\n"],
+    def test_revision_drift_while_capturing_fails(self) -> None:
+        with (
+            patch(
+                "scripts.common.subprocess.check_output",
+                side_effect=["old\n", "", "new\n"],
+            ),
+            self.assertRaisesRegex(RuntimeError, "while capturing provenance"),
         ):
-            with self.assertRaisesRegex(RuntimeError, "while capturing provenance"):
-                source_revisions(self.root)
+            source_revisions(self.root)

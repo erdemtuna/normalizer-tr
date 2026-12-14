@@ -6,16 +6,23 @@ import tempfile
 import tomllib
 import unittest
 from pathlib import Path
+from typing import TYPE_CHECKING
 from unittest.mock import patch
+
 from scripts.verification import (
-    wheel,
     prepare,
     validate_policy_contract_measurement,
+    wheel,
 )
+
+if TYPE_CHECKING:
+    from scripts.common import JsonObject
 
 
 class VerificationTests(unittest.TestCase):
-    def test_policy_contract_reports_require_every_policy_and_reviewed_input(self):
+    def test_policy_contract_reports_require_every_policy_and_reviewed_input(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             fixtures = root / "tests" / "fixtures"
@@ -39,7 +46,7 @@ class VerificationTests(unittest.TestCase):
                 for cohort in ("short", "medium")
                 for policy in ("preserve", "reject", "fallback")
             ]
-            value = {
+            value: JsonObject = {
                 "input_cases": cases,
                 "cohorts": {key: {"count": 10000} for key in keys},
                 "per_class_policy": {
@@ -61,14 +68,14 @@ class VerificationTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "class/policy"):
                     validate_policy_contract_measurement(broken)
 
-    def test_missing_or_ambiguous_wheel_is_not_success(self):
+    def test_missing_or_ambiguous_wheel_is_not_success(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "packages").mkdir()
             with self.assertRaises(RuntimeError):
                 wheel(root)
 
-    def test_generated_consumer_owns_its_workspace(self):
+    def test_generated_consumer_owns_its_workspace(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "Cargo.toml").write_text(

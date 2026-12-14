@@ -6,9 +6,11 @@ import os
 import re
 import subprocess
 import tomllib
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from importlib import metadata
 from pathlib import Path
+from typing import Any
 
 from .common import ROOT
 
@@ -65,11 +67,11 @@ class PathScope:
     """Paths that provably affect only `jobs`; every other path selects full CI."""
 
     name: str
-    jobs: frozenset
-    files: frozenset = frozenset()
-    prefixes: tuple = ()
+    jobs: frozenset[str]
+    files: frozenset[str] = frozenset()
+    prefixes: tuple[str, ...] = ()
 
-    def matches(self, path):
+    def matches(self, path: str) -> bool:
         return path in self.files or path.startswith(self.prefixes)
 
 
@@ -113,12 +115,19 @@ NARROW_SCOPES = (
 )
 
 
-def package_name(name):
+def package_name(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name).lower()
 
 
-def read_requirements(path, *, source=False):
-    requirements = {}
+def append_to_file_from_env(variable: str, text: str) -> None:
+    """Append to a GitHub Actions file command such as `GITHUB_OUTPUT`."""
+    with Path(os.environ[variable]).open("a", encoding="utf-8") as stream:
+        stream.write(text)
+
+
+def read_requirements(path: Path, *, source: bool = False) -> dict[str, str | None]:
+    """Read exact pins; only `source` inputs may leave portability packages unpinned."""
+    requirements: dict[str, str | None] = {}
     for number, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         line = raw.partition("#")[0].strip()
         if not line:
@@ -141,22 +150,26 @@ def read_requirements(path, *, source=False):
     return requirements
 
 
-def tool_version(name, root=ROOT):
+def tool_version(name: str, root: Path = ROOT) -> str:
     source = read_requirements(
         root / "bindings/python/requirements-dev.in", source=True
     )
     name = package_name(name)
-    if not source.get(name):
+    pin = source.get(name)
+    if not pin:
         raise RuntimeError(f"no direct tool pin: {name}")
     pins = read_requirements(root / "bindings/python/requirements-dev.txt")
-    if pins.get(name) != source[name]:
+    if pins.get(name) != pin:
         raise RuntimeError(f"development lock differs: {name}")
-    return source[name]
+    return pin
 
 
-def check_installed_tools(tools=None, root=ROOT):
-    from packaging.requirements import Requirement
-    from packaging.version import Version
+def check_installed_tools(
+    tools: Iterable[str] | None = None, root: Path = ROOT
+) -> None:
+    # Lazy: the CI scope job runs this module on a bare Python without packaging.
+    from packaging.requirements import Requirement  # noqa: PLC0415 - bare CI Python
+    from packaging.version import Version  # noqa: PLC0415 - bare CI Python
 
     source = read_requirements(
         root / "bindings/python/requirements-dev.in", source=True
@@ -168,18 +181,19 @@ def check_installed_tools(tools=None, root=ROOT):
     installed = {
         package_name(dist.metadata["Name"]): dist for dist in metadata.distributions()
     }
-    pending = [(name, set()) for name in roots]
-    visited = {}
+    pending: list[tuple[str, set[str]]] = [(name, set()) for name in roots]
+    visited: dict[str, set[str]] = {}
     while pending:
         name, extras = pending.pop()
         if name in visited and extras <= visited[name]:
             continue
         extras = visited.get(name, set()) | extras
         visited[name] = extras
-        if name not in pins or name not in installed:
+        pin = pins.get(name)
+        if pin is None or name not in installed:
             raise RuntimeError(f"tool dependency is not installed and pinned: {name}")
         dist = installed[name]
-        if Version(dist.version) != Version(pins[name]):
+        if Version(dist.version) != Version(pin):
             raise RuntimeError(f"installed tool dependency differs from lock: {name}")
         for raw in dist.requires or []:
             requirement = Requirement(raw)
@@ -195,14 +209,14 @@ def check_installed_tools(tools=None, root=ROOT):
             pending.append((dependency, set(requirement.extras)))
 
 
-def dependency_changes(paths):
+def dependency_changes(paths: Iterable[str]) -> bool:
     return any(
         path in DEPENDENCY_FILES or path.startswith(".github/workflows/")
         for path in paths
     )
 
 
-def performance_changes(paths):
+def performance_changes(paths: Iterable[str]) -> bool:
     return any(
         not path.endswith(".md")
         and (
@@ -214,11 +228,11 @@ def performance_changes(paths):
     )
 
 
-def select_jobs(paths):
+def select_jobs(paths: Collection[str]) -> frozenset[str]:
     """Return the scoped CI jobs a change can affect, failing open to all jobs."""
     if not paths:
         return frozenset(SCOPED_JOBS)
-    selected = set()
+    selected: set[str] = set()
     for path in paths:
         scope = next((scope for scope in NARROW_SCOPES if scope.matches(path)), None)
         if scope is None:
@@ -227,7 +241,7 @@ def select_jobs(paths):
     return frozenset(selected)
 
 
-def changed_paths(base):
+def changed_paths(base: str) -> list[str]:
     """List paths changed from `base` to HEAD, keeping both sides of renames."""
     paths = subprocess.check_output(
         ["git", "diff", "--no-renames", "--name-only", "-z", base, "HEAD", "--"],
@@ -237,7 +251,7 @@ def changed_paths(base):
     return [path for path in paths if path]
 
 
-def select_ci_scope(event_name, base):
+def select_ci_scope(event_name: str, base: str | None) -> None:
     # Unlike performance evidence (latest push), the gate must cover the whole PR.
     diff_base = base or None
     if event_name == "pull_request" and (
@@ -246,7 +260,7 @@ def select_ci_scope(event_name, base):
         raise RuntimeError("CI scope requires the exact pull request base commit")
     paths = None if diff_base is None else changed_paths(diff_base)
     audit = paths is None or dependency_changes(paths)
-    if event_name == "pull_request":
+    if event_name == "pull_request" and paths is not None:
         jobs = select_jobs(paths)
         reason = f"Checked {len(paths)} changed paths from PR base {diff_base}."
     else:
@@ -261,13 +275,14 @@ def select_ci_scope(event_name, base):
         f"Run: {', '.join(job for job in SCOPED_JOBS if job in jobs) or 'none'}\n\n"
         f"Skipped: {', '.join(skipped) or 'none'}\n"
     )
-    with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
-        stream.write("\n".join(outputs) + "\n")
-    with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:
-        stream.write(summary)
+    append_to_file_from_env("GITHUB_OUTPUT", "\n".join(outputs) + "\n")
+    append_to_file_from_env("GITHUB_STEP_SUMMARY", summary)
 
 
-def performance_scope_base(event_name, action, before, pr_base):
+def performance_scope_base(
+    event_name: str, action: str | None, before: object, pr_base: object
+) -> str | None:
+    """Select the exact diff base; event-derived bases are validated, not trusted."""
     if event_name == "workflow_dispatch":
         return None
     if event_name != "pull_request" or action not in (
@@ -277,14 +292,15 @@ def performance_scope_base(event_name, action, before, pr_base):
     ):
         raise RuntimeError("unsupported performance-scope event")
     base = before if action == "synchronize" else pr_base
-    if not isinstance(base, str) or re.fullmatch(r"[0-9a-f]{40}", base) is None:
+    if not isinstance(base, str) or COMMIT_SHA.fullmatch(base) is None:
         raise RuntimeError("performance scope requires the exact event base commit")
     return base
 
 
-def select_performance_changes(base_checkout):
+def select_performance_changes(base_checkout: Path | None) -> None:
     event_name = os.environ["GITHUB_EVENT_NAME"]
-    event = {}
+    # The GitHub event payload is untyped JSON; `performance_scope_base` validates it.
+    event: dict[str, Any] = {}
     if event_name == "pull_request":
         event = json.loads(
             Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8")
@@ -327,13 +343,13 @@ def select_performance_changes(base_checkout):
             if run
             else "no measurement inputs/code changed."
         )
-    with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
-        stream.write(f"run={str(run).lower()}\n")
-    with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:
-        stream.write(f"## Performance scope\n\n{reason}\n")
+    append_to_file_from_env("GITHUB_OUTPUT", f"run={str(run).lower()}\n")
+    append_to_file_from_env(
+        "GITHUB_STEP_SUMMARY", f"## Performance scope\n\n{reason}\n"
+    )
 
 
-def require_ci(needs):
+def require_ci(needs: Mapping[str, Mapping[str, Any]]) -> None:
     """Accept a skipped scoped job only when the successful scope job deselected it."""
     if not needs:
         raise RuntimeError("required CI jobs are missing")
@@ -355,7 +371,7 @@ def require_ci(needs):
         )
 
 
-def check_tool_pins(root=ROOT):
+def check_tool_pins(root: Path = ROOT) -> None:
     if (root / "bindings/python/constraints.lock").exists():
         raise RuntimeError("retired constraints file remains")
     requirements = read_requirements(
@@ -379,7 +395,7 @@ def check_tool_pins(root=ROOT):
         raise RuntimeError("build-system pins a different maturin")
     for workflow in (root / ".github/workflows").glob("*.yml"):
         text = workflow.read_text(encoding="utf-8")
-        for name, version in re.findall(r"\b([A-Za-z0-9_-]+)==([0-9.]+)", text):
+        for name, _version in re.findall(r"\b([A-Za-z0-9_-]+)==([0-9.]+)", text):
             if package_name(name) in requirements:
                 raise RuntimeError(f"{workflow.name} duplicates a tool pin: {name}")
         if re.search(r'maturin-version:\s*["\']?[0-9]', text):
@@ -396,7 +412,7 @@ def check_tool_pins(root=ROOT):
             raise RuntimeError("verify.ps1 duplicates or uses retired tool pins")
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "action",
@@ -428,14 +444,14 @@ def main():
     elif args.action == "installed":
         check_installed_tools(args.tools)
     elif args.action == "performance-reference":
-        from .compare_performance import select_reference
+        # Lazy: keep the required scope and gate entry points free of the performance stack.
+        from .compare_performance import select_reference  # noqa: PLC0415
 
         reference = select_reference(
             os.environ.get("PR_BASE_SHA", ""),
             os.environ.get("REQUESTED_BASE_REF", ""),
         )
-        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
-            stream.write(f"reference={reference}\n")
+        append_to_file_from_env("GITHUB_OUTPUT", f"reference={reference}\n")
     elif args.action == "performance-scope":
         select_performance_changes(args.base_checkout)
 

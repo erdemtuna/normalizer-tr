@@ -1,13 +1,13 @@
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from scripts.check_wasm import keep_bundle, main
 
 
 class KeepBundleTests(unittest.TestCase):
-    def test_copies_generated_declarations_only_into_an_empty_directory(self):
+    def test_copies_generated_declarations_only_into_an_empty_directory(self) -> None:
         with tempfile.TemporaryDirectory() as work:
             bundle = Path(work) / "bundle"
             (bundle / "generated").mkdir(parents=True)
@@ -23,7 +23,9 @@ class KeepBundleTests(unittest.TestCase):
                 keep_bundle(bundle, output)
 
     @patch("scripts.check_wasm.build_bundle")
-    def test_unusable_bundle_output_fails_before_building(self, build_bundle):
+    def test_unusable_bundle_output_fails_before_building(
+        self, build_bundle: MagicMock
+    ) -> None:
         with tempfile.TemporaryDirectory() as work:
             stale = Path(work) / "stale"
             stale.mkdir()

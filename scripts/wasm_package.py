@@ -11,11 +11,13 @@ import subprocess
 import tarfile
 import tempfile
 import tomllib
+from collections.abc import Iterator, Mapping
 from pathlib import Path
+from typing import Any
 
 from .check_wasm import BINDING, RUNTIME_FILES, TARGET, build_bundle, check_size
 from .common import ROOT, command, version, write
-from .release_artifacts import check_versions, preflight
+from .release_artifacts import check_versions, open_member, preflight
 
 NAME = "normalizer-tr"
 REGISTRY = "https://registry.npmjs.org/"
@@ -56,14 +58,26 @@ LICENSE_FILES = {
     "wasm-bindgen-shared": DUAL_LICENSE,
     "zmij": ("LICENSE-MIT",),
 }
+WASM_HEADER = b"\x00asm\x01\x00\x00\x00"
 
 
-def npm(*args, cwd=ROOT, check=True, **kwargs):
+def npm(
+    *args: str,
+    cwd: Path | str = ROOT,
+    check: bool = True,
+    capture_output: bool = False,
+) -> subprocess.CompletedProcess[str]:
     executable = "npm.cmd" if os.name == "nt" else "npm"
-    return subprocess.run([executable, *args], cwd=cwd, check=check, **kwargs)
+    return subprocess.run(
+        [executable, *args],
+        cwd=cwd,
+        check=check,
+        capture_output=capture_output,
+        text=True,
+    )
 
 
-def license_sources():
+def license_sources() -> Iterator[tuple[str, Path]]:
     metadata = json.loads(
         command(
             "cargo",
@@ -112,7 +126,7 @@ def license_sources():
         yield asset, BINDING.parent / "python" / asset
 
 
-def stage(bundle, directory):
+def stage(bundle: Path, directory: Path) -> dict[str, Any]:
     licenses = dict(license_sources())
     sources = {
         **{name: bundle / name for name in BROWSER_FILES},
@@ -126,7 +140,7 @@ def stage(bundle, directory):
         destination = directory / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, destination)
-    manifest = json.loads(
+    manifest: dict[str, Any] = json.loads(
         (NPM_SOURCE / "package.template.json").read_text(encoding="utf-8")
     )
     if manifest.keys() & {
@@ -147,7 +161,7 @@ def stage(bundle, directory):
     return manifest
 
 
-def inspect(archive, manifest):
+def inspect(archive: Path, manifest: Mapping[str, Any]) -> None:
     expected = {
         "package/package.json",
         *(f"package/{file}" for file in manifest["files"]),
@@ -163,7 +177,7 @@ def inspect(archive, manifest):
             raise RuntimeError(
                 f"Unexpected npm tarball contents: {sorted(names ^ expected)}"
             )
-        with package.extractfile("package/package.json") as stream:
+        with open_member(package, "package/package.json") as stream:
             actual = json.load(stream)
         if actual != manifest:
             raise RuntimeError(
@@ -171,12 +185,12 @@ def inspect(archive, manifest):
             )
         for member in members:
             if member.name.endswith("_bg.wasm"):
-                with package.extractfile(member) as stream:
-                    if stream.read(8) != b"\x00asm\x01\x00\x00\x00":
+                with open_member(package, member) as stream:
+                    if stream.read(len(WASM_HEADER)) != WASM_HEADER:
                         raise RuntimeError("Invalid WebAssembly header in npm tarball")
 
 
-def pack(binder, output, checked_bundle=None):
+def pack(binder: str, output: Path, checked_bundle: Path | None = None) -> Path:
     check_versions()
     output.mkdir(parents=True, exist_ok=True)
     target = ROOT / "target"
@@ -184,8 +198,8 @@ def pack(binder, output, checked_bundle=None):
     archive = output / f"{NAME}-{version()}.tgz"
     if archive.exists():
         raise FileExistsError(archive)
-    with tempfile.TemporaryDirectory(prefix="wasm-package-", dir=target) as work:
-        work = Path(work)
+    with tempfile.TemporaryDirectory(prefix="wasm-package-", dir=target) as temporary:
+        work = Path(temporary)
         bundle = checked_bundle
         if bundle is None:
             bundle = work / "bundle"
@@ -208,7 +222,6 @@ def pack(binder, output, checked_bundle=None):
             REGISTRY,
             cwd=directory,
             capture_output=True,
-            text=True,
             check=False,
         )
         if result.returncode:
@@ -228,7 +241,7 @@ def pack(binder, output, checked_bundle=None):
     return archive
 
 
-def digests(archive):
+def digests(archive: Path) -> dict[str, str]:
     contents = archive.read_bytes()
     return {
         "sha256": hashlib.sha256(contents).hexdigest(),
@@ -237,7 +250,7 @@ def digests(archive):
     }
 
 
-def release_record(directory, tag):
+def release_record(directory: Path, tag: str) -> dict[str, str]:
     release = version()
     archive = directory / f"{NAME}-{release}.tgz"
     return {
@@ -250,7 +263,7 @@ def release_record(directory, tag):
     }
 
 
-def verify_artifact(directory, tag):
+def verify_artifact(directory: Path, tag: str) -> dict[str, str]:
     saved = json.loads((directory / MANIFEST).read_text(encoding="utf-8"))
     expected = release_record(directory, tag)
     if saved != expected or tag != f"v{expected['version']}":
@@ -260,7 +273,9 @@ def verify_artifact(directory, tag):
     return expected
 
 
-def check_dispatch(repository, ref, publish, bootstrap):
+def check_dispatch(
+    repository: str, ref: str, *, publish: bool, bootstrap: bool
+) -> None:
     if publish and bootstrap:
         raise RuntimeError("Select either bootstrap or publish, not both")
     if ref.startswith("refs/tags/"):
@@ -279,7 +294,7 @@ def check_dispatch(repository, ref, publish, bootstrap):
         check_versions()
 
 
-def npm_metadata(package, field):
+def npm_metadata(package: str, field: str) -> object:
     result = npm(
         "view",
         package,
@@ -289,7 +304,6 @@ def npm_metadata(package, field):
         "--fetch-retries=0",
         "--registry",
         REGISTRY,
-        text=True,
         capture_output=True,
         check=False,
     )
@@ -300,7 +314,7 @@ def npm_metadata(package, field):
     return json.loads(result.stdout) if result.stdout.strip() else None
 
 
-def require_newer_than_latest(release):
+def require_newer_than_latest(release: str) -> None:
     latest = npm_metadata(NAME, "dist-tags.latest")
     if not isinstance(latest, str) or not STABLE_VERSION.fullmatch(latest):
         raise RuntimeError(
@@ -312,7 +326,7 @@ def require_newer_than_latest(release):
         )
 
 
-def verify_registry(directory):
+def verify_registry(directory: Path) -> None:
     record = verify_artifact(directory, f"v{version()}")
     package = f"{NAME}@{record['version']}"
     if npm_metadata(package, "dist.integrity") != record["integrity"]:
@@ -339,7 +353,7 @@ def verify_registry(directory):
     print(f"Verified the published npm tarball for {package}")
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
     build = commands.add_parser("pack")
@@ -365,8 +379,8 @@ def main():
         check_dispatch(
             os.environ["GITHUB_REPOSITORY"],
             os.environ["GITHUB_REF"],
-            os.environ["NPM_PUBLISH"] == "true",
-            os.environ["NPM_BOOTSTRAP"] == "true",
+            publish=os.environ["NPM_PUBLISH"] == "true",
+            bootstrap=os.environ["NPM_BOOTSTRAP"] == "true",
         )
     elif args.action == "verify":
         record = verify_artifact(args.directory, args.tag)
