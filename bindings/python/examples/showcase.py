@@ -1,6 +1,6 @@
 """Run against an installed wheel; no model or audio dependencies."""
 
-from normalizer_tr import Normalizer, NormalizationError, Hint
+from normalizer_tr import Hint, NormalizationError, Normalizer
 
 n = Normalizer()
 for text in (

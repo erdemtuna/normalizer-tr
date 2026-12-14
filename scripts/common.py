@@ -2,37 +2,62 @@
 
 import hashlib
 import json
+import os
 import subprocess
 import tomllib
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any, TypeAlias, TypedDict
 
 ROOT = Path(__file__).resolve().parents[1]
 
+JsonObject: TypeAlias = dict[str, Any]
+"""A decoded JSON object whose schema the caller validates before trusting it."""
 
-def sha(path):
+
+class FileRecord(TypedDict):
+    path: str
+    sha256: str
+    bytes: int
+
+
+def sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def record(path):
+def record(path: Path) -> FileRecord:
     return {"path": str(path), "sha256": sha(path), "bytes": path.stat().st_size}
 
 
-def write(path, value):
+def write(path: Path, value: object) -> None:
     with path.open("x", encoding="utf-8") as stream:
         json.dump(value, stream, ensure_ascii=False, indent=2)
 
 
-def version(root=None):
-    return tomllib.loads(
+def append_step_summary(summary: str) -> None:
+    """Append Markdown to the GitHub Actions job summary when one is configured."""
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with Path(os.environ["GITHUB_STEP_SUMMARY"]).open(
+            "a", encoding="utf-8"
+        ) as stream:
+            stream.write(summary)
+
+
+def version(root: Path | None = None) -> str:
+    manifest = tomllib.loads(
         ((ROOT if root is None else root) / "Cargo.toml").read_text(encoding="utf-8")
-    )["package"]["version"]
+    )
+    release = manifest["package"]["version"]
+    if not isinstance(release, str):
+        raise TypeError("Cargo.toml package.version must be a string")
+    return release
 
 
-def command(*args):
+def command(*args: str) -> str:
     return subprocess.check_output(args, cwd=ROOT, text=True).strip()
 
 
-def source_revisions(*roots):
+def source_revisions(*roots: Path) -> dict[Path, str]:
     revisions = {}
     for root in dict.fromkeys(roots):
         args = ["git", "-C", str(root)]
@@ -57,14 +82,16 @@ def source_revisions(*roots):
     return revisions
 
 
-def check_source_revisions(expected):
+def check_source_revisions(expected: Mapping[Path, str]) -> None:
     actual = source_revisions(*expected)
     for root, revision in expected.items():
         if actual[root] != revision:
             raise RuntimeError(f"source revision changed during comparison: {root}")
 
 
-def policy_contract_fixture(root=None):
+def policy_contract_fixture(
+    root: Path | None = None,
+) -> tuple[list[JsonObject], list[Path]]:
     catalog = (
         (ROOT if root is None else root) / "tests" / "fixtures" / "policy-contract.json"
     )
@@ -72,7 +99,7 @@ def policy_contract_fixture(root=None):
         catalog.parent / name
         for name in json.loads(catalog.read_text(encoding="utf-8"))
     ]
-    cases = [
+    cases: list[JsonObject] = [
         case
         for file in files[1:]
         for case in json.loads(file.read_text(encoding="utf-8"))

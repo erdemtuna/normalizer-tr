@@ -1,0 +1,90 @@
+# Repository-wide Python development configuration. The published binding has its
+# own build manifest in bindings/python/pyproject.toml.
+
+[tool.ruff]
+target-version = "py311"
+
+[tool.ruff.lint]
+select = [
+    "A",    # builtin shadowing
+    "ARG",  # unused arguments
+    "B",    # bugbear
+    "BLE",  # blind except
+    "C4",   # comprehensions
+    "DTZ",  # naive datetimes
+    "E",    # pycodestyle errors
+    "F",    # pyflakes
+    "FBT",  # boolean traps
+    "FLY",  # static joins
+    "FURB", # modernization
+    "G",    # logging format
+    "I",    # import order
+    "ICN",  # import conventions
+    "ISC",  # implicit string concatenation
+    "LOG",  # logging
+    "N",    # naming
+    "PERF", # performance anti-patterns
+    "PIE",  # misc lints
+    "PL",   # pylint
+    "PT",   # pytest style
+    "PTH",  # pathlib
+    "RET",  # returns
+    "RSE",  # raise
+    "RUF",  # ruff-specific
+    "SIM",  # simplification
+    "SLF",  # private access
+    "T20",  # print
+    "TC",   # type-checking imports
+    "TID",  # tidy imports
+    "UP",   # pyupgrade
+    "W",    # pycodestyle warnings
+]
+ignore = [
+    "E501",    # the formatter owns line length; long literals stay intact
+    "ISC001",  # conflicts with the formatter
+    "RUF001",  # Turkish text and typographic characters are intentional
+    "RUF002",
+    "RUF003",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# The verification suite deliberately uses unittest rather than pytest.
+"scripts/tests/**" = ["PT009", "PT027", "PLR2004", "SLF001"]
+"bindings/python/tests/**" = ["PLR2004", "SLF001"]
+# Command-line tools report through standard output.
+"scripts/**" = ["T201"]
+"benches/**" = ["T201"]
+"bindings/python/examples/**" = ["T201"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "parents"
+
+[tool.mypy]
+python_version = "3.11"
+files = [
+    "bindings/python/python",
+    "bindings/python/tests",
+    "bindings/python/examples",
+    "scripts",
+    "benches",
+]
+mypy_path = "bindings/python/python"
+explicit_package_bases = true
+strict = true
+warn_unreachable = true
+enable_error_code = [
+    "ignore-without-code",
+    "redundant-expr",
+    "redundant-self",
+    "truthy-bool",
+    "truthy-iterable",
+    "possibly-undefined",
+    "unused-awaitable",
+]
+
+[tool.pytest]
+minversion = "9.0"
+strict = true
+testpaths = ["bindings/python/tests"]
+addopts = ["-ra"]
+filterwarnings = ["error"]

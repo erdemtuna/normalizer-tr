@@ -1,10 +1,12 @@
-import unittest
-import tempfile
 import json
 import re
 import subprocess
+import tempfile
+import unittest
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import patch
 
 from scripts.ci_checks import (
@@ -23,12 +25,13 @@ from scripts.ci_checks import (
     tool_version,
 )
 from scripts.common import ROOT
+from scripts.compare_performance import PRE_V2_BASE_SHA, V2_REFERENCE_SHA
+
+Change = Callable[[Path], object]
 
 
 class CiTests(unittest.TestCase):
-    def test_performance_reference_output_is_explicit(self):
-        from scripts.compare_performance import PRE_V2_BASE_SHA, V2_REFERENCE_SHA
-
+    def test_performance_reference_output_is_explicit(self) -> None:
         for pr_base, requested, expected in (
             (PRE_V2_BASE_SHA, "", V2_REFERENCE_SHA),
             ("other-base", "ignored", "other-base"),
@@ -54,7 +57,7 @@ class CiTests(unittest.TestCase):
                     main()
                 self.assertEqual(output.read_text(), f"reference={expected}\n")
 
-    def test_missing_performance_reference_cannot_emit_success(self):
+    def test_missing_performance_reference_cannot_emit_success(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "outputs"
             with (
@@ -72,13 +75,13 @@ class CiTests(unittest.TestCase):
                 main()
             self.assertFalse(output.exists())
 
-    def test_gate_requires_every_job_to_succeed(self):
-        def needs(**results):
-            jobs = {
+    def test_gate_requires_every_job_to_succeed(self) -> None:
+        def needs(**results: str | None) -> dict[str, dict[str, Any]]:
+            jobs: dict[str, dict[str, Any]] = {
                 job: {"result": "success", "outputs": {}}
                 for job in (SCOPE_JOB, AUDIT_JOB, *SCOPED_JOBS)
             }
-            jobs[SCOPE_JOB]["outputs"] = {job: "true" for job in SCOPED_JOBS}
+            jobs[SCOPE_JOB]["outputs"] = dict.fromkeys(SCOPED_JOBS, "true")
             for job, result in results.items():
                 jobs[job.replace("_", "-")]["result"] = result
             return jobs
@@ -95,9 +98,15 @@ class CiTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             require_ci({})
 
-    def test_gate_accepts_only_jobs_the_successful_scope_deselected(self):
-        def needs(selected, skipped, scope="success", outputs=True):
-            jobs = {
+    def test_gate_accepts_only_jobs_the_successful_scope_deselected(self) -> None:
+        def needs(
+            selected: set[str],
+            skipped: set[str],
+            *,
+            scope: str = "success",
+            outputs: bool = True,
+        ) -> dict[str, dict[str, Any]]:
+            jobs: dict[str, dict[str, Any]] = {
                 job: {"result": "skipped" if job in skipped else "success"}
                 for job in (AUDIT_JOB, *SCOPED_JOBS)
             }
@@ -126,7 +135,9 @@ class CiTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             require_ci(unknown)
 
-    def test_dependency_selection_covers_manifests_constraints_and_workflows(self):
+    def test_dependency_selection_covers_manifests_constraints_and_workflows(
+        self,
+    ) -> None:
         for path in (
             "Cargo.toml",
             "Cargo.lock",
@@ -148,7 +159,7 @@ class CiTests(unittest.TestCase):
 class CiScopeTests(unittest.TestCase):
     base = "b" * 40
 
-    def test_narrow_scopes_select_only_the_jobs_that_read_them(self):
+    def test_narrow_scopes_select_only_the_jobs_that_read_them(self) -> None:
         everything = frozenset(SCOPED_JOBS)
         for paths, expected in (
             (["assets/social-preview.png", "SECURITY.md"], set()),
@@ -186,7 +197,9 @@ class CiScopeTests(unittest.TestCase):
             with self.subTest(paths=paths):
                 self.assertEqual(select_jobs(paths), everything)
 
-    def run_scope(self, root, event_name, base):
+    def run_scope(
+        self, root: Path, event_name: str, base: str
+    ) -> tuple[dict[str, str], str]:
         output, summary = root / "outputs", root / "summary"
         with (
             patch("sys.argv", ["ci-checks", "scope", "--base", base]),
@@ -203,11 +216,11 @@ class CiScopeTests(unittest.TestCase):
         outputs = dict(line.split("=", 1) for line in output.read_text().splitlines())
         return outputs, summary.read_text()
 
-    def git_fixture(self, root, changes):
+    def git_fixture(self, root: Path, changes: Change) -> tuple[Path, str]:
         source = root / "source"
         source.mkdir()
 
-        def git(*args):
+        def git(*args: str) -> str:
             return subprocess.check_output(
                 ["git", *args], cwd=source, text=True, stderr=subprocess.PIPE
             ).strip()
@@ -225,20 +238,20 @@ class CiScopeTests(unittest.TestCase):
         git("commit", "--quiet", "-m", "change")
         return source, base
 
-    def test_pull_request_scope_uses_the_whole_pr_diff_and_rename_sources(self):
-        def write(path, text="new\n"):
-            def change(source):
+    def test_pull_request_scope_uses_the_whole_pr_diff_and_rename_sources(self) -> None:
+        def write(path: str, text: str = "new\n") -> Change:
+            def change(source: Path) -> None:
                 target = source / path
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(text)
 
             return change
 
-        def rename(source):
+        def rename(source: Path) -> None:
             (source / "assets").mkdir()
             (source / "src" / "pipeline.rs").rename(source / "assets" / "pipeline.rs")
 
-        for change, audit, selected in (
+        cases: tuple[tuple[Change, str, set[str]], ...] = (
             (write("assets/social-preview.png"), "false", set()),
             (
                 write("bindings/wasm/playground/styles.css"),
@@ -252,7 +265,8 @@ class CiScopeTests(unittest.TestCase):
             ),
             (rename, "false", set(SCOPED_JOBS)),
             (write("README.md"), "false", set(SCOPED_JOBS)),
-        ):
+        )
+        for change, audit, selected in cases:
             with tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 source, base = self.git_fixture(root, change)
@@ -268,7 +282,7 @@ class CiScopeTests(unittest.TestCase):
                 )
                 self.assertIn(base, summary)
 
-    def test_push_and_dispatch_run_every_job(self):
+    def test_push_and_dispatch_run_every_job(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             source, base = self.git_fixture(
@@ -287,7 +301,7 @@ class CiScopeTests(unittest.TestCase):
         self.assertEqual(set(outputs.values()), {"true"})
         self.assertIn("workflow_dispatch", summary)
 
-    def test_missing_base_or_git_failure_cannot_emit_a_skip(self):
+    def test_missing_base_or_git_failure_cannot_emit_a_skip(self) -> None:
         for base, failure, error in (
             ("", None, RuntimeError),
             ("HEAD", None, RuntimeError),
@@ -309,7 +323,7 @@ class CiScopeTests(unittest.TestCase):
                 self.assertFalse((root / "outputs").exists())
                 self.assertFalse((root / "summary").exists())
 
-    def test_workflow_wires_every_scoped_job_to_the_scope_and_gate(self):
+    def test_workflow_wires_every_scoped_job_to_the_scope_and_gate(self) -> None:
         workflow = (ROOT / ".github/workflows/ci.yml").read_text()
         jobs = workflow.split("\njobs:\n", 1)[1]
         sections = {
@@ -339,7 +353,7 @@ class PerformanceScopeTests(unittest.TestCase):
     before = "a" * 40
     pr_base = "b" * 40
 
-    def test_measurement_code_data_and_tooling_are_selected(self):
+    def test_measurement_code_data_and_tooling_are_selected(self) -> None:
         for path in (
             "src/lib.rs",
             "src/data/resources.json",
@@ -368,7 +382,7 @@ class PerformanceScopeTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertTrue(performance_changes([path]))
 
-    def test_docs_media_and_unrelated_checks_are_not_selected(self):
+    def test_docs_media_and_unrelated_checks_are_not_selected(self) -> None:
         paths = [
             "README.md",
             "CHANGELOG.md",
@@ -390,9 +404,9 @@ class PerformanceScopeTests(unittest.TestCase):
         ]
         self.assertFalse(performance_changes(paths))
         self.assertFalse(performance_changes([]))
-        self.assertTrue(performance_changes(paths + ["src/pipeline.rs"]))
+        self.assertTrue(performance_changes([*paths, "src/pipeline.rs"]))
 
-    def test_synchronize_uses_previous_head_not_the_accumulated_pr_base(self):
+    def test_synchronize_uses_previous_head_not_the_accumulated_pr_base(self) -> None:
         self.assertEqual(
             performance_scope_base(
                 "pull_request", "synchronize", self.before, self.pr_base
@@ -408,7 +422,7 @@ class PerformanceScopeTests(unittest.TestCase):
             )
         self.assertIsNone(performance_scope_base("workflow_dispatch", None, None, None))
 
-    def test_missing_malformed_and_unsupported_events_fail(self):
+    def test_missing_malformed_and_unsupported_events_fail(self) -> None:
         for value in (None, "", "HEAD", "a" * 39, True):
             with (
                 self.subTest(value=value),
@@ -422,8 +436,14 @@ class PerformanceScopeTests(unittest.TestCase):
                 performance_scope_base(event_name, action, self.before, self.pr_base)
 
     def run_scope(
-        self, directory, paths, *, actual=None, failure=None, diff_failure=None
-    ):
+        self,
+        directory: str,
+        paths: list[str],
+        *,
+        actual: str | None = None,
+        failure: Exception | None = None,
+        diff_failure: Exception | None = None,
+    ) -> tuple[str, str]:
         root = Path(directory)
         event_path = root / "event.json"
         event_path.write_text(
@@ -482,7 +502,9 @@ class PerformanceScopeTests(unittest.TestCase):
         )
         return output.read_text(), summary.read_text()
 
-    def test_actual_cli_skips_docs_and_preserves_deleted_or_renamed_source_paths(self):
+    def test_actual_cli_skips_docs_and_preserves_deleted_or_renamed_source_paths(
+        self,
+    ) -> None:
         for paths, expected in (
             (["README.md", "CHANGELOG.md"], "false"),
             (["src/pipeline.rs", "README.md"], "true"),
@@ -496,7 +518,7 @@ class PerformanceScopeTests(unittest.TestCase):
                 self.assertIn("latest push", summary)
                 self.assertIn(self.before, summary)
 
-    def test_checkout_mismatch_or_git_failure_cannot_emit_a_skip(self):
+    def test_checkout_mismatch_or_git_failure_cannot_emit_a_skip(self) -> None:
         for actual, failure, diff_failure, error in (
             (self.pr_base, None, None, RuntimeError),
             (
@@ -525,7 +547,7 @@ class PerformanceScopeTests(unittest.TestCase):
                 self.assertFalse((root / "outputs").exists())
                 self.assertFalse((root / "summary").exists())
 
-    def test_manual_dispatch_requests_measurement_without_diffing(self):
+    def test_manual_dispatch_requests_measurement_without_diffing(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             with (
@@ -547,7 +569,7 @@ class PerformanceScopeTests(unittest.TestCase):
             self.assertEqual((root / "outputs").read_text(), "run=true\n")
             self.assertIn("Manual dispatch", (root / "summary").read_text())
 
-    def test_only_the_conditionally_run_heavy_job_owns_concurrency(self):
+    def test_only_the_conditionally_run_heavy_job_owns_concurrency(self) -> None:
         workflow = (ROOT / ".github/workflows/performance.yml").read_text()
         self.assertNotIn("\nconcurrency:", workflow)
         compare = workflow.split("\n  compare:", 1)[1]
@@ -556,13 +578,13 @@ class PerformanceScopeTests(unittest.TestCase):
         self.assertIn("    concurrency:", compare)
         self.assertIn("      cancel-in-progress: true", compare)
 
-    def test_real_shallow_force_push_snapshots_use_endpoint_changes(self):
+    def test_real_shallow_force_push_snapshots_use_endpoint_changes(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             source, head, base = root / "source", root / "head", root / "base"
             source.mkdir()
 
-            def git(*args, cwd=source):
+            def git(*args: str, cwd: Path = source) -> str:
                 return subprocess.check_output(
                     ["git", *args], cwd=cwd, text=True, stderr=subprocess.PIPE
                 ).strip()
@@ -635,7 +657,7 @@ class PerformanceScopeTests(unittest.TestCase):
 
 
 class ToolPinTests(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
@@ -655,7 +677,7 @@ class ToolPinTests(unittest.TestCase):
             "bindings/python/requirements-dev.txt maturin pytest\n"
         )
 
-    def test_source_and_lock_must_agree(self):
+    def test_source_and_lock_must_agree(self) -> None:
         check_tool_pins(self.root)
         for text in ("maturin==1.14.0\npytest==9.1.1\n", "maturin==1.15.0\n"):
             with self.subTest(text=text):
@@ -663,7 +685,7 @@ class ToolPinTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "lock differs"):
                     check_tool_pins(self.root)
 
-    def test_build_pin_must_agree_and_be_unique(self):
+    def test_build_pin_must_agree_and_be_unique(self) -> None:
         for requires in (
             '["maturin==1.14.0"]',
             '["maturin>=1.15.0"]',
@@ -674,7 +696,7 @@ class ToolPinTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "build-system"):
                     check_tool_pins(self.root)
 
-    def test_duplicate_installer_and_action_versions_are_rejected(self):
+    def test_duplicate_installer_and_action_versions_are_rejected(self) -> None:
         for text in (
             "run: pip install pytest==9.1.1\n",
             "run: pip install pytest==9.0.3\n",
@@ -685,24 +707,24 @@ class ToolPinTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "duplicates"):
                     check_tool_pins(self.root)
 
-    def test_retired_constraint_references_are_rejected(self):
+    def test_retired_constraint_references_are_rejected(self) -> None:
         self.workflow.write_text("run: pip install -c constraints.lock pytest\n")
         with self.assertRaisesRegex(RuntimeError, "retired"):
             check_tool_pins(self.root)
 
-    def test_retired_constraint_file_is_rejected(self):
+    def test_retired_constraint_file_is_rejected(self) -> None:
         (self.lock.parent / "constraints.lock").write_text("pytest==9.0.3\n")
         with self.assertRaisesRegex(RuntimeError, "retired"):
             check_tool_pins(self.root)
 
-    def test_local_consumer_cannot_keep_a_copied_pin(self):
+    def test_local_consumer_cannot_keep_a_copied_pin(self) -> None:
         scripts = self.root / "scripts"
         scripts.mkdir()
         (scripts / "verify.ps1").write_text("pip install pytest==9.1.1\n")
         with self.assertRaisesRegex(RuntimeError, "verify.ps1"):
             check_tool_pins(self.root)
 
-    def test_tool_upgrade_needs_no_workflow_version_edit(self):
+    def test_tool_upgrade_needs_no_workflow_version_edit(self) -> None:
         workflow = self.workflow.read_text()
         self.source.write_text("maturin==1.15.0\npytest==9.2.0\n")
         self.lock.write_text("maturin==1.15.0\npytest==9.2.0\n")
@@ -710,14 +732,14 @@ class ToolPinTests(unittest.TestCase):
         self.assertEqual(tool_version("pytest", self.root), "9.2.0")
         self.assertEqual(self.workflow.read_text(), workflow)
 
-    def test_tool_version_requires_a_matching_direct_pin(self):
+    def test_tool_version_requires_a_matching_direct_pin(self) -> None:
         with self.assertRaisesRegex(RuntimeError, "no direct"):
             tool_version("missing", self.root)
         self.lock.write_text("maturin==1.15.0\npytest==9.0.3\n")
         with self.assertRaisesRegex(RuntimeError, "lock differs"):
             tool_version("pytest", self.root)
 
-    def test_pins_reject_duplicates_malformed_and_unpinned_tools(self):
+    def test_pins_reject_duplicates_malformed_and_unpinned_tools(self) -> None:
         for text in (
             "",
             "maturin==1.15.0\nmaturin==1.15.0\n",
@@ -731,7 +753,7 @@ class ToolPinTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     read_requirements(self.source, source=True)
 
-    def test_portability_inputs_still_require_resolved_pins(self):
+    def test_portability_inputs_still_require_resolved_pins(self) -> None:
         self.source.write_text("maturin==1.15.0\ncolorama\n")
         self.lock.write_text("maturin==1.15.0\ncolorama==0.4.6\n")
         check_tool_pins(self.root)
@@ -739,19 +761,23 @@ class ToolPinTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "missing exact"):
             check_tool_pins(self.root)
 
-    def installed(self, distributions, tools=("maturin",)):
+    def installed(
+        self, distributions: list[SimpleNamespace], tools: Iterable[str] = ("maturin",)
+    ) -> None:
         with patch(
             "scripts.ci_checks.metadata.distributions", return_value=distributions
         ):
             check_installed_tools(list(tools), self.root)
 
     @staticmethod
-    def distribution(name, version, requires=()):
+    def distribution(
+        name: str, version: str, requires: Iterable[str] = ()
+    ) -> SimpleNamespace:
         return SimpleNamespace(
             metadata={"Name": name}, version=version, requires=list(requires)
         )
 
-    def test_installed_dependency_closure_is_pinned(self):
+    def test_installed_dependency_closure_is_pinned(self) -> None:
         self.lock.write_text("maturin==1.15.0\npytest==9.1.1\nsome-package==2.0\n")
         distributions = [
             self.distribution("maturin", "1.15.0", ["some_package>=2"]),
@@ -767,7 +793,7 @@ class ToolPinTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "pinned|differs"):
                     self.installed(distributions)
 
-    def test_missing_and_unsatisfied_dependencies_fail(self):
+    def test_missing_and_unsatisfied_dependencies_fail(self) -> None:
         for distributions in (
             [],
             [self.distribution("maturin", "1.15.0", ["some-package>=2"])],
@@ -776,11 +802,13 @@ class ToolPinTests(unittest.TestCase):
                 self.distribution("some-package", "1.0"),
             ],
         ):
-            with self.subTest(distributions=distributions):
-                with self.assertRaisesRegex(RuntimeError, "pinned|unsatisfied"):
-                    self.installed(distributions)
+            with (
+                self.subTest(distributions=distributions),
+                self.assertRaisesRegex(RuntimeError, "pinned|unsatisfied"),
+            ):
+                self.installed(distributions)
 
-    def test_markers_and_transitive_extras_are_respected(self):
+    def test_markers_and_transitive_extras_are_respected(self) -> None:
         self.lock.write_text(
             "maturin==1.15.0\npytest==9.1.1\ncachecontrol==1.0\nfilelock==2.0\n"
         )
@@ -801,7 +829,7 @@ class ToolPinTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "unsatisfied"):
             self.installed(distributions[:-1])
 
-    def test_cycles_and_multiple_extra_paths_terminate(self):
+    def test_cycles_and_multiple_extra_paths_terminate(self) -> None:
         self.lock.write_text(
             "maturin==1.15.0\npytest==9.1.1\nother==1.0\nextra-package==1.0\n"
         )
@@ -815,13 +843,15 @@ class ToolPinTests(unittest.TestCase):
             ]
         )
 
-    def test_unknown_or_empty_tool_selection_fails(self):
+    def test_unknown_or_empty_tool_selection_fails(self) -> None:
         for tools in ([], ["unknown"]):
-            with self.subTest(tools=tools):
-                with self.assertRaisesRegex(RuntimeError, "selection"):
-                    check_installed_tools(tools, self.root)
+            with (
+                self.subTest(tools=tools),
+                self.assertRaisesRegex(RuntimeError, "selection"),
+            ):
+                check_installed_tools(tools, self.root)
 
-    def test_default_selection_checks_all_declared_tools(self):
+    def test_default_selection_checks_all_declared_tools(self) -> None:
         distributions = [
             self.distribution("maturin", "1.15.0"),
             self.distribution("pytest", "9.0.3"),

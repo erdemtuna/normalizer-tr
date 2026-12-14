@@ -11,18 +11,20 @@ from scripts.common import ROOT
 from scripts.compare_performance import (
     PRE_V2_BASE_SHA,
     V2_REFERENCE_SHA,
-    compare,
     comparison_basis,
     main,
     preflight,
     select_reference,
-    validate_timing,
 )
+from scripts.performance_comparison import compare
+from scripts.performance_report import validate_timing
 from scripts.tests.performance_fixtures import CONTRACT, ReportTestCase, timing
 
 
 class PerformanceTests(ReportTestCase):
-    def test_appended_policy_fixtures_are_admitted_against_their_own_source(self):
+    def test_appended_policy_fixtures_are_admitted_against_their_own_source(
+        self,
+    ) -> None:
         base_root, head_root = Path("base"), Path("head")
         before = self.report()
         expanded = [
@@ -36,17 +38,21 @@ class PerformanceTests(ReportTestCase):
             side_effect=lambda root: (CONTRACT if root == base_root else expanded, []),
         ):
             compared = compare(
-                before, after, True, base_root=base_root, head_root=head_root
+                before,
+                after,
+                same_inputs=True,
+                base_root=base_root,
+                head_root=head_root,
             )
             with self.assertRaisesRegex(RuntimeError, "frozen fixtures"):
-                compare(before, after, True)
+                compare(before, after, same_inputs=True)
         self.assertTrue(all(row["comparable"] for row in compared["primary"]))
         self.assertTrue(all(row["comparable"] for row in compared["scaling"]))
         self.assertTrue(
             all(not row["comparable"] for row in compared["policy_contract"])
         )
 
-    def test_only_the_known_pr_transition_selects_a_frozen_reference(self):
+    def test_only_the_known_pr_transition_selects_a_frozen_reference(self) -> None:
         self.assertEqual(select_reference(PRE_V2_BASE_SHA, ""), V2_REFERENCE_SHA)
         self.assertEqual(select_reference("new-base", "ignored"), "new-base")
         self.assertEqual(select_reference("", PRE_V2_BASE_SHA), PRE_V2_BASE_SHA)
@@ -55,7 +61,9 @@ class PerformanceTests(ReportTestCase):
             with self.subTest(value=value), self.assertRaises(RuntimeError):
                 select_reference("", value)
 
-    def test_reference_substitution_requires_the_exact_approved_source_pair(self):
+    def test_reference_substitution_requires_the_exact_approved_source_pair(
+        self,
+    ) -> None:
         basis = comparison_basis(PRE_V2_BASE_SHA, V2_REFERENCE_SHA)
         self.assertEqual(basis["kind"], "v2-instrumented-reference")
         self.assertEqual(basis["requested_base_sha"], PRE_V2_BASE_SHA)
@@ -72,7 +80,7 @@ class PerformanceTests(ReportTestCase):
             ):
                 comparison_basis(requested, measured)
 
-    def test_long_work_labels_preserve_result_completeness(self):
+    def test_long_work_labels_preserve_result_completeness(self) -> None:
         for complete in (True, False):
             before = self.report()
             result = before["reviewed_recognition_scaling"]["scaling"][0]["outcome"][
@@ -88,13 +96,15 @@ class PerformanceTests(ReportTestCase):
                     }
                 ]
             with self.subTest(complete=complete):
-                row = compare(before, copy.deepcopy(before), True)["scaling"][0]
+                row = compare(before, copy.deepcopy(before), same_inputs=True)[
+                    "scaling"
+                ][0]
                 expected = {"kind": "result", "complete": complete}
                 self.assertEqual(row["base_outcome"], expected)
                 self.assertEqual(row["head_outcome"], expected)
                 self.assertTrue(row["comparable"])
 
-    def test_equal_failed_work_keeps_ratios_and_error_labels(self):
+    def test_equal_failed_work_keeps_ratios_and_error_labels(self) -> None:
         for outcome in (
             {"error": "LimitExceeded", "limit": "Result"},
             {"error": "InvalidHint"},
@@ -106,20 +116,20 @@ class PerformanceTests(ReportTestCase):
             for key in ("p50_ns", "p95_ns", "p99_ns", "max_ns"):
                 timing[key] //= 2
             with self.subTest(outcome=outcome):
-                row = compare(before, after, True)["scaling"][0]
+                row = compare(before, after, same_inputs=True)["scaling"][0]
                 self.assertEqual(row["base_outcome"], {"kind": "error", **outcome})
                 self.assertEqual(row["head_outcome"], row["base_outcome"])
                 self.assertTrue(row["comparable"])
                 self.assertEqual(row["p95_ratio"], 0.5)
                 self.assertIsNone(row["reason"])
 
-    def test_success_to_error_keeps_work_labels_without_a_ratio(self):
+    def test_success_to_error_keeps_work_labels_without_a_ratio(self) -> None:
         before, after = self.report(), self.report()
         after["reviewed_recognition_scaling"]["scaling"][0]["outcome"] = {
             "error": "LimitExceeded",
             "limit": "Result",
         }
-        row = compare(before, after, True)["scaling"][0]
+        row = compare(before, after, same_inputs=True)["scaling"][0]
         self.assertEqual(row["base_outcome"], {"kind": "result", "complete": True})
         self.assertEqual(
             row["head_outcome"],
@@ -129,7 +139,7 @@ class PerformanceTests(ReportTestCase):
         self.assertIsNone(row["p95_ratio"])
         self.assertEqual(row["reason"], "semantic outcome changed")
 
-    def test_shared_invalid_utf8_output_cannot_acquire_a_ratio(self):
+    def test_shared_invalid_utf8_output_cannot_acquire_a_ratio(self) -> None:
         before, after = self.report(), self.report()
         for value in (before, after):
             row = value["reviewed_recognition_scaling"]["scaling"][0]
@@ -150,9 +160,9 @@ class PerformanceTests(ReportTestCase):
                 },
             ]
         with self.assertRaisesRegex(RuntimeError, "UTF-8 scalar"):
-            compare(before, after, True)
+            compare(before, after, same_inputs=True)
 
-    def test_expanded_outcome_only_changes_block_policy_cohort_ratios(self):
+    def test_expanded_outcome_only_changes_block_policy_cohort_ratios(self) -> None:
         for field in ("text", "ranges", "issues", "fallbacks", "medium-rule"):
             before, after = self.report(), self.report()
             snapshots = after["expanded_coverage_measurement"]["snapshots"]
@@ -203,7 +213,7 @@ class PerformanceTests(ReportTestCase):
                 ]
                 result["fallback_used"] = True
             with self.subTest(field=field):
-                compared = compare(before, after, True)
+                compared = compare(before, after, same_inputs=True)
                 self.assertTrue(
                     all(
                         not row["comparable"] and row["p95_ratio"] is None
@@ -211,10 +221,10 @@ class PerformanceTests(ReportTestCase):
                     )
                 )
 
-    def test_build_identity_only_does_not_change_semantic_work(self):
+    def test_build_identity_only_does_not_change_semantic_work(self) -> None:
         before, after = self.report(), self.report()
 
-        def change(value):
+        def change(value: object) -> None:
             if isinstance(value, dict):
                 if "normalizer_id" in value:
                     value["normalizer_id"] = "new"
@@ -225,7 +235,7 @@ class PerformanceTests(ReportTestCase):
                     change(item)
 
         change(after)
-        compared = compare(before, after, True)
+        compared = compare(before, after, same_inputs=True)
         self.assertTrue(compared["scaling"][0]["comparable"])
         self.assertTrue(
             all(
@@ -234,7 +244,7 @@ class PerformanceTests(ReportTestCase):
             )
         )
 
-    def test_diagnostics_ranges_and_rule_changes_block_ratios(self):
+    def test_diagnostics_ranges_and_rule_changes_block_ratios(self) -> None:
         for field in ("issues", "fallbacks", "rule", "partition"):
             before, after = self.report(), self.report()
             result = after["reviewed_recognition_scaling"]["scaling"][0]["outcome"][
@@ -278,23 +288,23 @@ class PerformanceTests(ReportTestCase):
                     },
                 ]
             with self.subTest(field=field):
-                row = compare(before, after, True)["scaling"][0]
+                row = compare(before, after, same_inputs=True)["scaling"][0]
                 self.assertIsNone(row["p95_ratio"])
-                self.assertIn("semantic outcome changed", row["reason"])
+                self.assertEqual(row["reason"], "semantic outcome changed")
 
-    def test_slower_valid_result_is_informational(self):
+    def test_slower_valid_result_is_informational(self) -> None:
         after = self.report()
         after["cohorts"]["short"] = timing(10000)
         self.assertEqual(
             next(
                 row
-                for row in compare(self.report(), after, True)["primary"]
+                for row in compare(self.report(), after, same_inputs=True)["primary"]
                 if row["cohort"] == "short"
             )["p95_ratio"],
             100,
         )
 
-    def test_changed_work_is_not_a_speedup(self):
+    def test_changed_work_is_not_a_speedup(self) -> None:
         after = self.report()
         after["snapshots"]["short-case:preserve"]["result"]["normalized_text"] = (
             "changed"
@@ -303,24 +313,28 @@ class PerformanceTests(ReportTestCase):
             "changed"
         )
         self.assertIsNone(
-            compare(self.report(), after, True)["primary"][0]["p95_ratio"]
+            compare(self.report(), after, same_inputs=True)["primary"][0]["p95_ratio"]
         )
         self.assertIsNone(
-            compare(self.report(), self.report(), False)["primary"][0]["p95_ratio"]
+            compare(self.report(), self.report(), same_inputs=False)["primary"][0][
+                "p95_ratio"
+            ]
         )
         after = self.report()
         after["expanded_coverage_measurement"]["input_cases"][0]["expected"] = (
             "changed golden"
         )
         self.assertIsNone(
-            compare(self.report(), after, True)["policy_contract"][0]["p95_ratio"]
+            compare(self.report(), after, same_inputs=True)["policy_contract"][0][
+                "p95_ratio"
+            ]
         )
         after = self.report()
         after["method"] = {}
         with self.assertRaisesRegex(RuntimeError, "methods differ"):
-            compare(self.report(), after, True)
+            compare(self.report(), after, same_inputs=True)
 
-    def test_invalid_timing_fails(self):
+    def test_invalid_timing_fails(self) -> None:
         for changes in (
             {"count": 0},
             {"count": 9999},
@@ -332,7 +346,7 @@ class PerformanceTests(ReportTestCase):
             with self.subTest(changes=changes), self.assertRaises(RuntimeError):
                 validate_timing({**timing(), **changes}, 10000)
 
-    def test_duplicates_missing_and_shared_omissions_fail(self):
+    def test_duplicates_missing_and_shared_omissions_fail(self) -> None:
         for location in ("base", "head", "both"):
             for duplicate in (False, True):
                 before, after = self.report(), self.report()
@@ -346,14 +360,14 @@ class PerformanceTests(ReportTestCase):
                     self.subTest(location=location, duplicate=duplicate),
                     self.assertRaises(RuntimeError),
                 ):
-                    compare(before, after, True)
+                    compare(before, after, same_inputs=True)
 
-    def test_identity_and_changed_limit_kind_are_not_comparable(self):
+    def test_identity_and_changed_limit_kind_are_not_comparable(self) -> None:
         before, after = self.report(), self.report()
         after["reviewed_recognition_scaling"]["scaling"][0]["input_fingerprint"][
             "text"
         ] = "z" * 1024
-        row = compare(before, after, True)["scaling"][0]
+        row = compare(before, after, same_inputs=True)["scaling"][0]
         self.assertIsNone(row["p95_ratio"])
         self.assertEqual(row["reason"], "input/options changed")
         before, after = self.report(), self.report()
@@ -365,12 +379,12 @@ class PerformanceTests(ReportTestCase):
             "error": "LimitExceeded",
             "limit": "Result",
         }
-        row = compare(before, after, True)["scaling"][0]
+        row = compare(before, after, same_inputs=True)["scaling"][0]
         self.assertIsNone(row["p95_ratio"])
         self.assertEqual(row["base_outcome"]["limit"], "Candidates")
         self.assertEqual(row["head_outcome"]["limit"], "Result")
 
-    def test_empty_outcomes_old_versions_and_absent_identity_fail(self):
+    def test_empty_outcomes_old_versions_and_absent_identity_fail(self) -> None:
         for change in ("outcome", "input", "version", "count"):
             after = self.report()
             row = after["reviewed_recognition_scaling"]["scaling"][0]
@@ -383,9 +397,9 @@ class PerformanceTests(ReportTestCase):
             if change == "count":
                 row["timing"]["count"] = 99
             with self.subTest(change=change), self.assertRaises(RuntimeError):
-                compare(self.report(), after, True)
+                compare(self.report(), after, same_inputs=True)
 
-    def test_every_long_section_is_compared(self):
+    def test_every_long_section_is_compared(self) -> None:
         for section, suite in (
             ("large", "large"),
             ("limit_diagnostics", "limits"),
@@ -399,16 +413,25 @@ class PerformanceTests(ReportTestCase):
                 value[section] = value["reviewed_recognition_scaling"]["scaling"]
                 value[section][0]["suite"] = suite
                 value["reviewed_recognition_scaling"]["scaling"] = []
-            self.assertEqual(compare(before, after, True)["scaling"][0]["p95_ratio"], 1)
+            self.assertEqual(
+                compare(before, after, same_inputs=True)["scaling"][0]["p95_ratio"], 1
+            )
 
 
 class PerformanceSourceTests(ReportTestCase):
-    def run_sampler(self, args, base_sha="base-A", **kwargs):
+    def run_sampler(self, args: list[str], *, base_sha: str, **_kwargs: object) -> None:
         value = self.report()
         value["source_sha"] = base_sha if args[0] == "base-bin" else "head-A"
         Path(args[-1]).write_text(json.dumps(value), encoding="utf-8")
 
-    def run_main(self, root, drift=False, base_sha="base-A", requested_sha=None):
+    def run_main(
+        self,
+        root: Path,
+        *,
+        drift: bool = False,
+        base_sha: str = "base-A",
+        requested_sha: str | None = None,
+    ) -> Path:
         root = root.resolve()
         base, head, output = root / "base", root / "head", root / "report"
         revisions = {base: base_sha, head: "head-A", ROOT: "tooling-A"}
@@ -421,7 +444,7 @@ class PerformanceSourceTests(ReportTestCase):
             "--output",
             str(output),
         ]
-        capture_roots = (base, head, ROOT)
+        capture_roots: tuple[Path, ...] = (base, head, ROOT)
         if requested_sha is not None:
             requested = root / "requested-base"
             revisions[requested] = requested_sha
@@ -464,7 +487,7 @@ class PerformanceSourceTests(ReportTestCase):
         )
         return output
 
-    def test_revision_capture_and_serial_alternating_order(self):
+    def test_revision_capture_and_serial_alternating_order(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             output = self.run_main(Path(directory))
             value = json.loads((output / "comparison.json").read_text())
@@ -477,7 +500,9 @@ class PerformanceSourceTests(ReportTestCase):
             self.assertIn("Base work | Head work", summary)
             self.assertIn("result (complete) | result (complete)", summary)
 
-    def test_migration_reports_actual_and_measured_bases_without_skipping_calls(self):
+    def test_migration_reports_actual_and_measured_bases_without_skipping_calls(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as directory:
             output = self.run_main(
                 Path(directory),
@@ -495,7 +520,7 @@ class PerformanceSourceTests(ReportTestCase):
             self.assertIn("not the literal PR base", summary)
             self.assertEqual(len(value["repetitions"]), 3)
 
-    def test_unapproved_substitution_and_requested_source_drift_fail(self):
+    def test_unapproved_substitution_and_requested_source_drift_fail(self) -> None:
         for base_sha, drift, message in (
             ("other-reference", False, "unapproved"),
             (V2_REFERENCE_SHA, True, "revision changed"),
@@ -511,7 +536,7 @@ class PerformanceSourceTests(ReportTestCase):
                     )
                 self.assertFalse((root / "report" / "comparison.json").exists())
 
-    def test_failed_work_labels_remain_visible_in_markdown(self):
+    def test_failed_work_labels_remain_visible_in_markdown(self) -> None:
         value = self.report()
         value["reviewed_recognition_scaling"]["scaling"][0]["outcome"] = {
             "error": "LimitExceeded",
@@ -529,19 +554,21 @@ class PerformanceSourceTests(ReportTestCase):
             )
             self.assertIn("failed work, not successful throughput", summary)
 
-    def test_source_drift_cannot_publish_success(self):
+    def test_source_drift_cannot_publish_success(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             with self.assertRaisesRegex(RuntimeError, "revision changed"):
-                self.run_main(root, True)
+                self.run_main(root, drift=True)
             self.assertFalse((root / "report" / "comparison.json").exists())
 
-    def test_old_baseline_fails_before_building(self):
-        with tempfile.TemporaryDirectory() as directory:
-            with self.assertRaisesRegex(RuntimeError, "workload_inventory"):
-                preflight(Path(directory), ROOT)
+    def test_old_baseline_fails_before_building(self) -> None:
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            self.assertRaisesRegex(RuntimeError, "workload_inventory"),
+        ):
+            preflight(Path(directory), ROOT)
 
-    def test_dirty_sources_fail_before_output(self):
+    def test_dirty_sources_fail_before_output(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "report"
             with (
@@ -560,7 +587,7 @@ class PerformanceSourceTests(ReportTestCase):
             build.assert_not_called()
             self.assertFalse(output.exists())
 
-    def test_build_failure_cannot_publish_success(self):
+    def test_build_failure_cannot_publish_success(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
             output = root / "report"

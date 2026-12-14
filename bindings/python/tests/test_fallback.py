@@ -3,8 +3,13 @@
 from dataclasses import FrozenInstanceError, asdict, astuple
 
 import pytest
-
-from normalizer_tr import CancellationToken, Hint, NormalizationError, Normalizer
+from normalizer_tr import (
+    CancellationToken,
+    Hint,
+    NormalizationError,
+    Normalizer,
+    NormalizeResult,
+)
 
 POLICIES = ("preserve", "reject", "fallback")
 MELTING_FACE = "\U0001fae0"
@@ -21,7 +26,7 @@ VARIATION = "\U0001f642\ufe0f"
 VARIATION_SPEECH = "unikod u artı bir fe altı dört iki unikod u artı fe e sıfır fe"
 
 
-def assert_partition(source, result):
+def assert_partition(source: str, result: NormalizeResult) -> None:
     encoded = source.encode("utf-8")
     cursor = 0
     for segment in result.segments:
@@ -38,10 +43,18 @@ def assert_partition(source, result):
 
 
 def assert_symbol_owner(
-    source, result, start, end, expected, strategy="unicode_code_point"
-):
+    source: str,
+    result: NormalizeResult,
+    span: tuple[int, int],
+    expected: str,
+    *,
+    strategy: str = "unicode_code_point",
+) -> None:
+    start, end = span
     assert result.normalized_text == expected
-    assert result.complete and not result.issues and result.fallback_used
+    assert result.complete
+    assert not result.issues
+    assert result.fallback_used
     assert len(result.fallbacks) == 1
     assert asdict(result.fallbacks[0]) == {
         "start_byte": start,
@@ -73,14 +86,19 @@ def assert_symbol_owner(
         ),
     ],
 )
-def test_exact_unicode_scalar_sequences_and_owner(source, spoken, policy):
+def test_exact_unicode_scalar_sequences_and_owner(
+    source: str, spoken: str, policy: str
+) -> None:
     result = Normalizer().normalize(source, ambiguity_policy=policy)
     if policy == "fallback":
-        assert_symbol_owner(source, result, 0, len(source.encode("utf-8")), spoken)
+        assert_symbol_owner(source, result, (0, len(source.encode("utf-8"))), spoken)
     else:
         assert result.normalized_text == source
-        assert result.complete and not result.issues and not result.fallback_used
-        assert len(result.segments) == 1 and result.segments[0].kind == "verbatim"
+        assert result.complete
+        assert not result.issues
+        assert not result.fallback_used
+        assert len(result.segments) == 1
+        assert result.segments[0].kind == "verbatim"
         assert_partition(source, result)
 
 
@@ -92,11 +110,14 @@ def test_exact_unicode_scalar_sequences_and_owner(source, spoken, policy):
         ("\u00c512", "unikod u artı sıfır sıfır ce beş bir iki"),
     ],
 )
-def test_nfc_spelling_keeps_original_identifier_diagnostics(source, spoken):
+def test_nfc_spelling_keeps_original_identifier_diagnostics(
+    source: str, spoken: str
+) -> None:
     normalizer = Normalizer()
     end = len(source.encode("utf-8"))
     preserved = normalizer.normalize(source)
-    assert preserved.normalized_text == source and not preserved.complete
+    assert preserved.normalized_text == source
+    assert not preserved.complete
     assert not preserved.fallback_used
     assert len(preserved.issues) == 1
     assert (preserved.issues[0].start_byte, preserved.issues[0].end_byte) == (0, end)
@@ -110,7 +131,9 @@ def test_nfc_spelling_keeps_original_identifier_diagnostics(source, spoken):
     assert not hasattr(captured.value, "normalized_text")
     result = normalizer.normalize(source, ambiguity_policy="fallback")
     assert result.normalized_text == spoken
-    assert result.complete and not result.issues and result.fallback_used
+    assert result.complete
+    assert not result.issues
+    assert result.fallback_used
     assert len(result.segments) == 1
     assert result.segments[0].kind == "fallback"
     assert result.segments[0].rule_id == "source.fallback"
@@ -126,29 +149,30 @@ def test_nfc_spelling_keeps_original_identifier_diagnostics(source, spoken):
     assert_partition(source, result)
 
 
-def test_decomposed_neighbors_padding_and_crlf_keep_original_symbol_owner():
+def test_decomposed_neighbors_padding_and_crlf_keep_original_symbol_owner() -> None:
     prefix, suffix = "o\u0308", "eve\r\n"
     source = f"{prefix}{FAMILY}{suffix}"
     result = Normalizer().normalize(source, ambiguity_policy="fallback")
     start = len(prefix.encode("utf-8"))
     end = start + len(FAMILY.encode("utf-8"))
     assert_symbol_owner(
-        source, result, start, end, f"{prefix} {FAMILY_SPEECH} {suffix}"
+        source, result, (start, end), f"{prefix} {FAMILY_SPEECH} {suffix}"
     )
 
 
 @pytest.mark.parametrize("policy", POLICIES)
-def test_unicode_controls_and_whole_owner_hints_remain_errors(policy):
+def test_unicode_controls_and_whole_owner_hints_remain_errors(policy: str) -> None:
     normalizer = Normalizer()
     for source, hint in [
         ("o\u0308" + FAMILY, Hint(0, 1, "digits")),
         (FAMILY, Hint(0, len("\U0001f468".encode("utf-8")), "digits")),
-        ("Ж12", Hint(len("Ж".encode("utf-8")), len("Ж12".encode("utf-8")), "digits")),
+        ("Ж12", Hint(len("Ж".encode()), len("Ж12".encode()), "digits")),
     ]:
         with pytest.raises(NormalizationError) as captured:
             normalizer.normalize(source, ambiguity_policy=policy, hints=(hint,))
         assert captured.value.code == "invalid_hint"
-        assert captured.value.limit_kind is None and not captured.value.issues
+        assert captured.value.limit_kind is None
+        assert not captured.value.issues
     for source in ("\0", "a\u202eb", "\ud800"):
         with pytest.raises(NormalizationError) as captured:
             normalizer.normalize(source, ambiguity_policy=policy)
@@ -160,55 +184,65 @@ def test_unicode_controls_and_whole_owner_hints_remain_errors(policy):
             MELTING_FACE * 8192, ambiguity_policy=policy, cancellation=token
         )
     assert captured.value.code == "cancelled"
-    assert captured.value.limit_kind is None and not captured.value.issues
+    assert captured.value.limit_kind is None
+    assert not captured.value.issues
     assert not hasattr(captured.value, "normalized_text")
 
 
 @pytest.mark.parametrize("policy", POLICIES)
-def test_unicode_negative_controls_and_primary_hints_keep_all_policies(policy):
+def test_unicode_negative_controls_and_primary_hints_keep_all_policies(
+    policy: str,
+) -> None:
     normalizer = Normalizer()
     for source in ("25 TL; saat 09:30", "q\u0301", "προ Hello"):
         expected = normalizer.normalize(source)
         result = normalizer.normalize(source, ambiguity_policy=policy)
-        assert result == expected and result.complete and not result.fallback_used
+        assert result == expected
+        assert result.complete
+        assert not result.fallback_used
     source = "hello🙂world"
     result = normalizer.normalize(source, ambiguity_policy=policy)
     if policy == "fallback":
         assert_symbol_owner(
             source,
             result,
-            len("hello".encode("utf-8")),
-            len("hello🙂".encode("utf-8")),
+            (len(b"hello"), len("hello🙂".encode())),
             "hello gülümseyen yüz world",
-            "literal",
+            strategy="literal",
         )
     else:
-        assert result.normalized_text == source and result.complete
-        assert not result.fallback_used and not result.issues
+        assert result.normalized_text == source
+        assert result.complete
+        assert not result.fallback_used
+        assert not result.issues
     hinted = normalizer.normalize(
         "IV", ambiguity_policy=policy, hints=(Hint(0, 2, "roman"),)
     )
-    assert hinted.normalized_text == "dört" and hinted.complete
-    assert not hinted.fallback_used and not hinted.issues
+    assert hinted.normalized_text == "dört"
+    assert hinted.complete
+    assert not hinted.fallback_used
+    assert not hinted.issues
 
 
 @pytest.mark.parametrize(("prefix", "suffix"), [("", ""), ("o\u0308", "eve\r\n")])
-def test_installed_target_result_boundary_neighbors(prefix, suffix):
+def test_installed_target_result_boundary_neighbors(prefix: str, suffix: str) -> None:
     normalizer = Normalizer()
     maximum_count = (32768 - len((prefix + suffix).encode("utf-8"))) // len(
         MELTING_FACE.encode("utf-8")
     )
 
-    def normalize_count(count):
+    def normalize_count(count: int) -> NormalizeResult | None:
         source = f"{prefix}{MELTING_FACE * count}{suffix}"
         assert len(source.encode("utf-8")) <= 32768
         try:
             return normalizer.normalize(source, ambiguity_policy="fallback")
         except NormalizationError as error:
-            assert error.code == "limit_exceeded"
-            assert error.limit_kind == "result" and not error.issues
-            assert not hasattr(error, "normalized_text")
-            return None
+            limit_error = error
+        assert limit_error.code == "limit_exceeded"
+        assert limit_error.limit_kind == "result"
+        assert not limit_error.issues
+        assert not hasattr(limit_error, "normalized_text")
+        return None
 
     low, high = 1, maximum_count
     assert normalize_count(low) is not None
@@ -233,11 +267,14 @@ def test_installed_target_result_boundary_neighbors(prefix, suffix):
         assert_symbol_owner(
             source,
             result,
-            len(prefix.encode("utf-8")),
-            len(source.encode("utf-8")) - len(suffix.encode("utf-8")),
+            (
+                len(prefix.encode("utf-8")),
+                len(source.encode("utf-8")) - len(suffix.encode("utf-8")),
+            ),
             expected,
         )
-    assert high == low + 1 and normalize_count(high) is None
+    assert high == low + 1
+    assert normalize_count(high) is None
 
 
 @pytest.mark.parametrize(
@@ -258,13 +295,15 @@ def test_installed_target_result_boundary_neighbors(prefix, suffix):
 def test_source_faithful_fallback(source: str, spoken: str, strategy: str) -> None:
     result = Normalizer().normalize(source, ambiguity_policy="fallback")
     assert result.normalized_text == spoken
-    assert result.complete and not result.issues and result.fallback_used
+    assert result.complete
+    assert not result.issues
+    assert result.fallback_used
     assert result.fallbacks[0].strategy == strategy
     assert "".join(segment.text for segment in result.segments) == spoken
     assert any(segment.kind == "fallback" for segment in result.segments)
     assert "fully_rendered" not in asdict(result)
     with pytest.raises(FrozenInstanceError):
-        setattr(result.fallbacks[0], "reason", "something")
+        result.fallbacks[0].reason = "something"  # type: ignore[misc]  # asserts the runtime freeze
 
 
 def test_fallback_provenance_and_primary_precedence() -> None:
@@ -277,13 +316,16 @@ def test_fallback_provenance_and_primary_precedence() -> None:
     assert record.original_category is None
     primary = normalizer.normalize("25 TL; saat 09:30")
     fallback = normalizer.normalize("25 TL; saat 09:30", ambiguity_policy="fallback")
-    assert fallback == primary and not fallback.fallback_used
+    assert fallback == primary
+    assert not fallback.fallback_used
     hinted = normalizer.normalize(
         "IV", ambiguity_policy="fallback", hints=(Hint(0, 2, "roman"),)
     )
-    assert hinted.normalized_text == "dört" and not hinted.fallback_used
+    assert hinted.normalized_text == "dört"
+    assert not hinted.fallback_used
     preserved = normalizer.normalize("1.234")
-    assert not preserved.complete and not preserved.fallback_used
+    assert not preserved.complete
+    assert not preserved.fallback_used
 
 
 def test_decomposed_crlf_policy_owner_uses_original_bytes() -> None:
@@ -291,8 +333,10 @@ def test_decomposed_crlf_policy_owner_uses_original_bytes() -> None:
     prefix = "o\u0308\r\n"
     source = prefix + "1.234; word"
     preserved = normalizer.normalize(source)
-    assert preserved.normalized_text == source and not preserved.complete
-    assert len(preserved.issues) == 1 and not preserved.fallbacks
+    assert preserved.normalized_text == source
+    assert not preserved.complete
+    assert len(preserved.issues) == 1
+    assert not preserved.fallbacks
     issue = preserved.issues[0]
     assert (issue.start_byte, issue.end_byte, issue.category) == (5, 10, "ambiguous")
     with pytest.raises(NormalizationError) as error:
@@ -302,7 +346,9 @@ def test_decomposed_crlf_policy_owner_uses_original_bytes() -> None:
     assert not hasattr(error.value, "normalized_text")
     fallback = normalizer.normalize(source, ambiguity_policy="fallback")
     assert fallback.normalized_text == prefix + "bin iki yüz otuz dört; word"
-    assert fallback.complete and not fallback.issues and fallback.fallback_used
+    assert fallback.complete
+    assert not fallback.issues
+    assert fallback.fallback_used
     assert len(fallback.fallbacks) == 1
     assert astuple(fallback.fallbacks[0]) == (
         5,
@@ -319,7 +365,8 @@ def test_decomposed_crlf_policy_owner_uses_original_bytes() -> None:
         for segment in result.segments:
             assert segment.start_byte == cursor
             assert segment.start_byte < segment.end_byte
-            assert segment.start_byte in boundaries and segment.end_byte in boundaries
+            assert segment.start_byte in boundaries
+            assert segment.end_byte in boundaries
             if segment.kind in ("verbatim", "unresolved"):
                 assert (
                     segment.text
