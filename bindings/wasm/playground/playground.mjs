@@ -146,12 +146,11 @@ function inspect(button) {
   }
 
   const details = node("dl");
-  details.append(node("dt", truncated ? "Original (preview)" : "Original text"),
-    originalText("dd", excerpt, "original"));
-  for (const [label, value] of [
-    ...fields,
-    ["UTF-8 bytes", `[${record.range.start}, ${record.range.end})`],
-  ]) {
+  details.append(
+    node("dt", truncated ? "Original (preview)" : "Original text"),
+    originalText("dd", excerpt, "original"),
+  );
+  for (const [label, value] of [...fields, ["UTF-8 bytes", `[${record.range.start}, ${record.range.end})`]]) {
     details.append(node("dt", label), node("dd", value));
   }
   sourceDetails.replaceChildren(details);
@@ -211,9 +210,10 @@ function appendRecords(parent, label, records, describe, open = true) {
     details.append(more);
   }
   if (open) showBatch();
-  else details.addEventListener("toggle", () => {
-    if (details.open && shown === 0) showBatch();
-  });
+  else
+    details.addEventListener("toggle", () => {
+      if (details.open && shown === 0) showBatch();
+    });
   parent.append(details);
 }
 
@@ -231,16 +231,16 @@ function issueCount(issues) {
 
 function outcomeSummary(outcome) {
   if (outcome.status !== "ok") {
-    return outcome.code === "Unresolved"
-      ? `unresolved, ${issueCount(outcome.issues)}`
-      : errorLabel(outcome);
+    return outcome.code === "Unresolved" ? `unresolved, ${issueCount(outcome.issues)}` : errorLabel(outcome);
   }
   const { complete, issues, fallback_used } = outcome.result;
   return [
     complete ? "complete" : "incomplete",
     issues.length ? issueCount(issues) : "",
     fallback_used ? "fallback used" : "",
-  ].filter(Boolean).join(", ");
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
 function stateLabel(text, tone) {
@@ -256,8 +256,9 @@ function render(panel, outcome) {
   if (ok) {
     const { complete, fallback_used, normalized_text } = outcome.result;
     const label = complete ? "Complete" : "Incomplete";
-    content.append(stateLabel(fallback_used ? `${label} · Fallback used` : label,
-      complete ? "complete" : "unresolved"));
+    content.append(
+      stateLabel(fallback_used ? `${label} · Fallback used` : label, complete ? "complete" : "unresolved"),
+    );
     const spoken = node("p", normalized_text, "spoken");
     spoken.lang = "tr";
     spoken.dir = "auto";
@@ -265,8 +266,7 @@ function render(panel, outcome) {
   } else {
     const unresolved = outcome.code === "Unresolved";
     const explanation = unresolved ? `No output: review ${issueCount(issues)} below.` : outcome.message;
-    content.append(stateLabel(errorLabel(outcome), unresolved ? "unresolved" : "error"),
-      node("p", explanation));
+    content.append(stateLabel(errorLabel(outcome), unresolved ? "unresolved" : "error"), node("p", explanation));
   }
 
   appendRecords(content, "Issues", issues, ({ category, explanation }) => ({
@@ -287,15 +287,24 @@ function render(panel, outcome) {
       ["Reason", record.reason],
     ],
   }));
-  appendRecords(content, "Segments", segments, ({ text, kind, rule_id }) => {
-    const hasText = Boolean(text.trim());
-    return {
-      text: hasText ? text : "Whitespace",
-      lang: hasText ? "tr" : undefined,
-      description: hasText ? undefined : kind,
-      fields: [["Kind", kind], ["Rule ID", rule_id]],
-    };
-  }, false);
+  appendRecords(
+    content,
+    "Segments",
+    segments,
+    ({ text, kind, rule_id }) => {
+      const hasText = Boolean(text.trim());
+      return {
+        text: hasText ? text : "Whitespace",
+        lang: hasText ? "tr" : undefined,
+        description: hasText ? undefined : kind,
+        fields: [
+          ["Kind", kind],
+          ["Rule ID", rule_id],
+        ],
+      };
+    },
+    false,
+  );
   panel.replaceChildren(content);
 }
 
@@ -328,8 +337,7 @@ function startWorker() {
       data.outcomes.forEach((outcome, index) => render(panels[index], outcome));
       hasResults = true;
       showPending(false);
-      const summary = data.outcomes.map((outcome, index) =>
-        `${policyNames[index]}: ${outcomeSummary(outcome)}.`);
+      const summary = data.outcomes.map((outcome, index) => `${policyNames[index]}: ${outcomeSummary(outcome)}.`);
       setStatus("ready", summary.join(" "));
     }
     running = undefined;

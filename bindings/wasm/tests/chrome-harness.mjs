@@ -18,15 +18,27 @@ export async function withServer(handler, run) {
 
 export async function withChrome(chrome, profile, url, run) {
   const signal = AbortSignal.timeout(30_000);
-  const browser = spawn(chrome, [
-    "--headless", "--no-first-run", "--disable-background-networking",
-    "--remote-debugging-port=0", `--user-data-dir=${profile}`, url,
-  ], { stdio: ["ignore", "ignore", "pipe"] });
+  const browser = spawn(
+    chrome,
+    [
+      "--headless",
+      "--no-first-run",
+      "--disable-background-networking",
+      "--remote-debugging-port=0",
+      `--user-data-dir=${profile}`,
+      url,
+    ],
+    { stdio: ["ignore", "ignore", "pipe"] },
+  );
   const closed = new Promise((resolve) => browser.once("close", resolve));
   let launchError;
   let stderr = "";
-  browser.once("error", (error) => { launchError = error; });
-  browser.stderr.setEncoding("utf8").on("data", (chunk) => { stderr += chunk; });
+  browser.once("error", (error) => {
+    launchError = error;
+  });
+  browser.stderr.setEncoding("utf8").on("data", (chunk) => {
+    stderr += chunk;
+  });
 
   let socket;
   try {
@@ -65,9 +77,13 @@ export async function withChrome(chrome, profile, url, run) {
       assert.ok(!error, `${method}: ${JSON.stringify(error)}`);
       return result;
     }
-    signal.addEventListener("abort", () => {
-      for (const { reject } of pending.values()) reject(signal.reason);
-    }, { once: true });
+    signal.addEventListener(
+      "abort",
+      () => {
+        for (const { reject } of pending.values()) reject(signal.reason);
+      },
+      { once: true },
+    );
 
     // Use the browser CDP socket for discovery and commands. HTTP /json/list can
     // stall during a second Chrome launch even after the debugger is listening.
@@ -78,7 +94,8 @@ export async function withChrome(chrome, profile, url, run) {
       if (!target) await sleep(50, undefined, { signal });
     }
     const { sessionId: pageSession } = await command("Target.attachToTarget", {
-      targetId: target.targetId, flatten: true,
+      targetId: target.targetId,
+      flatten: true,
     });
     return await run({
       send: (method, params, sessionId = pageSession) => send(method, params, sessionId),

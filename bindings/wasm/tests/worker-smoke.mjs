@@ -91,7 +91,10 @@ export async function checkBrowser(bundle, chrome, source, expected) {
     ["/index.mjs", ["text/javascript", await readFile(join(bundle, "index.mjs"))]],
     ["/runtime.mjs", ["text/javascript", await readFile(join(bundle, "runtime.mjs"))]],
     ["/generated/normalizer_tr.js", ["text/javascript", await readFile(join(bundle, "generated", "normalizer_tr.js"))]],
-    ["/generated/normalizer_tr_bg.wasm", ["application/wasm", await readFile(join(bundle, "generated", "normalizer_tr_bg.wasm"))]],
+    [
+      "/generated/normalizer_tr_bg.wasm",
+      ["application/wasm", await readFile(join(bundle, "generated", "normalizer_tr_bg.wasm"))],
+    ],
   ];
 
   async function runFixture(profileName, sentinelUrl, unexpectedUrl) {
@@ -102,22 +105,27 @@ export async function checkBrowser(bundle, chrome, source, expected) {
       routes.set("/index.mjs", ["text/javascript", withUnexpectedFetch(unexpectedUrl)]);
     }
     const requests = [];
-    return withServer((request, response) => {
-      requests.push([request.method, request.url]);
-      response.setHeader("Content-Security-Policy", csp);
-      const route = routes.get(request.url);
-      if (!route || request.method !== "GET") return response.writeHead(404).end();
-      response.writeHead(200, { "Content-Type": route[0] }).end(route[1]);
-    }, async (origin) => {
-      const result = await browserResult(chrome, join(dirname(bundle), profileName), `${origin}/`);
-      const urls = new Set(requests.map(([method, url]) => {
-        assert.equal(method, "GET");
-        assert.ok(routes.has(url) || url === "/favicon.ico", `Unexpected fixture request ${url}`);
-        return url;
-      }));
-      for (const url of routes.keys()) assert.ok(urls.has(url), `Missing static asset request ${url}`);
-      return result;
-    });
+    return withServer(
+      (request, response) => {
+        requests.push([request.method, request.url]);
+        response.setHeader("Content-Security-Policy", csp);
+        const route = routes.get(request.url);
+        if (!route || request.method !== "GET") return response.writeHead(404).end();
+        response.writeHead(200, { "Content-Type": route[0] }).end(route[1]);
+      },
+      async (origin) => {
+        const result = await browserResult(chrome, join(dirname(bundle), profileName), `${origin}/`);
+        const urls = new Set(
+          requests.map(([method, url]) => {
+            assert.equal(method, "GET");
+            assert.ok(routes.has(url) || url === "/favicon.ico", `Unexpected fixture request ${url}`);
+            return url;
+          }),
+        );
+        for (const url of routes.keys()) assert.ok(urls.has(url), `Missing static asset request ${url}`);
+        return result;
+      },
+    );
   }
 
   const outsideRequests = [];
@@ -131,16 +139,17 @@ export async function checkBrowser(bundle, chrome, source, expected) {
       const result = await runFixture("chrome-profile", sentinelUrl);
       assert.deepEqual(result, { outcomes: expected, slice: "1.234" });
       await withServer(recordOutsideRequest, async (unexpectedOrigin) => {
-        await assert.rejects(
-          runFixture("chrome-profile-csp", sentinelUrl, `${unexpectedOrigin}/unexpected`),
-          (error) => error.message.includes(`CSP violation: connect-src ${unexpectedOrigin}`),
+        await assert.rejects(runFixture("chrome-profile-csp", sentinelUrl, `${unexpectedOrigin}/unexpected`), (error) =>
+          error.message.includes(`CSP violation: connect-src ${unexpectedOrigin}`),
         );
       });
     });
   } finally {
     assert.deepEqual(outsideRequests, [], "The off-origin servers must not receive any requests");
   }
-  console.log("Chrome module worker: parity and fixture GETs verified; CSP blocked the sentinel and detected a fire-and-forget fetch.");
+  console.log(
+    "Chrome module worker: parity and fixture GETs verified; CSP blocked the sentinel and detected a fire-and-forget fetch.",
+  );
 }
 
 function browserResult(chrome, profile, url) {
