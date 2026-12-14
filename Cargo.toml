@@ -39,7 +39,7 @@ strip = "debuginfo"
 [dependencies]
 regex = "=1.13.2"
 unicode-normalization = "=0.1.26"
-unicode-segmentation = "=1.13.3"
+unicode-segmentation = "=1.14.0"
 serde = { version = "=1.0.230", features = ["derive"], optional = true }
 
 [dev-dependencies]
