@@ -297,6 +297,37 @@ fn unicode_scalar_sequences_keep_exact_speech_and_one_original_owner() {
 }
 
 #[test]
+fn unicode_18_conjunct_linkers_join_the_following_consonant_in_every_policy() {
+    use unicode_segmentation::UnicodeSegmentation;
+    // Unicode 18 relaxed GB9c: a conjunct linker joins the next consonant without a
+    // preceding consonant. Literal boundaries make a segmentation-table change explicit.
+    let input = "Dr.\u{94D}\u{915}";
+    let boundaries: Vec<_> = input
+        .grapheme_indices(true)
+        .map(|(start, _)| start)
+        .collect();
+    assert_eq!(boundaries, [0, 1, 2]);
+    let normalizer = Normalizer::new().unwrap();
+    for policy in POLICIES {
+        let options = NormalizeOptions {
+            ambiguity_policy: policy,
+            ..Default::default()
+        };
+        let result = normalizer.normalize(input, &options).unwrap();
+        assert_eq!(result.normalized_text(), input, "{policy:?}");
+        assert!(result.complete());
+        assert!(result.issues().is_empty());
+        assert!(!result.fallback_used());
+        assert!(result.fallbacks().is_empty());
+        assert_eq!(result.segments().len(), 1);
+        let segment = &result.segments()[0];
+        assert_eq!(segment.range(), SourceRange::new(0, 9));
+        assert_eq!(segment.kind(), SegmentKind::Verbatim);
+        assert_eq!(segment.rule_id(), "source.verbatim");
+    }
+}
+
+#[test]
 fn unicode_spelling_uses_nfc_recognition_with_original_identifier_provenance() {
     let normalizer = Normalizer::new().unwrap();
     for (input, expected) in [
