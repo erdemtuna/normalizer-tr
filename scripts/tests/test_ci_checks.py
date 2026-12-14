@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -833,6 +834,21 @@ class ToolPinTests(unittest.TestCase):
         self.lock.write_text('version = 1\n\n[[package]]\nname = "dev"\n')
         with self.assertRaisesRegex(RuntimeError, "no locked"):
             write_locked_requirements(output, self.root)
+
+    def test_forked_lock_versions_are_rejected(self) -> None:
+        self.write_lock(maturin="1.15.0", pytest="9.1.1")
+        registry = 'source = { registry = "https://pypi.org/simple" }\n'
+        with self.lock.open("a") as lock:
+            lock.write(f'[[package]]\nname = "Pytest"\nversion = "8.4.2"\n{registry}\n')
+        for check in (
+            check_tool_pins,
+            partial(write_locked_requirements, self.root / "a"),
+        ):
+            with (
+                self.subTest(check=check),
+                self.assertRaisesRegex(RuntimeError, "multiple locked versions"),
+            ):
+                check(self.root)
 
     def test_groups_reject_ranges_markers_conflicts_and_empty_pins(self) -> None:
         for groups in (

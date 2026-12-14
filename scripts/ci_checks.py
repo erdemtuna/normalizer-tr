@@ -133,11 +133,15 @@ def read_tool_pins(root: Path = ROOT) -> dict[str, str]:
 def read_locked_versions(root: Path = ROOT) -> dict[str, str]:
     """Return every registry package in the universal lock, on any platform."""
     lock = tomllib.loads((root / DEVELOPMENT_LOCK).read_text(encoding="utf-8"))
-    return {
-        package_name(package["name"]): package["version"]
-        for package in lock.get("package", [])
-        if "registry" in package.get("source", {})
-    }
+    versions: dict[str, str] = {}
+    for package in lock.get("package", []):
+        if "registry" not in package.get("source", {}):
+            continue
+        name = package_name(package["name"])
+        # A forked resolution would otherwise drop one version from pin checks and audits.
+        if versions.setdefault(name, package["version"]) != package["version"]:
+            raise RuntimeError(f"multiple locked versions are unsupported: {name}")
+    return versions
 
 
 def write_locked_requirements(output: Path, root: Path = ROOT) -> None:
