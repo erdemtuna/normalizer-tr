@@ -16,6 +16,8 @@ concurrency:
 jobs:
   windows:
     name: Rust and installed Python binding (Windows)
+    needs: scope
+    if: needs.scope.outputs.windows == 'true'
     runs-on: windows-latest
     timeout-minutes: 30
     env:
@@ -78,6 +80,8 @@ jobs:
 
   msrv:
     name: Declared minimum Rust 1.94
+    needs: scope
+    if: needs.scope.outputs.msrv == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -93,6 +97,8 @@ jobs:
 
   portable-binding:
     name: Installed binding (${{ matrix.os }}, CPython ${{ matrix.python }})
+    needs: scope
+    if: needs.scope.outputs.portable-binding == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -130,6 +136,8 @@ jobs:
 
   browser-wasm:
     name: Browser WASM binding and playground
+    needs: scope
+    if: needs.scope.outputs.browser-wasm == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -169,6 +177,8 @@ jobs:
 
   contracts:
     name: Public compatibility and workflow checks
+    needs: scope
+    if: needs.scope.outputs.contracts == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
@@ -242,12 +252,17 @@ jobs:
             ${{ runner.temp }}/semver/source-locks.sha256
           if-no-files-found: error
 
-  dependency-scope:
-    name: Select dependency checks
+  scope:
+    name: Select CI scope
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       audit: ${{ steps.scope.outputs.audit }}
+      windows: ${{ steps.scope.outputs.windows }}
+      msrv: ${{ steps.scope.outputs.msrv }}
+      portable-binding: ${{ steps.scope.outputs.portable-binding }}
+      browser-wasm: ${{ steps.scope.outputs.browser-wasm }}
+      contracts: ${{ steps.scope.outputs.contracts }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -256,18 +271,18 @@ jobs:
       - id: scope
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: python -m scripts.ci_checks dependencies --base "$BASE_SHA"
+        run: python -m scripts.ci_checks scope --base "$BASE_SHA"
 
   advisories:
-    needs: dependency-scope
+    needs: scope
     uses: ./.github/workflows/advisories.yml
     with:
-      scan: ${{ needs.dependency-scope.outputs.audit == 'true' }}
+      scan: ${{ needs.scope.outputs.audit == 'true' }}
 
   gate:
     name: CI gate
     if: always()
-    needs: [windows, msrv, portable-binding, browser-wasm, contracts, dependency-scope, advisories]
+    needs: [scope, windows, msrv, portable-binding, browser-wasm, contracts, advisories]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

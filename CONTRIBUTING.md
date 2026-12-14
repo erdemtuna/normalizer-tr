@@ -286,6 +286,22 @@ dependency/workflow PRs, scheduled maintenance and release builds. Network/tool
 failures are failures, not clean audits. Core/binding consumers still require
 no Python runtime dependency. There is no automatic dependency merge.
 
+## CI scope
+
+Pushes to `main` and manual runs execute every CI job. A PR skips a job only
+when every path changed since the PR base matches a narrow scope in
+`scripts/ci_checks.py` that excludes that job: presentation files (`assets/`,
+`SECURITY.md`, issue and PR templates) run no job, browser playground and test
+files run only the browser job, and Python tool lock updates run only the
+Windows and installed-binding jobs. Any other path, including README, docs and
+the changelog, runs everything. `CI gate` accepts a skipped job only when the
+successful scope job deselected it. Performance evidence instead considers the
+latest push.
+
+Add a scope only after confirming that no other job reads its paths, and test
+it in `scripts/tests/test_ci_checks.py`. CodeQL runs on main, weekly and on PRs
+that change more than Markdown, `assets/` or issue templates.
+
 ## Full verification
 
 For full local package/consumer/audit/performance verification, provision:

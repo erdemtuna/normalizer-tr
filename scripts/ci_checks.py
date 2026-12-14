@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import tomllib
+from dataclasses import dataclass
 from importlib import metadata
 from pathlib import Path
 
@@ -52,6 +53,49 @@ PERFORMANCE_PREFIXES = (
     "benches/latency/",
     "tests/fixtures/",
     "tests/support/",
+)
+SCOPE_JOB = "scope"
+AUDIT_JOB = "advisories"
+SCOPED_JOBS = ("windows", "msrv", "portable-binding", "browser-wasm", "contracts")
+COMMIT_SHA = re.compile(r"[0-9a-f]{40}")
+
+
+@dataclass(frozen=True)
+class PathScope:
+    """Paths that provably affect only `jobs`; every other path selects full CI."""
+
+    name: str
+    jobs: frozenset
+    files: frozenset = frozenset()
+    prefixes: tuple = ()
+
+    def matches(self, path):
+        return path in self.files or path.startswith(self.prefixes)
+
+
+# Add a scope only with evidence that no other CI job reads its paths, plus a test.
+NARROW_SCOPES = (
+    PathScope(
+        "presentation",
+        frozenset(),
+        files=frozenset({"SECURITY.md", ".github/PULL_REQUEST_TEMPLATE.md"}),
+        prefixes=("assets/", ".github/ISSUE_TEMPLATE/"),
+    ),
+    PathScope(
+        "browser assets",
+        frozenset({"browser-wasm"}),
+        prefixes=("bindings/wasm/playground/", "bindings/wasm/tests/"),
+    ),
+    PathScope(
+        "Python tool lock",
+        frozenset({"windows", "portable-binding"}),
+        files=frozenset(
+            {
+                "bindings/python/requirements-dev.in",
+                "bindings/python/requirements-dev.txt",
+            }
+        ),
+    ),
 )
 
 
@@ -156,6 +200,59 @@ def performance_changes(paths):
     )
 
 
+def select_jobs(paths):
+    """Return the scoped CI jobs a change can affect, failing open to all jobs."""
+    if not paths:
+        return frozenset(SCOPED_JOBS)
+    selected = set()
+    for path in paths:
+        scope = next((scope for scope in NARROW_SCOPES if scope.matches(path)), None)
+        if scope is None:
+            return frozenset(SCOPED_JOBS)
+        selected |= scope.jobs
+    return frozenset(selected)
+
+
+def changed_paths(base):
+    """List paths changed from `base` to HEAD, keeping both sides of renames."""
+    paths = subprocess.check_output(
+        ["git", "diff", "--no-renames", "--name-only", "-z", base, "HEAD", "--"],
+        cwd=ROOT,
+        text=True,
+    ).split("\0")
+    return [path for path in paths if path]
+
+
+def select_ci_scope(event_name, base):
+    # Unlike performance evidence (latest push), the gate must cover the whole PR.
+    diff_base = base or None
+    if event_name == "pull_request" and (
+        diff_base is None or COMMIT_SHA.fullmatch(diff_base) is None
+    ):
+        raise RuntimeError("CI scope requires the exact pull request base commit")
+    paths = None if diff_base is None else changed_paths(diff_base)
+    audit = paths is None or dependency_changes(paths)
+    if event_name == "pull_request":
+        jobs = select_jobs(paths)
+        reason = f"Checked {len(paths)} changed paths from PR base {diff_base}."
+    else:
+        jobs = frozenset(SCOPED_JOBS)
+        reason = f"`{event_name}` runs every job."
+    outputs = [f"audit={str(audit).lower()}"] + [
+        f"{job}={str(job in jobs).lower()}" for job in SCOPED_JOBS
+    ]
+    skipped = [job for job in SCOPED_JOBS if job not in jobs]
+    summary = (
+        f"## CI scope\n\n{reason}\n\n"
+        f"Run: {', '.join(job for job in SCOPED_JOBS if job in jobs) or 'none'}\n\n"
+        f"Skipped: {', '.join(skipped) or 'none'}\n"
+    )
+    with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
+        stream.write("\n".join(outputs) + "\n")
+    with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:
+        stream.write(summary)
+
+
 def performance_scope_base(event_name, action, before, pr_base):
     if event_name == "workflow_dispatch":
         return None
@@ -208,12 +305,7 @@ def select_performance_changes(base_checkout):
             cwd=ROOT,
             check=True,
         )
-        paths = subprocess.check_output(
-            ["git", "diff", "--no-renames", "--name-only", "-z", base, "HEAD", "--"],
-            cwd=ROOT,
-            text=True,
-        ).split("\0")
-        paths = [path for path in paths if path]
+        paths = changed_paths(base)
         run = performance_changes(paths)
         kind = "latest push" if event["action"] == "synchronize" else "full PR"
         reason = f"Checked {kind} changes from {base}: " + (
@@ -227,9 +319,26 @@ def select_performance_changes(base_checkout):
         stream.write(f"## Performance scope\n\n{reason}\n")
 
 
-def require_success(jobs):
-    if not jobs or any(job["result"] != "success" for job in jobs.values()):
-        raise RuntimeError(f"required CI jobs did not all succeed: {jobs}")
+def require_ci(needs):
+    """Accept a skipped scoped job only when the successful scope job deselected it."""
+    if not needs:
+        raise RuntimeError("required CI jobs are missing")
+    scope = needs.get(SCOPE_JOB, {})
+    selection = (scope.get("outputs") or {}) if scope.get("result") == "success" else {}
+    failures = [
+        f"{job}: missing"
+        for job in (SCOPE_JOB, AUDIT_JOB, *SCOPED_JOBS)
+        if job not in needs
+    ]
+    for job, state in needs.items():
+        result = state.get("result")
+        deselected = job in SCOPED_JOBS and selection.get(job) == "false"
+        if result != "success" and not (result == "skipped" and deselected):
+            failures.append(f"{job}: {result}")
+    if failures:
+        raise RuntimeError(
+            "required CI jobs did not all succeed: " + ", ".join(failures)
+        )
 
 
 def check_tool_pins(root=ROOT):
@@ -279,7 +388,7 @@ def main():
         "action",
         choices=(
             "gate",
-            "dependencies",
+            "scope",
             "pins",
             "tool-version",
             "installed",
@@ -293,7 +402,9 @@ def main():
     parser.add_argument("--base-checkout", type=Path)
     args = parser.parse_args()
     if args.action == "gate":
-        require_success(json.loads(os.environ["CI_NEEDS"]))
+        require_ci(json.loads(os.environ["CI_NEEDS"]))
+    elif args.action == "scope":
+        select_ci_scope(os.environ["GITHUB_EVENT_NAME"], args.base)
     elif args.action == "pins":
         check_tool_pins()
     elif args.action == "tool-version":
@@ -313,15 +424,6 @@ def main():
             stream.write(f"reference={reference}\n")
     elif args.action == "performance-scope":
         select_performance_changes(args.base_checkout)
-    else:
-        changed = True
-        if args.base:
-            paths = subprocess.check_output(
-                ["git", "diff", "--name-only", args.base, "HEAD"], text=True
-            ).splitlines()
-            changed = dependency_changes(paths)
-        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
-            stream.write(f"audit={str(changed).lower()}\n")
 
 
 if __name__ == "__main__":
