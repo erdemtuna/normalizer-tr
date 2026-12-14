@@ -1,7 +1,9 @@
 {
-  // The Node.js entry point reads the WASM file with node:fs. It shares the web-target wasm-bindgen
-  // glue, whose declarations use WebAssembly, Request and BufferSource; Node.js provides these at
-  // runtime, and the WebWorker lib types them without DOM-only globals such as document.
+  // The Node.js entry point reads the WASM file with node:fs and shares the web-target
+  // wasm-bindgen glue. The WebWorker lib supplies the WebAssembly, BufferSource and RequestInfo
+  // types that glue declares, which @types/node 22 lacks. Accepted tradeoff: it also admits
+  // worker-only globals Node.js does not have (self, importScripts, location, URLPattern), so
+  // the Node smoke and contract tests, which execute node.mjs, remain the runtime check.
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "lib": ["es2024", "webworker", "esnext.disposable"],

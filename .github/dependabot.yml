@@ -37,3 +37,7 @@ updates:
     groups:
       javascript-tools:
         update-types: [minor, patch]
+    ignore:
+      # Types must match the engines floor (Node >=22.12), not the newest Node major.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
