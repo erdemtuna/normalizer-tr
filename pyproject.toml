@@ -1,6 +1,36 @@
 # Repository-wide Python development configuration. The published binding has its
 # own build manifest in bindings/python/pyproject.toml.
 
+[project]
+name = "normalizer-tr-development"
+version = "0"
+description = "Unpublished development environment for the normalizer-tr repository"
+requires-python = ">=3.11,<3.15"
+
+# Exact direct tool pins; uv.lock pins and hashes the full universal closure.
+[dependency-groups]
+build = ["maturin==1.16.0"]
+test = ["pytest==9.2.0"]
+lint = ["ruff==0.17.6"]
+typecheck = ["mypy==2.4.1"]
+release = ["twine==7.0.0"]
+audit = ["pip-audit==2.10.1"]
+dev = [
+    { include-group = "build" },
+    { include-group = "test" },
+    { include-group = "lint" },
+    { include-group = "typecheck" },
+    { include-group = "release" },
+    { include-group = "audit" },
+]
+
+[tool.uv]
+package = false
+required-version = "==0.13.15"
+default-groups = ["dev"]
+# Security floor for pip-audit -> CacheControl[filecache].
+constraint-dependencies = ["filelock>=4.3.3"]
+
 [tool.ruff]
 target-version = "py311"
 

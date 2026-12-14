@@ -15,6 +15,9 @@ on:
 permissions:
   contents: read
 
+env:
+  UV_PYTHON_DOWNLOADS: never
+
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
@@ -100,6 +103,10 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
           architecture: ${{ matrix.architecture }}
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          activate-environment: true
+          enable-cache: false
       - name: Isolate the release toolchain from the runner image
         run: echo "RUSTUP_HOME=$RUNNER_TEMP/normalizer-rustup" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d
@@ -121,12 +128,10 @@ jobs:
           args: --release --locked --manifest-path bindings/python/Cargo.toml --interpreter ${{ matrix.platform == 'linux' && format('python{0}', matrix.python) || 'python' }} --out dist
       - name: Install exact wheel and test public API
         run: |
-          python -m pip install --constraint bindings/python/requirements-dev.txt pytest twine
-          python -m pip check
-          python -m scripts.ci_checks installed --tools pytest twine
+          uv sync --locked --no-default-groups --group test --group release
           python -m scripts.release_artifacts inspect dist --python "${{ matrix.python }}" --platform "${{ matrix.platform }}"
           python -m twine check --strict dist/*
-          python -m pip install --no-deps dist/*.whl
+          uv pip install --no-deps dist/*.whl
           python -m pytest bindings/python/tests -q
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -146,6 +151,10 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.13"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          activate-environment: true
+          enable-cache: false
       - name: Isolate the source-build toolchain from the runner image
         run: echo "RUSTUP_HOME=$RUNNER_TEMP/normalizer-rustup" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d
@@ -154,14 +163,12 @@ jobs:
           components: rustfmt, clippy
       - name: Build and consume sdist
         run: |
-          python -m pip install --constraint bindings/python/requirements-dev.txt maturin pytest twine
-          python -m pip check
-          python -m scripts.ci_checks installed --tools maturin pytest twine
+          uv sync --locked --no-default-groups --group build --group test --group release
           cargo metadata --locked --no-deps --format-version 1 > /dev/null
           python -m maturin sdist --manifest-path bindings/python/Cargo.toml --out dist
           python -m scripts.release_artifacts inspect dist --sdist
           python -m twine check --strict dist/*
-          python -m pip install --no-deps dist/*.tar.gz
+          uv pip install --no-deps dist/*.tar.gz
           python -m pytest bindings/python/tests -q
       - name: Package and dry-run core publication
         run: |

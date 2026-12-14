@@ -17,15 +17,18 @@ Set-Location normalizer-tr
 cargo test --locked
 ```
 
-For Python development:
+For Python development, install [uv](https://docs.astral.sh/uv/) at the version
+pinned by `required-version` in the root `pyproject.toml`, then:
 
 ```powershell
-py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r .\bindings\python\requirements-dev.txt
-.\.venv\Scripts\python.exe -m scripts.ci_checks installed
-.\.venv\Scripts\python.exe -m pip install .\bindings\python
+uv sync --locked
+uv pip install --reinstall .\bindings\python
 .\.venv\Scripts\python.exe -m pytest .\bindings\python\tests -q
 ```
+
+`uv sync --locked` creates `.venv` with every development tool group from the
+hashed, cross-platform `uv.lock` and fails if the lock is stale. A later exact sync
+removes the separately installed binding, so reinstall it after syncing.
 
 Core/binding development needs no Torch, model files or credentials.
 
@@ -243,38 +246,31 @@ rework and CI feedback duration, not lines changed or PR counts.
 
 ## Dependency maintenance
 
-Dependabot proposes related Cargo, Python-tool and Actions updates. Edit exact
-direct-tool pins in `bindings/python/requirements-dev.in`, then regenerate the
-committed `requirements-dev.txt` with its pinned pip-tools generator in an isolated
-CPython 3.13 environment:
+Dependabot proposes related Cargo, Python-tool and Actions updates. Python tools
+are exact direct pins in the root `pyproject.toml` dependency groups (`build`,
+`test`, `lint`, `typecheck`, `release`, `audit`; `dev` includes them all). The
+committed `uv.lock` resolves them once for every supported platform and Python
+version and records hashes. After editing a pin, relock and check:
 
 ```powershell
-$python = (Resolve-Path .\.venv\Scripts\python.exe).Path
-Push-Location .\bindings\python
-try {
-    & $python -m piptools compile --allow-unsafe --strip-extras --no-emit-index-url --no-emit-trusted-host --output-file requirements-dev.txt requirements-dev.in
-    if ($LASTEXITCODE -ne 0) { throw 'Tool lock generation failed.' }
-} finally {
-    Pop-Location
-}
-& $python -m pip install -r .\bindings\python\requirements-dev.txt
-& $python -m scripts.ci_checks pins
-& $python -m scripts.ci_checks installed
+uv lock
+uv sync --locked
+.\.venv\Scripts\python.exe -m scripts.ci_checks pins
 ```
 
-Do not hand-edit the generated lock or upgrade unrelated packages incidentally.
-The matching `.in`/`.txt` files let Dependabot use its native pip-compile updater.
-The source explicitly includes conditional tooling dependencies for Windows,
-Linux and older supported Python versions; subset consumers install only their
-needed tools using the lock as pip constraints. CI verifies their actual
-dependency closure, including enabled extras and environment markers, so a new
-platform dependency cannot silently remain unpinned. Revalidate Windows/Linux
-tool environments and supported release subsets after regenerating.
+Do not hand-edit `uv.lock` or upgrade unrelated packages incidentally (`uv lock`
+keeps existing versions unless asked to upgrade). Transitive security floors belong
+in `[tool.uv] constraint-dependencies`. Each workflow job syncs only the groups it
+needs with `uv sync --locked`, which installs the exact locked closure. Update uv
+itself by changing `required-version`; `astral-sh/setup-uv` reads it.
 
 Workflows and `scripts/verify.ps1` consume these pins rather than maintain their
-own versions. The necessary isolated-build maturin pin in `pyproject.toml` must
-still match; `python -m scripts.ci_checks pins` checks that invariant and rejects
-duplicate installer pins. No write-enabled PR repair workflow or automatic merge
+own versions. The isolated-build maturin pin in `bindings/python/pyproject.toml`
+must still match; `python -m scripts.ci_checks pins` checks that invariant and
+rejects duplicated installer, action or uv version pins and retired lock files.
+Dependabot's uv updater does not edit that build manifest, so its separate maturin
+PR fails `pins` until the same PR updates `bindings/python/pyproject.toml`; this
+keeps wheels, sdists and the development environment on one reviewed maturin. No write-enabled PR repair workflow or automatic merge
 policy is used. Native updates can still require maintainer reconciliation if
 upstream platform requirements change.
 
@@ -289,8 +285,8 @@ remove rules. mypy runs in strict mode over the binding, its tests, scripts and
 benchmarks; pytest runs in strict mode and treats warnings as errors. Suppressions
 name a specific code and give a reason.
 
-RustSec and the isolated Python development/build environment are audited on
-dependency/workflow PRs, scheduled maintenance and release builds. Network/tool
+RustSec and every package in the universal `uv.lock` (all platforms and Python
+versions, not only the auditing runner's) are audited on dependency/workflow PRs, scheduled maintenance and release builds. Network/tool
 failures are failures, not clean audits. Core/binding consumers still require
 no Python runtime dependency. There is no automatic dependency merge.
 
@@ -301,8 +297,8 @@ when every path changed since the PR base matches a narrow scope in
 `scripts/ci_checks.py` that excludes that job: presentation files (`assets/`,
 `SECURITY.md`, issue and PR templates) run no job, browser playground and test
 files and the root JavaScript tooling configuration run only the browser job,
-and Python tool lock updates run only the
-Windows and installed-binding jobs. Any other path, including README, docs and
+and Python development environment changes (root `pyproject.toml`, `uv.lock`) run
+only the Windows and installed-binding jobs. Any other path, including README, docs and
 the changelog, runs everything. `CI gate` accepts a skipped job only when the
 successful scope job deselected it. Performance evidence instead considers the
 latest push.

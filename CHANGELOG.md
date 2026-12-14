@@ -15,6 +15,9 @@ Platform requirements are in the [README](README.md) and
 - Development checks run mypy in strict mode across the binding, its tests,
   scripts and benchmarks, a broader explicit Ruff rule set, and strict pytest
   with warnings as errors. Configuration moves to the root `pyproject.toml`.
+- The development environment uses uv: exact tool pins live in PEP 735 dependency
+  groups and a hashed, cross-platform `uv.lock` replaces the pip-tools
+  `requirements-dev` files; CI jobs sync only the groups they need.
 
 ## 0.10.0 - 2026-12-11
 
