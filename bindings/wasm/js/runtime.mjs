@@ -1,13 +1,38 @@
 import init, { preflight_limits, WasmNormalizer } from "./generated/normalizer_tr.js";
 
+/** @import { NormalizeOutcome, Normalizer, WasmInput } from "./index.d.mts" */
+
+/**
+ * @typedef {object} PreflightLimit
+ * @property {number} max
+ * @property {NormalizeOutcome} outcome
+ */
+
+/**
+ * Limits the WASM module reports so oversized requests never cross into it.
+ * @typedef {object} PreflightLimits
+ * @property {PreflightLimit} input
+ * @property {PreflightLimit} hints
+ * @property {number} options_json_chars
+ */
+
+/** @typedef {(source: WasmInput | undefined) => WasmInput | undefined | Promise<WasmInput | undefined>} SourceLoader */
+
+/** @type {Promise<PreflightLimits> | undefined} */
 let initialization;
 const tooManyHints = Symbol();
 
+/** @param {string} scalar */
 function utf8Width(scalar) {
-  const cp = scalar.codePointAt(0);
+  // String iteration yields non-empty scalars, so the first code point always exists.
+  const cp = /** @type {number} */ (scalar.codePointAt(0));
   return cp <= 0x7f ? 1 : cp <= 0x7ff ? 2 : cp <= 0xffff ? 3 : 4;
 }
 
+/**
+ * @param {string} input
+ * @param {number} limit
+ */
 function exceedsByteLimit(input, limit) {
   let bytes = 0;
   for (const scalar of input) {
@@ -17,17 +42,24 @@ function exceedsByteLimit(input, limit) {
   return false;
 }
 
+/** @returns {NormalizeOutcome} */
 function invalidOptions(message = "Options must serialize to JSON.") {
   return { status: "error", code: "InvalidOptions", message };
 }
 
+/**
+ * @param {WasmInput | Promise<WasmInput> | undefined} moduleOrPath
+ * @param {SourceLoader} [loadSource]
+ * @returns {Promise<Normalizer>}
+ */
 export async function initializeNormalizer(moduleOrPath, loadSource = (source) => source) {
   let limits;
   if (initialization === undefined) {
     initialization = Promise.resolve(moduleOrPath)
       .then(loadSource)
-      .then((source) => init({ module_or_path: source }))
-      .then(() => JSON.parse(preflight_limits()))
+      // wasm-bindgen falls back to the WASM file beside its glue module when no source is given.
+      .then((source) => init(source === undefined ? undefined : { module_or_path: source }))
+      .then(() => /** @type {PreflightLimits} */ (JSON.parse(preflight_limits())))
       .catch((error) => {
         initialization = undefined;
         throw error;
@@ -51,17 +83,28 @@ export async function initializeNormalizer(moduleOrPath, loadSource = (source) =
       }
       if (exceedsByteLimit(input, limits.input.max)) return { ...limits.input.outcome };
 
+      /** @type {unknown} */
       let root;
+      // JSON.stringify returns undefined for unserializable roots such as functions.
+      /** @type {string | undefined} */
       let optionsJson;
       try {
-        optionsJson = JSON.stringify(options, function (key, value) {
-          if (root === undefined) root = value;
-          // Check the serialized root's hints before stringify visits any entries.
-          else if (this === root && key === "hints" && Array.isArray(value) && value.length > limits.hints.max) {
-            throw tooManyHints;
-          }
-          return value;
-        });
+        optionsJson = JSON.stringify(
+          options,
+          /**
+           * @this {unknown}
+           * @param {string} key
+           * @param {unknown} value
+           */
+          function (key, value) {
+            if (root === undefined) root = value;
+            // Check the serialized root's hints before stringify visits any entries.
+            else if (this === root && key === "hints" && Array.isArray(value) && value.length > limits.hints.max) {
+              throw tooManyHints;
+            }
+            return value;
+          },
+        );
       } catch (error) {
         return error === tooManyHints ? { ...limits.hints.outcome } : invalidOptions();
       }
@@ -77,6 +120,7 @@ export async function initializeNormalizer(moduleOrPath, loadSource = (source) =
   };
 }
 
+/** @type {typeof import("./index.d.mts").sourceRangeMapper} */
 export function sourceRangeMapper(input) {
   if (!input.isWellFormed()) {
     throw new TypeError("Input must be a well-formed Unicode string.");

@@ -9,13 +9,22 @@ const [site, chrome, screenshots] = process.argv.slice(2);
 assert.ok(site && chrome, "Usage: playground-smoke.mjs <built site> <Chrome> [screenshots directory]");
 const prefix = "/normalizer-tr/";
 const files = [
-  "index.html", "styles.css", "playground.mjs", "worker.mjs", "examples.mjs",
-  "index.mjs", "runtime.mjs", "generated/normalizer_tr.js", "generated/normalizer_tr_bg.wasm",
+  "index.html",
+  "styles.css",
+  "playground.mjs",
+  "worker.mjs",
+  "examples.mjs",
+  "index.mjs",
+  "runtime.mjs",
+  "generated/normalizer_tr.js",
+  "generated/normalizer_tr_bg.wasm",
 ];
 const entries = await readdir(site, { recursive: true, withFileTypes: true });
 assert.deepEqual(
-  entries.filter((entry) => !entry.isDirectory())
-    .map((entry) => join(entry.parentPath, entry.name)).sort(),
+  entries
+    .filter((entry) => !entry.isDirectory())
+    .map((entry) => join(entry.parentPath, entry.name))
+    .sort(),
   files.map((name) => join(site, name)).sort(),
   "The smoke fixture must cover every emitted site file",
 );
@@ -26,10 +35,14 @@ const mime = {
   ".mjs": "text/javascript",
   ".wasm": "application/wasm",
 };
-const routes = new Map(await Promise.all(files.map(async (file) => [
-  prefix + (file === "index.html" ? "" : file),
-  { mime: mime[extname(file)], body: await readFile(join(site, file)) },
-])));
+const routes = new Map(
+  await Promise.all(
+    files.map(async (file) => [
+      prefix + (file === "index.html" ? "" : file),
+      { mime: mime[extname(file)], body: await readFile(join(site, file)) },
+    ]),
+  ),
+);
 const profile = await mkdtemp(join(tmpdir(), "playground-chrome-"));
 const requests = [];
 let holdFirstWasm = true;
@@ -56,7 +69,8 @@ function serve(request, response) {
 
 try {
   await withServer(serve, (origin) =>
-    withChrome(chrome, profile, "about:blank", (browser) => checkPlayground(origin, browser)));
+    withChrome(chrome, profile, "about:blank", (browser) => checkPlayground(origin, browser)),
+  );
 } finally {
   await rm(profile, { recursive: true, force: true, maxRetries: 5 });
 }
@@ -77,28 +91,32 @@ async function checkPlayground(origin, { command, listen, signal }) {
     if (method === "Log.entryAdded" && params.entry.source === "security") csp.push(params.entry);
     if (method === "Target.attachedToTarget") {
       const { sessionId } = params;
-      Promise.all(["Network.enable", "Audits.enable", "Log.enable"].map((method) =>
-        command(method, {}, sessionId)))
+      Promise.all(["Network.enable", "Audits.enable", "Log.enable"].map((method) => command(method, {}, sessionId)))
         .then(() => command("Runtime.runIfWaitingForDebugger", {}, sessionId))
-        .then(() => { monitoredWorkers += 1; })
+        .then(() => {
+          monitoredWorkers += 1;
+        })
         .catch((error) => monitorErrors.push(error));
     }
   });
-  await Promise.all(["Page.enable", "Network.enable", "Audits.enable", "Log.enable"].map((method) =>
-    command(method)));
+  await Promise.all(["Page.enable", "Network.enable", "Audits.enable", "Log.enable"].map((method) => command(method)));
   await command("Target.setAutoAttach", {
-    autoAttach: true, waitForDebuggerOnStart: true, flatten: true, filter: [{ type: "worker" }],
+    autoAttach: true,
+    waitForDebuggerOnStart: true,
+    flatten: true,
+    filter: [{ type: "worker" }],
   });
 
   async function evaluate(expression) {
     const { result, exceptionDetails } = await command("Runtime.evaluate", {
-      expression, returnByValue: true,
+      expression,
+      returnByValue: true,
     });
     assert.ok(!exceptionDetails, JSON.stringify(exceptionDetails));
     return result.value;
   }
   async function until(expression) {
-    while (!await evaluate(expression)) await sleep(35, undefined, { signal });
+    while (!(await evaluate(expression))) await sleep(35, undefined, { signal });
   }
   const read = (selector) => evaluate(`document.querySelector(${JSON.stringify(selector)})?.textContent`);
   const submit = async (text) => {
@@ -109,17 +127,21 @@ async function checkPlayground(origin, { command, listen, signal }) {
     })()`);
     await command("Input.insertText", { text });
   };
-  const ready = () => until(`document.querySelector("#status")?.dataset.state === "ready" &&
+  const ready = () =>
+    until(`document.querySelector("#status")?.dataset.state === "ready" &&
     document.querySelector(".policies")?.getAttribute("aria-busy") === "false"`);
   const viewport = (width, height) =>
     command("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
-  const colorScheme = (value) => command("Emulation.setEmulatedMedia", {
-    features: [{ name: "prefers-color-scheme", value }],
-  });
+  const colorScheme = (value) =>
+    command("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-color-scheme", value }],
+    });
   async function capture(name) {
     if (!screenshots) return;
     await mkdir(screenshots, { recursive: true });
-    const { cssContentSize: { height } } = await command("Page.getLayoutMetrics");
+    const {
+      cssContentSize: { height },
+    } = await command("Page.getLayoutMetrics");
     const width = await evaluate("window.innerWidth");
     const { data } = await command("Page.captureScreenshot", {
       captureBeyondViewport: true,
@@ -164,15 +186,21 @@ async function checkPlayground(origin, { command, listen, signal }) {
   assert.equal(await read("#bytes"), "25 / 32,768 UTF-8 bytes");
   assert.equal(await read("#preserve .state"), "Incomplete");
   assert.equal(await read("#preserve .spoken"), "İşlem 🧪: yirmi beş Türk lirası; AB12");
-  assert.equal(await evaluate('document.querySelector("#preserve details:last-child button")'), null,
-    "Collapsed segments should not create buttons");
+  assert.equal(
+    await evaluate('document.querySelector("#preserve details:last-child button")'),
+    null,
+    "Collapsed segments should not create buttons",
+  );
   assert.equal(await read("#reject .state"), "Unresolved");
   assert.equal(await read("#reject .state + p"), "No output: review 1 issue below.");
   assert.match(await read("#reject .record-description"), /structured identifier/u);
   assert.equal(await read("#reject .spoken"), undefined);
   assert.equal(await read("#fallback .state"), "Complete · Fallback used");
   assert.match(await read("#fallback .spoken"), /yirmi beş Türk lirası; a be bir iki$/u);
-  assert.equal(await read("#status"), "Preserve: incomplete, 1 issue. Reject: unresolved, 1 issue. Fallback: complete, fallback used.");
+  assert.equal(
+    await read("#status"),
+    "Preserve: incomplete, 1 issue. Reject: unresolved, 1 issue. Fallback: complete, fallback used.",
+  );
 
   await evaluate('document.querySelector("#reject summary").focus()');
   for (const type of ["keyDown", "keyUp"]) {
@@ -186,13 +214,15 @@ async function checkPlayground(origin, { command, listen, signal }) {
 
   // Hover and keyboard focus only preview a record; a click or tap toggles its selection.
   const marked = () => read("#source mark:not([hidden])");
-  const pressed = (selector) => evaluate(`document.querySelector(${JSON.stringify(selector)}).getAttribute("aria-pressed")`);
+  const pressed = (selector) =>
+    evaluate(`document.querySelector(${JSON.stringify(selector)}).getAttribute("aria-pressed")`);
   const press = async (key, code, windowsVirtualKeyCode) => {
     for (const type of ["keyDown", "keyUp"]) {
       await command("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode });
     }
   };
-  const pointAt = (selector) => evaluate(`(() => {
+  const pointAt = (selector) =>
+    evaluate(`(() => {
     const element = document.querySelector(${JSON.stringify(selector)});
     element.scrollIntoView({ block: "center" });
     const { x, y, width, height } = element.getBoundingClientRect();
@@ -206,8 +236,22 @@ async function checkPlayground(origin, { command, listen, signal }) {
     const { x, y } = await pointAt(selector);
     const clicks = await evaluate("window.recordedClicks ?? 0");
     await command("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
-    await command("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", buttons: 1, clickCount: 1 });
-    await command("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", buttons: 0, clickCount: 1 });
+    await command("Input.dispatchMouseEvent", {
+      type: "mousePressed",
+      x,
+      y,
+      button: "left",
+      buttons: 1,
+      clickCount: 1,
+    });
+    await command("Input.dispatchMouseEvent", {
+      type: "mouseReleased",
+      x,
+      y,
+      button: "left",
+      buttons: 0,
+      clickCount: 1,
+    });
     await until(`(window.recordedClicks ?? 0) > ${clicks}`);
   };
   await evaluate(`document.addEventListener("click", () => {
@@ -275,10 +319,15 @@ async function checkPlayground(origin, { command, listen, signal }) {
   assert.match(await read("#source-details"), /Kind.+Rule ID.+UTF-8 bytes/u);
   await evaluate('document.querySelector("#preserve details:last-child").open = false');
   await viewport(320, 844);
-  assert.equal(await evaluate("document.documentElement.scrollWidth"), await evaluate("document.documentElement.clientWidth"));
-  assert.ok(await evaluate(`document.querySelector("#preset").getBoundingClientRect().right <=
+  assert.equal(
+    await evaluate("document.documentElement.scrollWidth"),
+    await evaluate("document.documentElement.clientWidth"),
+  );
+  assert.ok(
+    await evaluate(`document.querySelector("#preset").getBoundingClientRect().right <=
     document.querySelector("#input").getBoundingClientRect().right`),
-    "The longest preset label must not widen the select beyond its panel");
+    "The longest preset label must not widen the select beyond its panel",
+  );
   await viewport(390, 844);
   await colorScheme("light");
   const touchPoint = await evaluate(`(() => {
@@ -296,9 +345,14 @@ async function checkPlayground(origin, { command, listen, signal }) {
   assert.equal(await read("#source mark:not([hidden])"), "AB12");
   assert.ok(await evaluate(sourceAboveViewport), "Selecting a record must not jump the page");
   assert.match(await read("#source-details"), /Attempted classIdentifier.*StrategyLiteral.*Reason/su);
-  assert.equal(await evaluate("document.documentElement.scrollWidth"), await evaluate("document.documentElement.clientWidth"));
-  assert.ok(await evaluate(`document.querySelector("#fallback-title").getBoundingClientRect().top >
-    document.querySelector("#reject-title").getBoundingClientRect().bottom`));
+  assert.equal(
+    await evaluate("document.documentElement.scrollWidth"),
+    await evaluate("document.documentElement.clientWidth"),
+  );
+  assert.ok(
+    await evaluate(`document.querySelector("#fallback-title").getBoundingClientRect().top >
+    document.querySelector("#reject-title").getBoundingClientRect().bottom`),
+  );
   await evaluate("scrollTo(0, 0)");
   await capture("playground-mobile.png");
 
@@ -331,8 +385,11 @@ async function checkPlayground(origin, { command, listen, signal }) {
   const firstBatch = await rendered();
   assert.ok(firstBatch > 0 && firstBatch < 2_048, "Opening a dense result should render only an initial batch");
   await evaluate(`document.querySelector("${segmentList} .show-more").click()`);
-  assert.ok(await rendered() > firstBatch);
-  assert.equal(await evaluate(`document.querySelectorAll("${segmentList} li button")[${firstBatch}] === document.activeElement`), true);
+  assert.ok((await rendered()) > firstBatch);
+  assert.equal(
+    await evaluate(`document.querySelectorAll("${segmentList} li button")[${firstBatch}] === document.activeElement`),
+    true,
+  );
   await viewport(1440, 900);
   await evaluate(`(() => {
     const selected = document.activeElement;
@@ -366,8 +423,11 @@ async function checkPlayground(origin, { command, listen, signal }) {
   await evaluate('document.getElementById("retry").click()');
   await ready();
   assert.equal(await read("#reject .state"), "Unresolved");
-  assert.equal(requests.filter(([, path]) => path === `${prefix}worker.mjs`).length, 3,
-    "A fatal initialization must be retried in a fresh worker");
+  assert.equal(
+    requests.filter(([, path]) => path === `${prefix}worker.mjs`).length,
+    3,
+    "A fatal initialization must be retried in a fresh worker",
+  );
 
   assert.deepEqual(monitorErrors, []);
   assert.equal(monitoredWorkers, 3, "Network and CSP monitoring must cover each worker");
@@ -378,6 +438,12 @@ async function checkPlayground(origin, { command, listen, signal }) {
     assert.equal(method, "GET");
     assert.ok(routes.has(path) || path === "/favicon.ico", `Unexpected static request: ${path}`);
   }
-  for (const path of routes.keys()) assert.ok(requests.some(([, received]) => path === received), path);
-  console.log("Chrome playground: three policies, UTF-8 source highlights, limits, recovery, and same-origin/CSP verified.");
+  for (const path of routes.keys())
+    assert.ok(
+      requests.some(([, received]) => path === received),
+      path,
+    );
+  console.log(
+    "Chrome playground: three policies, UTF-8 source highlights, limits, recovery, and same-origin/CSP verified.",
+  );
 }

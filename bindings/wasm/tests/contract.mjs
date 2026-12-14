@@ -17,9 +17,7 @@ const map = new Map(cases.map((entry) => [entry.id, entry]));
 const [normalizer, second] = await Promise.all([createNormalizer(wasm), createNormalizer()]);
 second.free();
 const browserOutcomes = {};
-const packed = installed
-  ? await import(pathToFileURL(installed).href)
-  : undefined;
+const packed = installed ? await import(pathToFileURL(installed).href) : undefined;
 const installedNormalizer = await packed?.createNormalizer();
 
 try {
@@ -30,10 +28,12 @@ try {
 
   for (const { id, policy, outcome } of rows) {
     const { text, hint } = map.get(id);
-    const hints = hint && [{
-      ...hint,
-      kind: hint.kind[0].toUpperCase() + hint.kind.slice(1),
-    }];
+    const hints = hint && [
+      {
+        ...hint,
+        kind: hint.kind[0].toUpperCase() + hint.kind.slice(1),
+      },
+    ];
     const actual = normalizer.normalize(text, { policy: policyNames[policy], hints });
     const label = `${id}/${policy}`;
     if (installedNormalizer) {
@@ -49,9 +49,10 @@ try {
     }
 
     const toUtf16 = sourceRangeMapper(text);
-    const records = actual.status === "ok"
-      ? [...actual.result.segments, ...actual.result.issues, ...actual.result.fallbacks]
-      : actual.issues ?? [];
+    const records =
+      actual.status === "ok"
+        ? [...actual.result.segments, ...actual.result.issues, ...actual.result.fallbacks]
+        : (actual.issues ?? []);
     for (const record of records) {
       const { start, end } = toUtf16(record.range);
       if (record.kind === "Verbatim" || record.kind === "Unresolved") {
@@ -111,7 +112,7 @@ async function checkPreflight(normalizer) {
 
   const address = "a@b.com";
   const addresses = Array(hints.max).fill(address).join(" ");
-  const prefix = "x".repeat(input.max - addresses.length - 1) + " ";
+  const prefix = `${"x".repeat(input.max - addresses.length - 1)} `;
   const maximalOptions = {
     policy: "Preserve",
     hints: Array.from({ length: hints.max }, (_, i) => {

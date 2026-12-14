@@ -1,0 +1,8 @@
+{
+  // The playground worker runs in a dedicated worker scope, whose globals conflict with the DOM.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["es2024", "webworker"]
+  },
+  "files": ["bindings/wasm/playground/worker.mjs"]
+}

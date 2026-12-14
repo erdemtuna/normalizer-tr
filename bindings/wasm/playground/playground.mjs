@@ -1,19 +1,40 @@
 import { engineVersion, examples } from "./examples.mjs";
 
-const input = document.getElementById("input");
-const preset = document.getElementById("preset");
-const byteCounter = document.getElementById("bytes");
-const source = document.getElementById("source");
-const sourceDetails = document.getElementById("source-details");
-const sourceSelection = document.getElementById("source-selection");
-const inspectorHint = document.getElementById("inspector-hint");
-const results = document.querySelector(".policies");
-const panels = ["preserve", "reject", "fallback"].map((id) => document.getElementById(id));
+/** @import { InspectableRecord, InspectedError, InspectedOutcome, NormalizeRequest, WorkerReply } from "./protocol.mjs" */
+
+/**
+ * @typedef {[label: string, value: string]} Field
+ * @typedef {{ text: string, fields: Field[], lang?: string, description?: string }} RecordView
+ */
+
+/**
+ * Returns the element `selector` matches, failing fast when the page markup and this script disagree.
+ * @template {Element} T
+ * @param {string} selector
+ * @param {{ new (): T, prototype: T }} type
+ * @returns {T}
+ */
+function required(selector, type) {
+  const element = document.querySelector(selector);
+  if (!(element instanceof type)) throw new TypeError(`The playground page is missing ${selector}.`);
+  return element;
+}
+
+const input = required("#input", HTMLTextAreaElement);
+const preset = required("#preset", HTMLSelectElement);
+const byteCounter = required("#bytes", HTMLParagraphElement);
+const source = required("#source", HTMLDivElement);
+const sourceDetails = required("#source-details", HTMLDivElement);
+const sourceSelection = required("#source-selection", HTMLDivElement);
+const inspectorHint = required("#inspector-hint", HTMLParagraphElement);
+const results = required(".policies", HTMLDivElement);
+const panels = ["preserve", "reject", "fallback"].map((id) => required(`#${id}`, HTMLDivElement));
 const policyNames = ["Preserve", "Reject", "Fallback"];
-const status = document.getElementById("status");
-const startupHelp = document.getElementById("startup-help");
-const pendingResults = document.getElementById("pending-results");
-const retry = document.getElementById("retry");
+const status = required("#status", HTMLParagraphElement);
+const startupHelp = required("#startup-help", HTMLParagraphElement);
+const pendingResults = required("#pending-results", HTMLParagraphElement);
+const retry = required("#retry", HTMLButtonElement);
+const engineLabel = required("#engine-version", HTMLSpanElement);
 const debounceMs = 180;
 const workerTimeoutMs = 15_000;
 const recordsPerBatch = 64;
@@ -23,6 +44,7 @@ const inputLimit = 32 * 1024;
 const formattedLimit = inputLimit.toLocaleString("en");
 const byteBuffer = new Uint8Array(inputLimit);
 const encoder = new TextEncoder();
+/** @type {WeakMap<HTMLButtonElement, { record: InspectableRecord, fields: Field[] }>} */
 const recordsByButton = new WeakMap();
 const before = document.createTextNode("");
 const highlight = document.createElement("mark");
@@ -30,22 +52,38 @@ const after = document.createTextNode("");
 source.append(before, highlight, after);
 highlight.hidden = true;
 
+/** @type {Worker | undefined} */
 let worker;
 let requestId = 0;
+/** @type {number | undefined} */
 let debounce;
+/** @type {number | undefined} */
 let timeout;
+/** @type {NormalizeRequest | undefined} */
 let pending;
+/** @type {NormalizeRequest | undefined} */
 let running;
 // Hover and keyboard focus preview a record; a click or tap toggles the selection.
+/** @type {HTMLButtonElement | undefined} */
 let selectedButton;
+/** @type {HTMLButtonElement | undefined} */
 let hoveredButton;
+/** @type {HTMLButtonElement | undefined} */
 let focusedButton;
+/** @type {HTMLButtonElement | undefined} */
 let inspectedButton;
 let displayedSource = "";
 let overInputLimit = false;
 let workerReady = false;
 let hasResults = false;
 
+/**
+ * @template {keyof HTMLElementTagNameMap} Tag
+ * @param {Tag} tag
+ * @param {string} [text]
+ * @param {string} [className]
+ * @returns {HTMLElementTagNameMap[Tag]}
+ */
 function node(tag, text, className) {
   const element = document.createElement(tag);
   if (text !== undefined) element.textContent = text;
@@ -53,12 +91,17 @@ function node(tag, text, className) {
   return element;
 }
 
+/**
+ * @param {string} state
+ * @param {string} text
+ */
 function setStatus(state, text) {
   status.dataset.state = state;
   status.textContent = text;
   startupHelp.hidden = state !== "loading";
 }
 
+/** @param {boolean} pendingOutput */
 function showPending(pendingOutput) {
   results.toggleAttribute("data-pending", pendingOutput);
   results.setAttribute("aria-busy", String(pendingOutput));
@@ -72,6 +115,7 @@ function clearResults(text = "") {
   setSource(text);
 }
 
+/** @param {string} text */
 function setSource(text) {
   selectedButton?.setAttribute("aria-pressed", "false");
   inspectedButton?.removeAttribute("data-inspected");
@@ -91,6 +135,12 @@ function clearInspection() {
   inspectorHint.hidden = false;
 }
 
+/**
+ * @template {keyof HTMLElementTagNameMap} Tag
+ * @param {Tag} tag
+ * @param {string} text
+ * @param {string} [className]
+ */
 function originalText(tag, text, className) {
   const element = node(tag, text, className);
   element.lang = "tr";
@@ -98,6 +148,7 @@ function originalText(tag, text, className) {
   return element;
 }
 
+/** @param {string} text */
 function previewEnd(text) {
   let end = 0;
   let remaining = previewScalars;
@@ -108,8 +159,16 @@ function previewEnd(text) {
   return end;
 }
 
+/** @param {HTMLButtonElement} button */
+function recordView(button) {
+  const view = recordsByButton.get(button);
+  if (!view) throw new Error("A record button lost its record.");
+  return view;
+}
+
+/** @param {HTMLButtonElement} button */
 function selectedSource(button) {
-  const { start, end } = recordsByButton.get(button).record.utf16;
+  const { start, end } = recordView(button).record.utf16;
   const selected = displayedSource.slice(start, end);
   const excerptEnd = previewEnd(selected);
   const truncated = excerptEnd < selected.length;
@@ -120,6 +179,7 @@ function syncInspection() {
   inspect(hoveredButton ?? focusedButton ?? selectedButton);
 }
 
+/** @param {HTMLButtonElement | undefined} button */
 function inspect(button) {
   if (button === inspectedButton) return;
   inspectedButton?.removeAttribute("data-inspected");
@@ -130,7 +190,7 @@ function inspect(button) {
   }
   button.setAttribute("data-inspected", "");
   inspectorHint.hidden = true;
-  const { fields, record } = recordsByButton.get(button);
+  const { fields, record } = recordView(button);
   const { start, end, selected, truncated, excerpt } = selectedSource(button);
   before.data = displayedSource.slice(0, start);
   highlight.textContent = selected;
@@ -146,12 +206,11 @@ function inspect(button) {
   }
 
   const details = node("dl");
-  details.append(node("dt", truncated ? "Original (preview)" : "Original text"),
-    originalText("dd", excerpt, "original"));
-  for (const [label, value] of [
-    ...fields,
-    ["UTF-8 bytes", `[${record.range.start}, ${record.range.end})`],
-  ]) {
+  details.append(
+    node("dt", truncated ? "Original (preview)" : "Original text"),
+    originalText("dd", excerpt, "original"),
+  );
+  for (const [label, value] of [...fields, ["UTF-8 bytes", `[${record.range.start}, ${record.range.end})`]]) {
     details.append(node("dt", label), node("dd", value));
   }
   sourceDetails.replaceChildren(details);
@@ -163,6 +222,7 @@ function inspect(button) {
   }
 }
 
+/** @param {HTMLButtonElement | undefined} button */
 function toggleSelection(button) {
   selectedButton?.setAttribute("aria-pressed", "false");
   selectedButton = button === selectedButton ? undefined : button;
@@ -170,8 +230,16 @@ function toggleSelection(button) {
   syncInspection();
 }
 
+/**
+ * @template {InspectableRecord} Item
+ * @param {DocumentFragment} parent
+ * @param {string} label
+ * @param {Item[]} records
+ * @param {(record: Item) => RecordView} describe
+ * @param {boolean} [open]
+ */
 function appendRecords(parent, label, records, describe, open = true) {
-  if (!records?.length) return;
+  if (!records.length) return;
   const details = node("details");
   details.open = open;
   const list = node("ul", undefined, "record-list");
@@ -211,53 +279,78 @@ function appendRecords(parent, label, records, describe, open = true) {
     details.append(more);
   }
   if (open) showBatch();
-  else details.addEventListener("toggle", () => {
-    if (details.open && shown === 0) showBatch();
-  });
+  else
+    details.addEventListener("toggle", () => {
+      if (details.open && shown === 0) showBatch();
+    });
   parent.append(details);
 }
 
+/** @param {InspectedError} outcome */
 function errorLabel(outcome) {
-  return outcome.limit ? `${outcome.code} (${outcome.limit})` : outcome.code;
+  return outcome.code === "LimitExceeded" ? `${outcome.code} (${outcome.limit})` : outcome.code;
 }
 
+/** @param {string} category */
 function issueLabel(category) {
   return category === "Ambiguous" ? "Ambiguous reading" : category.replace(/([a-z])([A-Z])/g, "$1 $2");
 }
 
+/** @param {readonly unknown[]} issues */
 function issueCount(issues) {
   return `${issues.length} ${issues.length === 1 ? "issue" : "issues"}`;
 }
 
+/** @param {InspectedOutcome} outcome */
 function outcomeSummary(outcome) {
   if (outcome.status !== "ok") {
-    return outcome.code === "Unresolved"
-      ? `unresolved, ${issueCount(outcome.issues)}`
-      : errorLabel(outcome);
+    return outcome.code === "Unresolved" ? `unresolved, ${issueCount(outcome.issues)}` : errorLabel(outcome);
   }
   const { complete, issues, fallback_used } = outcome.result;
   return [
     complete ? "complete" : "incomplete",
     issues.length ? issueCount(issues) : "",
     fallback_used ? "fallback used" : "",
-  ].filter(Boolean).join(", ");
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
+/**
+ * @param {string} text
+ * @param {string} tone
+ */
 function stateLabel(text, tone) {
   const label = node("p", text, "state");
   label.dataset.tone = tone;
   return label;
 }
 
+/**
+ * Returns every inspectable record list; outcomes without a kind of record get an empty list.
+ * @param {InspectedOutcome} outcome
+ */
+function outcomeRecords(outcome) {
+  if (outcome.status === "ok") return outcome.result;
+  return { segments: [], issues: outcome.code === "Unresolved" ? outcome.issues : [], fallbacks: [] };
+}
+
+/**
+ * @param {HTMLElement} panel
+ * @param {InspectedOutcome} outcome
+ */
 function render(panel, outcome) {
-  const ok = outcome.status === "ok";
-  const { segments, issues, fallbacks } = ok ? outcome.result : outcome;
+  const { segments, issues, fallbacks } = outcomeRecords(outcome);
+  /** @type {Field[]} */
+  const engineFields =
+    outcome.status !== "ok" && outcome.code === "Unresolved" ? [["Engine message", outcome.message]] : [];
   const content = document.createDocumentFragment();
-  if (ok) {
+  if (outcome.status === "ok") {
     const { complete, fallback_used, normalized_text } = outcome.result;
     const label = complete ? "Complete" : "Incomplete";
-    content.append(stateLabel(fallback_used ? `${label} · Fallback used` : label,
-      complete ? "complete" : "unresolved"));
+    content.append(
+      stateLabel(fallback_used ? `${label} · Fallback used` : label, complete ? "complete" : "unresolved"),
+    );
     const spoken = node("p", normalized_text, "spoken");
     spoken.lang = "tr";
     spoken.dir = "auto";
@@ -265,18 +358,13 @@ function render(panel, outcome) {
   } else {
     const unresolved = outcome.code === "Unresolved";
     const explanation = unresolved ? `No output: review ${issueCount(issues)} below.` : outcome.message;
-    content.append(stateLabel(errorLabel(outcome), unresolved ? "unresolved" : "error"),
-      node("p", explanation));
+    content.append(stateLabel(errorLabel(outcome), unresolved ? "unresolved" : "error"), node("p", explanation));
   }
 
   appendRecords(content, "Issues", issues, ({ category, explanation }) => ({
     text: issueLabel(category),
     description: explanation,
-    fields: [
-      ["Category", category],
-      ["Explanation", explanation],
-      ...(outcome.code === "Unresolved" ? [["Engine message", outcome.message]] : []),
-    ],
+    fields: [["Category", category], ["Explanation", explanation], ...engineFields],
   }));
   appendRecords(content, "Fallback details", fallbacks, (record) => ({
     text: `${record.attempted_class} · ${record.strategy}`,
@@ -287,18 +375,28 @@ function render(panel, outcome) {
       ["Reason", record.reason],
     ],
   }));
-  appendRecords(content, "Segments", segments, ({ text, kind, rule_id }) => {
-    const hasText = Boolean(text.trim());
-    return {
-      text: hasText ? text : "Whitespace",
-      lang: hasText ? "tr" : undefined,
-      description: hasText ? undefined : kind,
-      fields: [["Kind", kind], ["Rule ID", rule_id]],
-    };
-  }, false);
+  appendRecords(
+    content,
+    "Segments",
+    segments,
+    ({ text, kind, rule_id }) => {
+      const hasText = Boolean(text.trim());
+      return {
+        text: hasText ? text : "Whitespace",
+        lang: hasText ? "tr" : undefined,
+        description: hasText ? undefined : kind,
+        fields: [
+          ["Kind", kind],
+          ["Rule ID", rule_id],
+        ],
+      };
+    },
+    false,
+  );
   panel.replaceChildren(content);
 }
 
+/** @param {string} message */
 function fail(message) {
   clearTimeout(timeout);
   clearTimeout(debounce);
@@ -314,9 +412,9 @@ function fail(message) {
 
 function startWorker() {
   const instance = new Worker(new URL("./worker.mjs", import.meta.url), { type: "module" });
-  instance.addEventListener("message", ({ data }) => {
+  instance.addEventListener("message", (/** @type {MessageEvent<WorkerReply>} */ { data }) => {
     if (instance !== worker) return;
-    if (data.fatal) {
+    if ("fatal" in data) {
       fail("The normalizer stopped. Restart it to try again.");
       return;
     }
@@ -325,11 +423,13 @@ function startWorker() {
     workerReady = true;
     if (running.id === requestId) {
       setSource(running.input);
-      data.outcomes.forEach((outcome, index) => render(panels[index], outcome));
+      for (const [index, outcome] of data.outcomes.entries()) {
+        const panel = panels[index];
+        if (panel) render(panel, outcome);
+      }
       hasResults = true;
       showPending(false);
-      const summary = data.outcomes.map((outcome, index) =>
-        `${policyNames[index]}: ${outcomeSummary(outcome)}.`);
+      const summary = data.outcomes.map((outcome, index) => `${policyNames[index]}: ${outcomeSummary(outcome)}.`);
       setStatus("ready", summary.join(" "));
     }
     running = undefined;
@@ -348,7 +448,8 @@ function sendPending() {
   running = pending;
   pending = undefined;
   try {
-    (worker ??= startWorker()).postMessage(running);
+    worker ??= startWorker();
+    worker.postMessage(running);
     timeout = setTimeout(() => fail("Normalization timed out. Restart the worker to try again."), workerTimeoutMs);
   } catch (error) {
     console.error("Could not send input to the normalizer worker:", error);
@@ -387,21 +488,31 @@ function update() {
   }, debounceMs);
 }
 
+/** @param {HTMLButtonElement | undefined} button */
 function setHovered(button) {
   hoveredButton = button;
   syncInspection();
 }
 
+/**
+ * @param {EventTarget | null} target
+ * @returns {HTMLButtonElement | undefined}
+ */
+function recordButton(target) {
+  const button = target instanceof Element ? target.closest(".record-button") : null;
+  return button instanceof HTMLButtonElement ? button : undefined;
+}
+
 results.addEventListener("pointerover", ({ target, pointerType }) => {
   // A tap fires pointerover before its click; the click selects, so skip the transient preview.
-  if (pointerType === "touch") return;
-  const button = target.closest(".record-button");
+  if (pointerType === "touch" || !(target instanceof Element)) return;
+  const button = recordButton(target);
   // Gaps inside a record list keep the preview so moving between adjacent records does not flicker.
-  if (button || !target.closest(".record-list")) setHovered(button ?? undefined);
+  if (button || !target.closest(".record-list")) setHovered(button);
 });
 results.addEventListener("pointerleave", () => setHovered(undefined));
 results.addEventListener("focusin", ({ target }) => {
-  if (!target.matches(".record-button:focus-visible")) return;
+  if (!(target instanceof HTMLButtonElement) || !target.matches(".record-button:focus-visible")) return;
   focusedButton = target;
   syncInspection();
 });
@@ -411,7 +522,7 @@ results.addEventListener("focusout", ({ target }) => {
   syncInspection();
 });
 results.addEventListener("click", ({ target }) => {
-  const button = target.closest(".record-button");
+  const button = recordButton(target);
   if (button) toggleSelection(button);
 });
 document.addEventListener("keydown", (event) => {
@@ -434,8 +545,10 @@ retry.addEventListener("click", () => {
   update();
 });
 
-input.value = examples[0].text;
-preset.value = examples[0].id;
-document.getElementById("engine-version").textContent = `Engine ${engineVersion}`;
+const [initialExample] = examples;
+if (!initialExample) throw new Error("The playground build produced no examples.");
+input.value = initialExample.text;
+preset.value = initialExample.id;
+engineLabel.textContent = `Engine ${engineVersion}`;
 preset.disabled = input.disabled = false;
 update();

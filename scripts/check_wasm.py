@@ -100,6 +100,18 @@ def check_size(bundle: Path) -> None:
         )
 
 
+def require_empty_output(output: Path) -> None:
+    """Reject a bundle output that could mix stale files with the checked bundle."""
+    if output.exists() and (not output.is_dir() or any(output.iterdir())):
+        raise RuntimeError(f"Expected an empty bundle output directory: {output}")
+
+
+def keep_bundle(bundle: Path, output: Path) -> None:
+    """Copy the checked bundle, generated declarations included, for static analysis."""
+    require_empty_output(output)
+    shutil.copytree(bundle, output, dirs_exist_ok=True)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--wasm-bindgen", default="wasm-bindgen")
@@ -109,7 +121,17 @@ def main() -> None:
     parser.add_argument(
         "--npm-output", type=Path, help="Pack and test the public npm entry"
     )
+    parser.add_argument(
+        "--bundle-output",
+        type=Path,
+        help="Keep the checked bundle for type-checking the hand-written JavaScript",
+    )
     args = parser.parse_args()
+    bundle_output: Path | None = None
+    if args.bundle_output is not None:
+        bundle_output = args.bundle_output.resolve()
+        # Fail before the slow build rather than after every check has passed.
+        require_empty_output(bundle_output)
 
     target_dir = ROOT / "target"
     target_dir.mkdir(exist_ok=True)
@@ -170,6 +192,8 @@ def main() -> None:
             entry.write_text('export * from "normalizer-tr";\n', encoding="utf-8")
             test.append(str(entry))
         subprocess.run(test, check=True)
+        if bundle_output is not None:
+            keep_bundle(bundle, bundle_output)
 
 
 if __name__ == "__main__":

@@ -1,11 +1,20 @@
 export type AmbiguityPolicy = "Preserve" | "Reject" | "Fallback";
 type WasmModule = typeof globalThis extends {
   WebAssembly: { Module: abstract new (...args: never[]) => infer Module };
-} ? Module : never;
+}
+  ? Module
+  : never;
 export type WasmInput = string | URL | Request | Response | ArrayBuffer | ArrayBufferView | WasmModule;
 export type HintKind =
-  | "Cardinal" | "Digits" | "Date" | "Time" | "Ordinal"
-  | "Roman" | "Range" | "Telephone" | "Electronic";
+  | "Cardinal"
+  | "Digits"
+  | "Date"
+  | "Time"
+  | "Ordinal"
+  | "Roman"
+  | "Range"
+  | "Telephone"
+  | "Electronic";
 
 /** Half-open original-source UTF-8 byte range. */
 export interface SourceRange {
@@ -69,8 +78,7 @@ export type NormalizeOutcome =
       | { code: "Unresolved"; issues: Issue[] }
       | { code: "LimitExceeded"; limit: "Input" | "Hints" | "Candidates" | "Result" }
       | {
-          code: "InvalidOptions" | "InvalidInput" | "InvalidHint"
-            | "InvalidConfiguration" | "Cancelled" | "Internal";
+          code: "InvalidOptions" | "InvalidInput" | "InvalidHint" | "InvalidConfiguration" | "Cancelled" | "Internal";
         }
     ));
 

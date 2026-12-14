@@ -187,6 +187,11 @@ class CiScopeTests(unittest.TestCase):
             (["bindings/wasm/playground/styles.css"], {"browser-wasm"}),
             (["bindings/wasm/tests/npm/package-lock.json"], {"browser-wasm"}),
             (["assets/x.png", "bindings/wasm/tests/contract.mjs"], {"browser-wasm"}),
+            (["package.json", "package-lock.json", "biome.json"], {"browser-wasm"}),
+            (
+                ["tsconfig.json", "tsconfig.node.json", "tsconfig.worker.json"],
+                {"browser-wasm"},
+            ),
             (["uv.lock"], {"windows", "portable-binding"}),
             (
                 ["pyproject.toml", "bindings/wasm/playground/a"],
@@ -205,6 +210,8 @@ class CiScopeTests(unittest.TestCase):
             ["bindings/wasm/testsuite.mjs"],
             ["bindings/wasm/js/index.mjs"],
             ["bindings/wasm/npm/README.md"],
+            ["bindings/wasm/npm/package.template.json"],
+            ["tsconfig.base.json"],
             ["uv.lock.bak"],
             ["bindings/python/pyproject.toml"],
             ["scripts/ci_checks.py"],

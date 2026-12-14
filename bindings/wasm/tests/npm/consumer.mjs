@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { extname, join, resolve, sep } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { build } from "vite";
@@ -12,7 +12,9 @@ const registry = "https://registry.npmjs.org/";
 const fixture = import.meta.dirname;
 const prefix = "/nested/";
 const mime = new Map([
-  [".html", "text/html"], [".js", "text/javascript"], [".mjs", "text/javascript"],
+  [".html", "text/html"],
+  [".js", "text/javascript"],
+  [".mjs", "text/javascript"],
   [".wasm", "application/wasm"],
 ]);
 
@@ -36,13 +38,15 @@ async function runWebpack(root, output) {
     performance: { assetFilter: (name) => !name.endsWith(".wasm") },
   });
   try {
-    await new Promise((accept, reject) => compiler.run((error, stats) => {
-      if (error) reject(error);
-      else if (stats.hasErrors() || stats.hasWarnings()) reject(new Error(stats.toString("errors-warnings")));
-      else accept();
-    }));
+    await new Promise((accept, reject) =>
+      compiler.run((error, stats) => {
+        if (error) reject(error);
+        else if (stats.hasErrors() || stats.hasWarnings()) reject(new Error(stats.toString("errors-warnings")));
+        else accept();
+      }),
+    );
   } finally {
-    await new Promise((accept, reject) => compiler.close((error) => error ? reject(error) : accept()));
+    await new Promise((accept, reject) => compiler.close((error) => (error ? reject(error) : accept())));
   }
   await writeFile(join(output, "index.html"), '<script type="module" src="./entry.js"></script>');
 }
@@ -56,40 +60,51 @@ async function checkBrowser(dist, profile) {
   }
 
   const wasmRequests = [];
-  await withServer(async (request, response) => {
-    const path = new URL(request.url, "http://localhost").pathname;
-    if (!path.startsWith(prefix)) return response.writeHead(404).end();
-    const file = path === prefix ? "index.html" : path.slice(prefix.length);
-    if (!files.includes(file.replaceAll("/", sep))) return response.writeHead(404).end();
-    if (file.endsWith(".wasm")) wasmRequests.push(file);
-    try {
-      response.writeHead(200, {
-        "Content-Type": mime.get(extname(file)),
-        "Content-Security-Policy": "script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'",
-      }).end(await readFile(join(dist, file)));
-    } catch (error) {
-      response.destroy(error);
-    }
-  }, (origin) => withChrome(chrome, profile, origin + prefix, async ({ send, signal }) => {
-    async function evaluate(expression, starting = false) {
-      const { error, result } = await send("Runtime.evaluate", {
-        expression, returnByValue: true, awaitPromise: true,
-      });
-      if (starting && error?.message === "Execution context was destroyed.") return undefined;
-      assert.ok(!error, JSON.stringify(error));
-      assert.ok(!result.exceptionDetails, JSON.stringify(result.exceptionDetails));
-      return result.result.value;
-    }
-    while (await evaluate("globalThis.offset", true) === undefined) await sleep(50, undefined, { signal });
-    assert.equal(await evaluate("globalThis.offset"), 3);
-    assert.deepEqual(wasmRequests, []);
-    const { slice, outcome } = await evaluate("globalThis.runNormalization()");
-    assert.equal(slice, "25 TL");
-    assert.equal(outcome.status, "ok");
-    assert.match(outcome.result.normalized_text, /yirmi beş Türk lirası/);
-    assert.deepEqual(outcome.result.segments.find(({ kind }) => kind === "Money")?.range, { start: 5, end: 10 });
-    assert.deepEqual(wasmRequests, wasmFiles.map((file) => file.replaceAll(sep, "/")));
-  }));
+  await withServer(
+    async (request, response) => {
+      const path = new URL(request.url, "http://localhost").pathname;
+      if (!path.startsWith(prefix)) return response.writeHead(404).end();
+      const file = path === prefix ? "index.html" : path.slice(prefix.length);
+      if (!files.includes(file.replaceAll("/", sep))) return response.writeHead(404).end();
+      if (file.endsWith(".wasm")) wasmRequests.push(file);
+      try {
+        response
+          .writeHead(200, {
+            "Content-Type": mime.get(extname(file)),
+            "Content-Security-Policy": "script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'",
+          })
+          .end(await readFile(join(dist, file)));
+      } catch (error) {
+        response.destroy(error);
+      }
+    },
+    (origin) =>
+      withChrome(chrome, profile, origin + prefix, async ({ send, signal }) => {
+        async function evaluate(expression, starting = false) {
+          const { error, result } = await send("Runtime.evaluate", {
+            expression,
+            returnByValue: true,
+            awaitPromise: true,
+          });
+          if (starting && error?.message === "Execution context was destroyed.") return undefined;
+          assert.ok(!error, JSON.stringify(error));
+          assert.ok(!result.exceptionDetails, JSON.stringify(result.exceptionDetails));
+          return result.result.value;
+        }
+        while ((await evaluate("globalThis.offset", true)) === undefined) await sleep(50, undefined, { signal });
+        assert.equal(await evaluate("globalThis.offset"), 3);
+        assert.deepEqual(wasmRequests, []);
+        const { slice, outcome } = await evaluate("globalThis.runNormalization()");
+        assert.equal(slice, "25 TL");
+        assert.equal(outcome.status, "ok");
+        assert.match(outcome.result.normalized_text, /yirmi beş Türk lirası/);
+        assert.deepEqual(outcome.result.segments.find(({ kind }) => kind === "Money")?.range, { start: 5, end: 10 });
+        assert.deepEqual(
+          wasmRequests,
+          wasmFiles.map((file) => file.replaceAll(sep, "/")),
+        );
+      }),
+  );
 }
 
 await mkdir(resolve("target"), { recursive: true });
@@ -98,8 +113,21 @@ try {
   const npm = process.env.npm_execpath;
   assert.ok(npm, "Use npm run test:consumer to supply the npm executable");
   await writeFile(join(work, "package.json"), '{"private":true,"type":"module"}');
-  run(process.execPath, [npm, "install", "--no-audit", "--no-fund", "--ignore-scripts",
-    "--no-package-lock", "--registry", registry, archive], work);
+  run(
+    process.execPath,
+    [
+      npm,
+      "install",
+      "--no-audit",
+      "--no-fund",
+      "--ignore-scripts",
+      "--no-package-lock",
+      "--registry",
+      registry,
+      archive,
+    ],
+    work,
+  );
   for (const name of ["node-smoke.cjs", "types.mts", "worker-types.mts", "browser.mjs", "worker.mjs"]) {
     await copyFile(join(fixture, name), join(work, name));
   }
@@ -107,13 +135,25 @@ try {
     run(process.execPath, ["node-smoke.cjs", mode], work);
   }
   tool("publint/src/cli.js", [archive, "--strict"], work);
-  tool("@arethetypeswrong/cli/dist/index.js", [archive, "--profile", "esm-only", "--exclude-entrypoints", "./wasm"], work);
-  for (const [module, hostLib, types] of [["NodeNext", [], ["node"]], ["ESNext", ["WebWorker"], []]]) {
+  tool(
+    "@arethetypeswrong/cli/dist/index.js",
+    [archive, "--profile", "esm-only", "--exclude-entrypoints", "./wasm"],
+    work,
+  );
+  for (const [module, hostLib, types] of [
+    ["NodeNext", [], ["node"]],
+    ["ESNext", ["WebWorker"], []],
+  ]) {
     const config = {
       compilerOptions: {
-        noEmit: true, strict: true, target: "ES2024", module,
+        noEmit: true,
+        strict: true,
+        target: "ES2024",
+        module,
         moduleResolution: module === "NodeNext" ? "NodeNext" : "Bundler",
-        lib: ["ES2024", ...hostLib], typeRoots: [join(fixture, "node_modules", "@types")], types,
+        lib: ["ES2024", ...hostLib],
+        typeRoots: [join(fixture, "node_modules", "@types")],
+        types,
       },
       files: ["types.mts", ...(hostLib.length ? ["worker-types.mts"] : [])],
     };
