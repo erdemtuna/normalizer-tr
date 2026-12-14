@@ -2,10 +2,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
   <title>normalizer-tr social preview</title>
   <desc>
-    Source for assets/social-preview.png (GitHub social preview, 1280x640).
+    Source for assets/social-preview.png (GitHub social preview, 1280x640 rendered at 2x).
     Render in PowerShell from the repository root, then upload the PNG in
     Settings > General > Social preview:
-      &amp; "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" --headless --disable-gpu --hide-scrollbars --force-device-scale-factor=1 "--window-size=1280,640" "--screenshot=$PWD\assets\social-preview.png" "$PWD\assets\social-preview.svg"
+      &amp; "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" --headless --disable-gpu --hide-scrollbars --force-device-scale-factor=2 "--window-size=1280,640" "--screenshot=$PWD\assets\social-preview.png" "$PWD\assets\social-preview.svg"
     Colors follow the light theme in bindings/wasm/playground/styles.css
     (canvas, text, text-muted, accent); update both together.
   </desc>
