@@ -34,6 +34,11 @@ RETIRED_TOOL_FILES = (
     "bindings/python/requirements-dev.txt",
 )
 EXACT_PIN = re.compile(r"([A-Za-z0-9][A-Za-z0-9_.-]*)==([A-Za-z0-9][A-Za-z0-9.!+_-]*)")
+# `tool==1.2` installer pins and `tool@1.2` runner pins such as `uvx ruff@0.17.6`.
+INSTALLER_PIN = re.compile(r"\b([A-Za-z0-9_-]+)(?:==|@)v?[0-9][0-9.]*\b")
+SETUP_UV_USE = re.compile(r"\buses:\s*['\"]?astral-sh/setup-uv@")
+SETUP_UV_VERSION = re.compile(r"(?<![\w-])version\s*:")
+STEP_START = re.compile(r"^\s*-\s")
 PERFORMANCE_FILES = {
     "Cargo.toml",
     "Cargo.lock",
@@ -329,21 +334,55 @@ def check_tool_pins(root: Path = ROOT) -> None:
     ]
     if maturin != [f"maturin=={pins.get('maturin')}"]:
         raise RuntimeError("build-system pins a different maturin")
-    consumers = [*(root / ".github/workflows").glob("*.yml")]
-    verification = root / "scripts/verify.ps1"
-    if verification.exists():
-        consumers.append(verification)
-    for consumer in consumers:
+    pinned_tools = {*pins, "uv"}
+    for consumer in tool_consumers(root):
         text = consumer.read_text(encoding="utf-8")
-        for name in re.findall(r"\b([A-Za-z0-9_-]+)==[0-9.]+", text):
-            if package_name(name) in pins:
+        for name in INSTALLER_PIN.findall(text):
+            if package_name(name) in pinned_tools:
                 raise RuntimeError(f"{consumer.name} duplicates a tool pin: {name}")
         if re.search(r'maturin-version:\s*["\']?[0-9]', text):
             raise RuntimeError(f"{consumer.name} duplicates the maturin action pin")
-        if re.search(r"^\s+version:", text, re.MULTILINE):
+        if any(map(SETUP_UV_VERSION.search, setup_uv_steps(text))):
             raise RuntimeError(f"{consumer.name} duplicates the uv required-version")
         if any(Path(retired).name in text for retired in RETIRED_TOOL_FILES):
             raise RuntimeError(f"{consumer.name} references a retired tool lock")
+
+
+def tool_consumers(root: Path) -> list[Path]:
+    """Workflow, composite-action and local scripts that install development tools."""
+    github = root / ".github"
+    consumers = [
+        *github.glob("workflows/*.y*ml"),
+        *github.glob("actions/**/action.y*ml"),
+    ]
+    verification = root / "scripts/verify.ps1"
+    if verification.exists():
+        consumers.append(verification)
+    return sorted(consumers)
+
+
+def setup_uv_steps(workflow: str) -> list[str]:
+    """Return the text of each workflow step that uses astral-sh/setup-uv."""
+    lines = workflow.splitlines()
+    steps = []
+    for number, line in enumerate(lines):
+        if not SETUP_UV_USE.search(line):
+            continue
+        start = number
+        while start > 0 and not STEP_START.match(lines[start]):
+            start -= 1
+        step_indent = indentation(lines[start])
+        end = number + 1
+        while end < len(lines) and (
+            not lines[end].strip() or indentation(lines[end]) > step_indent
+        ):
+            end += 1
+        steps.append("\n".join(lines[start:end]))
+    return steps
+
+
+def indentation(line: str) -> int:
+    return len(line) - len(line.lstrip(" "))
 
 
 def main() -> None:

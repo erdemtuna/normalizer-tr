@@ -712,16 +712,52 @@ class ToolPinTests(unittest.TestCase):
                     check_tool_pins(self.root)
 
     def test_duplicate_installer_action_and_uv_versions_are_rejected(self) -> None:
+        setup_uv = "    steps:\n      - name: Set up uv\n        uses: astral-sh/setup-uv@0123\n"
         for text in (
             "run: pip install pytest==9.1.1\n",
             "run: uv pip install pytest==9.0.3\n",
+            "run: pip install uv==0.13.15\n",
+            "run: uvx pytest@9.1.1 -q\n",
             'maturin-version: "1.15.0"\n',
             "- uses: astral-sh/setup-uv@0123\n  with:\n    version: 0.13.15\n",
+            setup_uv + "        with:\n          version: '0.13.15'\n",
+            setup_uv
+            + "        with: { activate-environment: true, version: 0.13.15 }\n",
+            "      - with:\n          version: 0.13.15\n        uses: astral-sh/setup-uv@0123\n",
         ):
             with self.subTest(text=text):
                 self.workflow.write_text(text)
                 with self.assertRaisesRegex(RuntimeError, "duplicates"):
                     check_tool_pins(self.root)
+
+    def test_other_version_keys_and_action_shas_are_accepted(self) -> None:
+        for text in (
+            "    strategy:\n      matrix:\n        version: [1, 2]\n",
+            (
+                "      - uses: pnpm/action-setup@0123\n        with:\n          version: 10\n"
+                "      - uses: astral-sh/setup-uv@0123\n        with:\n"
+                "          activate-environment: true\n"
+            ),
+            (
+                "      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0\n"
+                "        with:\n          python-version: '3.13'\n"
+            ),
+            "      - uses: PyO3/maturin-action@12345abc\n",
+            "run: cargo install cargo-audit --version 0.22.2 --locked\n",
+        ):
+            with self.subTest(text=text):
+                self.workflow.write_text(text)
+                check_tool_pins(self.root)
+
+    def test_composite_actions_and_yaml_workflows_are_checked(self) -> None:
+        action = self.root / ".github/actions/tools/action.yml"
+        action.parent.mkdir(parents=True)
+        for consumer in (action, self.workflow.with_suffix(".yaml")):
+            with self.subTest(consumer=consumer.name):
+                consumer.write_text("run: pip install pytest==9.1.1\n")
+                with self.assertRaisesRegex(RuntimeError, consumer.name):
+                    check_tool_pins(self.root)
+                consumer.unlink()
 
     def test_retired_lock_references_and_files_are_rejected(self) -> None:
         for text in (
