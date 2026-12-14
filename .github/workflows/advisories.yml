@@ -37,6 +37,9 @@ jobs:
         if: inputs.scan || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         with:
           activate-environment: true
+          # Install the tested floor of required-version, verified by bundled checksums.
+          resolution-strategy: lowest
+          require-checksums: true
           enable-cache: false
       - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d
         if: inputs.scan || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

@@ -26,8 +26,8 @@ dev = [
 
 [tool.uv]
 package = false
-# A range, not a pin: Dependabot's bundled uv must satisfy it. setup-uv installs
-# the newest matching release; the hashed lock fixes every installed tool.
+# A range, not a pin: Dependabot's bundled uv must satisfy it. Workflows install
+# the floor; the hashed lock fixes every installed tool.
 required-version = ">=0.13.7,<0.14"
 default-groups = ["dev"]
 # Security floor for pip-audit -> CacheControl[filecache].

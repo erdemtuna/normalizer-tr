@@ -259,9 +259,11 @@ Do not hand-edit `uv.lock` or upgrade unrelated packages incidentally (`uv lock`
 keeps existing versions unless asked to upgrade). Transitive security floors belong
 in `[tool.uv] constraint-dependencies`. Each workflow job syncs only the groups it
 needs with `uv sync --locked`, which installs the exact locked closure.
-`astral-sh/setup-uv` installs the newest uv within `required-version`. Keep that
-range's floor at or below the uv bundled with Dependabot's uv updater (its job log
-prints the version); otherwise Dependabot cannot relock and reports
+Workflows install the floor of `required-version` (`resolution-strategy: lowest`)
+with checksums bundled in the pinned `astral-sh/setup-uv`, so CI exercises the same uv
+that Dependabot's uv updater uses. Keep the whole range compatible with that bundled
+uv (its job log prints the version): raise the floor only after Dependabot ships it,
+and widen the ceiling before Dependabot moves to a new minor, or Dependabot reports
 `tool_version_not_supported`.
 
 Workflows and `scripts/verify.ps1` consume these pins rather than maintain their
