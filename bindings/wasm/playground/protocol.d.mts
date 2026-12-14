@@ -1,5 +1,12 @@
 // Type-only contract between the playground page and its worker; it is not deployed.
-import type { FallbackDiagnostic, Issue, NormalizeOutcome, NormalizeResult, Segment, Utf16Range } from "../js/index.d.mts";
+import type {
+  FallbackDiagnostic,
+  Issue,
+  NormalizeOutcome,
+  NormalizeResult,
+  Segment,
+  Utf16Range,
+} from "../js/index.d.mts";
 
 /** A page-to-worker request; replies echo `id` so the page can drop stale results. */
 export interface NormalizeRequest {
