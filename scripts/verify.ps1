@@ -103,6 +103,8 @@ try {
     Invoke-Step 'install-wheel' $consumerPython @('-m','pip','install','--no-deps',$wheel)
     Invoke-Step 'install-test-tool' $consumerPython @('-m','pip','install','--constraint','bindings\python\requirements-dev.txt','pytest','mypy')
     Invoke-Step 'installed-test-tool-pins' $consumerPython @('-m','scripts.ci_checks','installed','--tools','pytest','mypy')
+    # stubtest reports success for a submodule it cannot import, so import first.
+    Invoke-Step 'installed-native-module' $consumerPython @('-c','import normalizer_tr._native')
     Invoke-Step 'installed-type-stubs' $consumerPython @('-m','mypy.stubtest','normalizer_tr._native')
     Invoke-Step 'installed-python-tests' $consumerPython @('-m','pytest','bindings\python\tests','-q')
     Invoke-Step 'python-independent-consumer' $consumerPython @('-m','scripts.verification','consume',$OutputDirectory)
