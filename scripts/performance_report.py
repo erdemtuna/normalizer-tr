@@ -9,10 +9,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, NoReturn
 
-from .common import ROOT, policy_contract_fixture
+from .common import ROOT, JsonObject, policy_contract_fixture
 
 # Reports are parsed JSON whose shape is checked at runtime by the validators.
-JsonObject = dict[str, Any]
 WorkloadKey = tuple[str, str, int, str]
 
 VERSION = 2

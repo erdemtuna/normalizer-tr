@@ -1,6 +1,7 @@
 import json
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 from collections.abc import Callable
@@ -151,6 +152,25 @@ class CiTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertTrue(dependency_changes([path]))
         self.assertFalse(dependency_changes(["README.md", "src/pipeline.rs"]))
+
+    def test_required_entry_points_import_only_the_standard_library(self) -> None:
+        # The required scope and gate jobs run on a bare runner Python.
+        loaded = subprocess.run(
+            [
+                sys.executable,
+                "-S",
+                "-c",
+                (
+                    "import sys, scripts.ci_checks; "
+                    "print(*sorted(m for m in sys.modules if m.startswith('scripts')))"
+                ),
+            ],
+            cwd=ROOT,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.split()
+        self.assertEqual(loaded, ["scripts", "scripts.ci_checks", "scripts.common"])
 
 
 class CiScopeTests(unittest.TestCase):

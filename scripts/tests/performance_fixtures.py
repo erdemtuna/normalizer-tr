@@ -5,10 +5,9 @@ import hashlib
 import unittest
 from unittest.mock import patch
 
-from scripts.common import ROOT
+from scripts.common import ROOT, JsonObject
 from scripts.performance_report import (
     NATIVE_METHOD,
-    JsonObject,
     WorkloadKey,
     prepared_inputs,
     python_counts,

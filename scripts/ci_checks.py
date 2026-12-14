@@ -12,7 +12,6 @@ from pathlib import Path
 from typing import Any
 
 from .common import ROOT
-from .compare_performance import select_reference
 
 DEPENDENCY_FILES = {
     "Cargo.toml",
@@ -413,6 +412,9 @@ def main() -> None:
             parser.error("tool-version requires --tool")
         print(tool_version(args.tool))
     elif args.action == "performance-reference":
+        # Lazy: keep the required scope and gate entry points free of the performance stack.
+        from .compare_performance import select_reference  # noqa: PLC0415
+
         reference = select_reference(
             os.environ.get("PR_BASE_SHA", ""),
             os.environ.get("REQUESTED_BASE_REF", ""),
