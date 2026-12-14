@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+  <title>normalizer-tr social preview</title>
+  <desc>
+    Source for assets/social-preview.png (GitHub social preview, 1280x640).
+    Render in PowerShell from the repository root, then upload the PNG in
+    Settings > General > Social preview:
+      &amp; "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" --headless --disable-gpu --hide-scrollbars --force-device-scale-factor=1 "--window-size=1280,640" "--screenshot=$PWD\assets\social-preview.png" "$PWD\assets\social-preview.svg"
+  </desc>
+  <style>
+    text { font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
+    .eyebrow { fill: #be492b; font-size: 22px; font-weight: 600; letter-spacing: 1px; }
+    .title { fill: #0a2342; font-size: 104px; font-weight: 700; }
+    .subtitle { fill: #2c3e55; font-size: 32px; }
+  </style>
+  <rect width="1280" height="640" fill="#f6f9fb"/>
+  <text class="eyebrow" x="163" y="236">OPEN SOURCE</text>
+  <rect x="163" y="252" width="89" height="7" rx="3.5" fill="#be492b"/>
+  <text class="title" x="157" y="372">normalizer-tr</text>
+  <text class="subtitle" x="165" y="438">Turkish text normalization for speech · Rust · Python · JS/WASM</text>
+</svg>
