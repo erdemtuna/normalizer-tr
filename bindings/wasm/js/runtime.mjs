@@ -1,6 +1,6 @@
 import init, { preflight_limits, WasmNormalizer } from "./generated/normalizer_tr.js";
 
-/** @import { NormalizeOutcome, Normalizer, SourceRange, Utf16Range, WasmInput } from "./index.d.mts" */
+/** @import { NormalizeOutcome, Normalizer, WasmInput } from "./index.d.mts" */
 
 /**
  * @typedef {object} PreflightLimit
@@ -120,10 +120,7 @@ export async function initializeNormalizer(moduleOrPath, loadSource = (source) =
   };
 }
 
-/**
- * @param {string} input
- * @returns {(range: SourceRange) => Utf16Range}
- */
+/** @type {typeof import("./index.d.mts").sourceRangeMapper} */
 export function sourceRangeMapper(input) {
   if (!input.isWellFormed()) {
     throw new TypeError("Input must be a well-formed Unicode string.");
