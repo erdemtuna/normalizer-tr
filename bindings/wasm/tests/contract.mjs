@@ -112,7 +112,7 @@ async function checkPreflight(normalizer) {
 
   const address = "a@b.com";
   const addresses = Array(hints.max).fill(address).join(" ");
-  const prefix = "x".repeat(input.max - addresses.length - 1) + " ";
+  const prefix = `${"x".repeat(input.max - addresses.length - 1)} `;
   const maximalOptions = {
     policy: "Preserve",
     hints: Array.from({ length: hints.max }, (_, i) => {

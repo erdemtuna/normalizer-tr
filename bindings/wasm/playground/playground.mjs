@@ -334,7 +334,7 @@ function startWorker() {
     workerReady = true;
     if (running.id === requestId) {
       setSource(running.input);
-      data.outcomes.forEach((outcome, index) => render(panels[index], outcome));
+      for (const [index, outcome] of data.outcomes.entries()) render(panels[index], outcome);
       hasResults = true;
       showPending(false);
       const summary = data.outcomes.map((outcome, index) => `${policyNames[index]}: ${outcomeSummary(outcome)}.`);
@@ -356,7 +356,8 @@ function sendPending() {
   running = pending;
   pending = undefined;
   try {
-    (worker ??= startWorker()).postMessage(running);
+    worker ??= startWorker();
+    worker.postMessage(running);
     timeout = setTimeout(() => fail("Normalization timed out. Restart the worker to try again."), workerTimeoutMs);
   } catch (error) {
     console.error("Could not send input to the normalizer worker:", error);

@@ -211,9 +211,6 @@ summary {
   min-height: 11.5rem;
   margin-top: 0.75rem;
 }
-.inspector-body dl {
-  margin-top: 0;
-}
 .state {
   font-weight: 700;
   margin-top: 0.85rem;
@@ -286,6 +283,9 @@ dt {
 }
 dd {
   margin: 0;
+}
+.inspector-body dl {
+  margin-top: 0;
 }
 .original {
   white-space: pre-wrap;

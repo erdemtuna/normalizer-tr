@@ -5,14 +5,16 @@ let ready;
 
 self.onmessage = async ({ data: { id, input } }) => {
   try {
-    const normalizer = await (ready ??= createNormalizer());
+    ready ??= createNormalizer();
+    const normalizer = await ready;
     const outcomes = policies.map((policy) => normalizer.normalize(input, { policy }));
     let toUtf16;
     for (const outcome of outcomes) {
       const { segments, issues, fallbacks } = outcome.status === "ok" ? outcome.result : outcome;
       for (const records of [segments, issues, fallbacks]) {
         for (const record of records ?? []) {
-          record.utf16 = (toUtf16 ??= sourceRangeMapper(input))(record.range);
+          toUtf16 ??= sourceRangeMapper(input);
+          record.utf16 = toUtf16(record.range);
         }
       }
     }
