@@ -32,8 +32,6 @@ PUBLICATION_RETRY_DELAY_SECONDS = 5
 # The sdist bundles both the core crate and the binding crate.
 SDIST_CARGO_MANIFESTS = 2
 
-# Release manifests and registry metadata are JSON documents read at this boundary.
-
 
 class PythonArtifact(TypedDict):
     kind: str
