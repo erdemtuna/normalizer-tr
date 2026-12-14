@@ -17,8 +17,8 @@ Set-Location normalizer-tr
 cargo test --locked
 ```
 
-For Python development, install [uv](https://docs.astral.sh/uv/) at the version
-pinned by `required-version` in the root `pyproject.toml`, then:
+For Python development, install a [uv](https://docs.astral.sh/uv/) release within
+the `required-version` range in the root `pyproject.toml`, then:
 
 ```powershell
 uv sync --locked
@@ -258,8 +258,11 @@ uv sync --locked
 Do not hand-edit `uv.lock` or upgrade unrelated packages incidentally (`uv lock`
 keeps existing versions unless asked to upgrade). Transitive security floors belong
 in `[tool.uv] constraint-dependencies`. Each workflow job syncs only the groups it
-needs with `uv sync --locked`, which installs the exact locked closure. Update uv
-itself by changing `required-version`; `astral-sh/setup-uv` reads it.
+needs with `uv sync --locked`, which installs the exact locked closure.
+`astral-sh/setup-uv` installs the newest uv within `required-version`. Keep that
+range's floor at or below the uv bundled with Dependabot's uv updater (its job log
+prints the version); otherwise Dependabot cannot relock and reports
+`tool_version_not_supported`.
 
 Workflows and `scripts/verify.ps1` consume these pins rather than maintain their
 own versions. The isolated-build maturin pin in `bindings/python/pyproject.toml`
