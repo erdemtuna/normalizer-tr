@@ -78,7 +78,8 @@ jobs:
           if ($wheels.Count -ne 1) { throw 'Expected exactly one built wheel.' }
           uv pip install --no-deps $wheels[0].FullName
       - name: Check shipped type stubs against the native module
-        run: python -m mypy.stubtest normalizer_tr._native
+        # stubtest reports success for a submodule it cannot import, so import first.
+        run: python -c "import normalizer_tr._native" && python -m mypy.stubtest normalizer_tr._native
       - name: Test installed Python API without speech models
         run: python -m pytest .\bindings\python\tests -q
       - name: Check standalone core packaging
@@ -138,7 +139,8 @@ jobs:
           python -m maturin build --release --locked --manifest-path bindings/python/Cargo.toml --interpreter python --out target/ci-wheels
           uv pip install --no-deps target/ci-wheels/*.whl
       - name: Check shipped type stubs against the native module
-        run: python -m mypy.stubtest normalizer_tr._native
+        # stubtest reports success for a submodule it cannot import, so import first.
+        run: python -c "import normalizer_tr._native" && python -m mypy.stubtest normalizer_tr._native
       - name: Test installed public API
         run: python -m pytest bindings/python/tests -q
 

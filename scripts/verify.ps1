@@ -106,6 +106,8 @@ try {
     Invoke-Step 'export-test-tools' 'uv' @('export','--locked','--no-default-groups','--group','test','--group','typecheck','--no-emit-project','--format','requirements-txt','--output-file',$consumerTools)
     Invoke-Step 'install-test-tool' $consumerPython @('-m','pip','install','--require-hashes','--no-deps','--requirement',$consumerTools)
     Invoke-Step 'installed-test-tool-check' $consumerPython @('-m','pip','check')
+    # stubtest reports success for a submodule it cannot import, so import first.
+    Invoke-Step 'installed-native-module' $consumerPython @('-c','import normalizer_tr._native')
     Invoke-Step 'installed-type-stubs' $consumerPython @('-m','mypy.stubtest','normalizer_tr._native')
     Invoke-Step 'installed-python-tests' $consumerPython @('-m','pytest','bindings\python\tests','-q')
     Invoke-Step 'python-independent-consumer' $consumerPython @('-m','scripts.verification','consume',$OutputDirectory)
