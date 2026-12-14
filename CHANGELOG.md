@@ -19,6 +19,18 @@ Platform requirements are in the [README](README.md) and
   groups and a hashed, cross-platform `uv.lock` replaces the pip-tools
   `requirements-dev` files; CI jobs sync only the groups they need.
 
+### Compatibility and dependency maintenance
+
+- Update the Rust core's Unicode-segmentation dependency to 1.14.0, moving grapheme
+  segmentation from Unicode 17 to Unicode 18, the version the locked
+  Unicode-normalization 0.1.26 already uses. Under Unicode 18's relaxed GB9c rule, an
+  Indic conjunct linker such as U+094D joins a following consonant without a
+  preceding consonant, and newly assigned characters segment by their Unicode 18
+  properties. For such text only, grapheme source ranges, accepted hint boundaries,
+  and Fallback readings and diagnostics can change: `Dr.` followed by U+094D U+0915
+  is now one verbatim segment under every policy instead of a Fallback code-point
+  reading. Public signatures, policy defaults and other readings are unchanged.
+
 ## 0.10.0 - 2026-12-11
 
 Public Rust and Python API signatures, policy defaults, readings and supported
