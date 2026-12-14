@@ -106,6 +106,9 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           activate-environment: true
+          # Install the tested floor of required-version, verified by bundled checksums.
+          resolution-strategy: lowest
+          require-checksums: true
           enable-cache: false
       - name: Isolate the release toolchain from the runner image
         run: echo "RUSTUP_HOME=$RUNNER_TEMP/normalizer-rustup" >> "$GITHUB_ENV"
@@ -154,6 +157,9 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           activate-environment: true
+          # Install the tested floor of required-version, verified by bundled checksums.
+          resolution-strategy: lowest
+          require-checksums: true
           enable-cache: false
       - name: Isolate the source-build toolchain from the runner image
         run: echo "RUSTUP_HOME=$RUNNER_TEMP/normalizer-rustup" >> "$GITHUB_ENV"
