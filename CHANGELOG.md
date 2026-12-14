@@ -19,6 +19,14 @@ Platform requirements are in the [README](README.md) and
   groups and a hashed, cross-platform `uv.lock` replaces the pip-tools
   `requirements-dev` files; CI jobs sync only the groups they need.
 
+### Compatibility and dependency maintenance
+
+- Update the Rust core's Unicode-segmentation dependency to 1.14.0. Grapheme and
+  word segmentation move from Unicode 17 to Unicode 18, the version the locked
+  Unicode-normalization 0.1.26 already uses, and grapheme rule GB5 now applies before
+  GB9b. Grapheme boundaries, and so grapheme source coordinates, can differ only for
+  text whose segmentation changed under these rules.
+
 ## 0.10.0 - 2026-12-11
 
 Public Rust and Python API signatures, policy defaults, readings and supported
