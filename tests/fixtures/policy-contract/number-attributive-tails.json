@@ -1,0 +1,12 @@
+[
+  {"id": "number-attributive-decade", "class": "number", "text": "1990'lı yıllarda", "expected": "bin dokuz yüz doksanlı yıllarda"},
+  {"id": "number-attributive-front", "class": "number", "text": "80'li yıllar", "expected": "seksenli yıllar"},
+  {"id": "number-attributive-two-thousand", "class": "number", "text": "2000'li yılların başı", "expected": "iki binli yılların başı"},
+  {"id": "number-attributive-front-round", "class": "number", "text": "3'lü paket", "expected": "üçlü paket"},
+  {"id": "number-attributive-plural", "class": "number", "text": "90'lılar", "expected": "doksanlılar", "kind": "Cardinal"},
+  {"id": "number-attributive-plural-case", "class": "number", "text": "90'lılardan biri", "expected": "doksanlılardan biri"},
+  {"id": "number-attributive-list", "class": "number", "text": "1980'li, 1990'lı yıllar", "expected": "bin dokuz yüz seksenli, bin dokuz yüz doksanlı yıllar"},
+  {"id": "number-attributive-harmony", "class": "number", "text": "1990'li", "category": "InvalidExpression", "fallback": "bin dokuz yüz doksan kesme li", "fallback_class": "Number", "strategy": "Literal"},
+  {"id": "number-attributive-signed", "class": "number", "text": "-5'li", "category": "InvalidExpression", "fallback": "tire beş kesme li", "fallback_class": "Number", "strategy": "Literal"},
+  {"id": "number-attributive-fraction", "class": "number", "text": "1,5'li", "category": "InvalidExpression", "fallback": "bir virgül beş kesme li", "fallback_class": "Number", "strategy": "Literal"}
+]

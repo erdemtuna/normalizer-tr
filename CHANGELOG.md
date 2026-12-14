@@ -7,6 +7,15 @@ Platform requirements are in the [README](README.md) and
 
 ## Unreleased
 
+### Behavior changes
+
+- A plain count takes the `-li` suffix, alone or with nominal suffixes after
+  it, under all policies: `1990'lı yıllarda` -> `bin dokuz yüz doksanlı
+  yıllarda`, `80'li yıllar` -> `seksenli yıllar`, `90'lılardan` ->
+  `doksanlılardan` (previously `bin dokuz yüz doksan kesme lı` in Fallback and
+  unresolved in Preserve). Only an unsigned whole number qualifies, and a suffix
+  that does not fit the spoken number, such as `1990'li`, stays a failed owner.
+
 ## 0.10.0 - 2026-12-11
 
 Public Rust and Python API signatures, policy defaults, readings and supported
