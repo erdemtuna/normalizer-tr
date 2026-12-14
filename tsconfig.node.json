@@ -1,8 +1,10 @@
 {
-  // The Node.js entry point reads the WASM file with node:fs.
+  // The Node.js entry point reads the WASM file with node:fs. It shares the web-target wasm-bindgen
+  // glue, whose declarations use WebAssembly, Request and BufferSource; Node.js provides these at
+  // runtime, and the WebWorker lib types them without DOM-only globals such as document.
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "lib": ["es2024"],
+    "lib": ["es2024", "webworker", "esnext.disposable"],
     "types": ["node"]
   },
   "files": ["bindings/wasm/js/node.mjs"]

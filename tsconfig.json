@@ -15,10 +15,10 @@
     "noUnusedParameters": true,
     "target": "es2024",
     "module": "nodenext",
-    "lib": ["es2024", "dom"],
+    // esnext.disposable types the [Symbol.dispose] member the generated wasm-bindgen declarations add.
+    "lib": ["es2024", "dom", "esnext.disposable"],
     "types": [],
-    // Generated and third-party declarations are checked by their producers.
-    "skipLibCheck": true,
+    "skipLibCheck": false,
     "rootDirs": ["bindings/wasm/js", "bindings/wasm/playground", "target/wasm-bundle", "target/playground"]
   },
   "files": ["bindings/wasm/js/index.mjs", "bindings/wasm/playground/playground.mjs"]
