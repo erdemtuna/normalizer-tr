@@ -1,12 +1,16 @@
 import unittest
 import tempfile
 import json
+import re
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
 from scripts.ci_checks import (
+    AUDIT_JOB,
+    SCOPE_JOB,
+    SCOPED_JOBS,
     check_installed_tools,
     check_tool_pins,
     dependency_changes,
@@ -14,7 +18,8 @@ from scripts.ci_checks import (
     performance_changes,
     performance_scope_base,
     read_requirements,
-    require_success,
+    require_ci,
+    select_jobs,
     tool_version,
 )
 from scripts.common import ROOT
@@ -68,16 +73,58 @@ class CiTests(unittest.TestCase):
             self.assertFalse(output.exists())
 
     def test_gate_requires_every_job_to_succeed(self):
-        require_success(
-            {"core": {"result": "success"}, "binding": {"result": "success"}}
-        )
-        for status in ("failure", "cancelled", "skipped", "pending"):
+        def needs(**results):
+            jobs = {
+                job: {"result": "success", "outputs": {}}
+                for job in (SCOPE_JOB, AUDIT_JOB, *SCOPED_JOBS)
+            }
+            jobs[SCOPE_JOB]["outputs"] = {job: "true" for job in SCOPED_JOBS}
+            for job, result in results.items():
+                jobs[job.replace("_", "-")]["result"] = result
+            return jobs
+
+        require_ci(needs())
+        for status in ("failure", "cancelled", "skipped", "pending", None):
             with self.subTest(status=status), self.assertRaises(RuntimeError):
-                require_success(
-                    {"core": {"result": "success"}, "binding": {"result": status}}
-                )
+                require_ci(needs(msrv=status))
+        for job in (SCOPE_JOB, AUDIT_JOB, "windows"):
+            jobs = needs()
+            del jobs[job]
+            with self.subTest(missing=job), self.assertRaises(RuntimeError):
+                require_ci(jobs)
         with self.assertRaises(RuntimeError):
-            require_success({})
+            require_ci({})
+
+    def test_gate_accepts_only_jobs_the_successful_scope_deselected(self):
+        def needs(selected, skipped, scope="success", outputs=True):
+            jobs = {
+                job: {"result": "skipped" if job in skipped else "success"}
+                for job in (AUDIT_JOB, *SCOPED_JOBS)
+            }
+            jobs[SCOPE_JOB] = {
+                "result": scope,
+                "outputs": (
+                    {job: str(job in selected).lower() for job in SCOPED_JOBS}
+                    if outputs
+                    else {}
+                ),
+            }
+            return jobs
+
+        require_ci(needs({"browser-wasm"}, set(SCOPED_JOBS) - {"browser-wasm"}))
+        require_ci(needs(set(), set(SCOPED_JOBS)))
+        for case in (
+            needs(set(SCOPED_JOBS), {"windows"}),
+            needs(set(), set(SCOPED_JOBS), scope="failure"),
+            needs(set(), set(SCOPED_JOBS), outputs=False),
+            needs(set(SCOPED_JOBS), {AUDIT_JOB}),
+        ):
+            with self.subTest(case=case), self.assertRaises(RuntimeError):
+                require_ci(case)
+        unknown = needs(set(), set(SCOPED_JOBS))
+        unknown["new-job"] = {"result": "skipped"}
+        with self.assertRaises(RuntimeError):
+            require_ci(unknown)
 
     def test_dependency_selection_covers_manifests_constraints_and_workflows(self):
         for path in (
@@ -96,6 +143,196 @@ class CiTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertTrue(dependency_changes([path]))
         self.assertFalse(dependency_changes(["README.md", "src/pipeline.rs"]))
+
+
+class CiScopeTests(unittest.TestCase):
+    base = "b" * 40
+
+    def test_narrow_scopes_select_only_the_jobs_that_read_them(self):
+        everything = frozenset(SCOPED_JOBS)
+        for paths, expected in (
+            (["assets/social-preview.png", "SECURITY.md"], set()),
+            ([".github/ISSUE_TEMPLATE/bug.yml"], set()),
+            ([".github/PULL_REQUEST_TEMPLATE.md"], set()),
+            (["bindings/wasm/playground/styles.css"], {"browser-wasm"}),
+            (["bindings/wasm/tests/npm/package-lock.json"], {"browser-wasm"}),
+            (["assets/x.png", "bindings/wasm/tests/contract.mjs"], {"browser-wasm"}),
+            (
+                ["bindings/python/requirements-dev.txt"],
+                {"windows", "portable-binding"},
+            ),
+            (
+                ["bindings/python/requirements-dev.in", "bindings/wasm/playground/a"],
+                {"windows", "portable-binding", "browser-wasm"},
+            ),
+        ):
+            with self.subTest(paths=paths):
+                self.assertEqual(select_jobs(paths), expected)
+        for paths in (
+            [],
+            ["README.md"],
+            ["CHANGELOG.md"],
+            ["docs/fallback.md"],
+            ["src/pipeline.rs"],
+            ["assets-old/x.png"],
+            ["bindings/wasm/testsuite.mjs"],
+            ["bindings/wasm/js/index.mjs"],
+            ["bindings/wasm/npm/README.md"],
+            ["bindings/python/requirements-dev.txt.bak"],
+            ["scripts/ci_checks.py"],
+            [".github/workflows/ci.yml"],
+            ["assets/x.png", "README.md"],
+        ):
+            with self.subTest(paths=paths):
+                self.assertEqual(select_jobs(paths), everything)
+
+    def run_scope(self, root, event_name, base):
+        output, summary = root / "outputs", root / "summary"
+        with (
+            patch("sys.argv", ["ci-checks", "scope", "--base", base]),
+            patch.dict(
+                "os.environ",
+                {
+                    "GITHUB_EVENT_NAME": event_name,
+                    "GITHUB_OUTPUT": str(output),
+                    "GITHUB_STEP_SUMMARY": str(summary),
+                },
+            ),
+        ):
+            main()
+        outputs = dict(line.split("=", 1) for line in output.read_text().splitlines())
+        return outputs, summary.read_text()
+
+    def git_fixture(self, root, changes):
+        source = root / "source"
+        source.mkdir()
+
+        def git(*args):
+            return subprocess.check_output(
+                ["git", *args], cwd=source, text=True, stderr=subprocess.PIPE
+            ).strip()
+
+        git("init", "--quiet")
+        git("config", "user.name", "Scope fixture")
+        git("config", "user.email", "scope@example.invalid")
+        (source / "src").mkdir()
+        (source / "src" / "pipeline.rs").write_text("code\n")
+        git("add", ".")
+        git("commit", "--quiet", "-m", "base")
+        base = git("rev-parse", "HEAD")
+        changes(source)
+        git("add", "--all")
+        git("commit", "--quiet", "-m", "change")
+        return source, base
+
+    def test_pull_request_scope_uses_the_whole_pr_diff_and_rename_sources(self):
+        def write(path, text="new\n"):
+            def change(source):
+                target = source / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(text)
+
+            return change
+
+        def rename(source):
+            (source / "assets").mkdir()
+            (source / "src" / "pipeline.rs").rename(source / "assets" / "pipeline.rs")
+
+        for change, audit, selected in (
+            (write("assets/social-preview.png"), "false", set()),
+            (
+                write("bindings/wasm/playground/styles.css"),
+                "false",
+                {"browser-wasm"},
+            ),
+            (
+                write("bindings/python/requirements-dev.txt"),
+                "true",
+                {"windows", "portable-binding"},
+            ),
+            (rename, "false", set(SCOPED_JOBS)),
+            (write("README.md"), "false", set(SCOPED_JOBS)),
+        ):
+            with tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                source, base = self.git_fixture(root, change)
+                with (
+                    self.subTest(change=change),
+                    patch("scripts.ci_checks.ROOT", source),
+                ):
+                    outputs, summary = self.run_scope(root, "pull_request", base)
+                self.assertEqual(outputs.pop("audit"), audit)
+                self.assertEqual(
+                    outputs,
+                    {job: str(job in selected).lower() for job in SCOPED_JOBS},
+                )
+                self.assertIn(base, summary)
+
+    def test_push_and_dispatch_run_every_job(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, base = self.git_fixture(
+                root, lambda source: (source / "SECURITY.md").write_text("new\n")
+            )
+            with patch("scripts.ci_checks.ROOT", source):
+                outputs, _ = self.run_scope(root, "push", base)
+        self.assertEqual(outputs.pop("audit"), "false")
+        self.assertEqual(set(outputs.values()), {"true"})
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch("scripts.ci_checks.subprocess.check_output") as reads,
+        ):
+            outputs, summary = self.run_scope(Path(directory), "workflow_dispatch", "")
+        reads.assert_not_called()
+        self.assertEqual(set(outputs.values()), {"true"})
+        self.assertIn("workflow_dispatch", summary)
+
+    def test_missing_base_or_git_failure_cannot_emit_a_skip(self):
+        for base, failure, error in (
+            ("", None, RuntimeError),
+            ("HEAD", None, RuntimeError),
+            ("a" * 39, None, RuntimeError),
+            (
+                self.base,
+                subprocess.CalledProcessError(128, ["git", "diff"]),
+                subprocess.CalledProcessError,
+            ),
+        ):
+            with (
+                self.subTest(base=base),
+                tempfile.TemporaryDirectory() as directory,
+                patch("scripts.ci_checks.subprocess.check_output", side_effect=failure),
+            ):
+                root = Path(directory)
+                with self.assertRaises(error):
+                    self.run_scope(root, "pull_request", base)
+                self.assertFalse((root / "outputs").exists())
+                self.assertFalse((root / "summary").exists())
+
+    def test_workflow_wires_every_scoped_job_to_the_scope_and_gate(self):
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text()
+        jobs = workflow.split("\njobs:\n", 1)[1]
+        sections = {
+            section.split(":", 1)[0].strip(): section
+            for section in re.split(r"\n(?=  [A-Za-z][\w-]*:\n)", "\n" + jobs)
+            if section.strip()
+        }
+        for job in SCOPED_JOBS:
+            with self.subTest(job=job):
+                self.assertIn("\n    needs: scope\n", sections[job])
+                self.assertIn(
+                    f"\n    if: needs.scope.outputs.{job} == 'true'\n", sections[job]
+                )
+                self.assertIn(
+                    f"\n      {job}: ${{{{ steps.scope.outputs.{job} }}}}\n",
+                    sections[SCOPE_JOB],
+                )
+        self.assertIn(
+            "needs: [scope, windows, msrv, portable-binding, browser-wasm, "
+            "contracts, advisories]",
+            sections["gate"],
+        )
+        self.assertIn("if: always()", sections["gate"])
 
 
 class PerformanceScopeTests(unittest.TestCase):
