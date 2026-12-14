@@ -39,6 +39,9 @@ jobs:
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           activate-environment: true
+          # Install the tested floor of required-version, verified by bundled checksums.
+          resolution-strategy: lowest
+          require-checksums: true
       - name: Check locked Python tool pins
         run: python -m scripts.ci_checks pins
       - name: Set up pinned Rust
@@ -126,6 +129,9 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           activate-environment: true
+          # Install the tested floor of required-version, verified by bundled checksums.
+          resolution-strategy: lowest
+          require-checksums: true
       - name: Isolate the binding toolchain from the runner image
         run: echo "RUSTUP_HOME=$RUNNER_TEMP/normalizer-rustup" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d
