@@ -36,7 +36,7 @@ HintKind = Literal[
     "telephone",
     "electronic",
 ]
-_HINT_KINDS: frozenset[str] = frozenset(get_args(HintKind))
+_HINT_KINDS: tuple[str, ...] = get_args(HintKind)
 _AMBIGUITY_POLICIES = ("preserve", "reject", "fallback")
 _MAX_NATIVE_INTEGER = (1 << 63) - 1
 _MAX_DEADLINE_MS = 60_000

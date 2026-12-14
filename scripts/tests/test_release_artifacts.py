@@ -584,8 +584,9 @@ class ReleaseTests(unittest.TestCase):
         def response(url: str, timeout: float) -> io.BytesIO:
             self.assertEqual(timeout, NETWORK_TIMEOUT)
             requested.append(url)
-            host = urlsplit(url).hostname
-            if host == "pypi.org":
+            parsed = urlsplit(url)
+            endpoint = (parsed.hostname, parsed.path.split("/")[1])
+            if endpoint == ("pypi.org", "pypi"):
                 if timed_out == "metadata":
                     return TimedOutBody()
                 return io.BytesIO(
@@ -603,11 +604,11 @@ class ReleaseTests(unittest.TestCase):
                 )
             if url == "https://registry/wheel":
                 return TimedOutBody()
-            if host == "crates.io":
+            if endpoint == ("crates.io", "api"):
                 return io.BytesIO(
                     json.dumps({"version": {"checksum": core_sha}}).encode("utf-8")
                 )
-            if host == "static.crates.io":
+            if endpoint == ("static.crates.io", "crates"):
                 return io.BytesIO(core)
             raise AssertionError(f"unexpected URL: {url}")
 
@@ -627,8 +628,12 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(results["pypi"]["status"], "failed")
         self.assertIn("response read timed out", results["pypi"]["error"])
         self.assertEqual(results["crates"], {"status": "verified", "files": 1})
-        self.assertIn("pypi.org", {urlsplit(url).hostname for url in requested})
-        self.assertIn("crates.io", {urlsplit(url).hostname for url in requested})
+        self.assertTrue(
+            any(url.startswith("https://pypi.org/pypi/") for url in requested)
+        )
+        self.assertTrue(
+            any(url.startswith("https://crates.io/api/") for url in requested)
+        )
         consume.assert_called_once_with("crates", output / "crates", record)
 
     def test_disk_write_timeout_is_not_disguised_as_network_failure(self) -> None:

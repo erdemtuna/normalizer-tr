@@ -15,12 +15,12 @@ import tomllib
 import urllib.error
 import urllib.request
 import zipfile
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Sequence
 from http import HTTPStatus
 from pathlib import Path, PurePosixPath
 from typing import IO, Any, NotRequired, Protocol, TypedDict
 
-from .common import ROOT, sha, version, write
+from .common import ROOT, JsonMapping, sha, version, write
 from .verification import inspect_wheel
 
 PYTHONS = ("3.11", "3.12", "3.13", "3.14")
@@ -33,7 +33,6 @@ PUBLICATION_RETRY_DELAY_SECONDS = 5
 SDIST_CARGO_MANIFESTS = 2
 
 # Release manifests and registry metadata are JSON documents read at this boundary.
-JsonObject = Mapping[str, Any]
 
 
 class PythonArtifact(TypedDict):
@@ -89,7 +88,7 @@ def check_versions() -> None:
         raise RuntimeError("core, companion, and Python versions must agree")
 
 
-def check_ci_run(run: JsonObject, head: str) -> None:
+def check_ci_run(run: JsonMapping, head: str) -> None:
     if (
         run.get("head_sha") != head
         or run.get("head_branch") != "main"
@@ -134,8 +133,8 @@ def preflight(tag: str, repository: str) -> None:
 
 
 def check_registry_files(
-    expected: Sequence[JsonObject], published: Sequence[JsonObject]
-) -> dict[str, JsonObject]:
+    expected: Sequence[JsonMapping], published: Sequence[JsonMapping]
+) -> dict[str, JsonMapping]:
     actual = {row["name"]: row for row in published}
     wanted = {row["name"]: row for row in expected}
     if len(wanted) != len(expected):
@@ -171,7 +170,7 @@ def fetch_json(url: str) -> Any:
         return json.loads(read_response(response))
 
 
-def pypi_published_files(release: str) -> list[JsonObject]:
+def pypi_published_files(release: str) -> list[JsonMapping]:
     metadata = fetch_json(f"https://pypi.org/pypi/normalizer-tr/{release}/json")
     if not isinstance(metadata, dict) or not isinstance(metadata.get("urls"), list):
         raise RuntimeError("invalid PyPI registry metadata")
@@ -195,8 +194,8 @@ def pypi_published_files(release: str) -> list[JsonObject]:
 
 
 def pypi_registry_files(
-    expected: Sequence[JsonObject], release: str, *, wait_for_publication: bool = False
-) -> dict[str, JsonObject]:
+    expected: Sequence[JsonMapping], release: str, *, wait_for_publication: bool = False
+) -> dict[str, JsonMapping]:
     attempts = PUBLICATION_MAX_ATTEMPTS if wait_for_publication else 1
     attempt = 0
     while True:
@@ -233,14 +232,14 @@ def download(url: str, path: Path, expected_sha: str) -> None:
         raise RuntimeError(f"downloaded bytes differ from manifest: {path.name}")
 
 
-def registry_consumer(registry: str, directory: Path, record: JsonObject) -> None:
+def registry_consumer(registry: str, directory: Path, record: JsonMapping) -> None:
     if registry == "pypi":
         consume_pypi(directory, record)
     else:
         consume_crates(directory, record)
 
 
-def consume_pypi(directory: Path, record: JsonObject) -> None:
+def consume_pypi(directory: Path, record: JsonMapping) -> None:
     system = {"Windows": "windows", "Linux": "linux", "Darwin": "macos"}
     host = system[platform.system()]
     if host == "macos":
@@ -291,7 +290,7 @@ def consume_pypi(directory: Path, record: JsonObject) -> None:
         raise RuntimeError("installed registry consumer identity differs from release")
 
 
-def consume_crates(directory: Path, record: JsonObject) -> None:
+def consume_crates(directory: Path, record: JsonMapping) -> None:
     manifest = directory / "Cargo.toml"
     manifest.write_text(
         "[workspace]\n[package]\nname='registry-consumer'\nversion='0.0.0'\nedition='2024'\npublish=false\n"
@@ -350,7 +349,7 @@ def verify_registry(
         destination = output / registry
         destination.mkdir()
         found = False
-        expected: Sequence[JsonObject]
+        expected: Sequence[JsonMapping]
         try:
             if registry == "pypi":
                 expected = record["python_artifacts"]

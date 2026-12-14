@@ -202,6 +202,12 @@ def test_hint_integer_types(value: object) -> None:
         Hint(value, 3, "digits")  # type: ignore[arg-type]  # exercises runtime validation
 
 
+@pytest.mark.parametrize("kind", ["Digits", "", None, 1, ["digits"], {"digits": 1}])
+def test_hint_kind_rejects_unknown_values(kind: object) -> None:
+    with pytest.raises(ValueError, match="unsupported hint kind"):
+        Hint(0, 1, kind)  # type: ignore[arg-type]  # exercises runtime validation
+
+
 @pytest.mark.parametrize("deadline", [True, False, 0, -1, 60001, 1.5, "1", 1 << 80])
 def test_deadline_types(deadline: object) -> None:
     with pytest.raises((TypeError, ValueError)):

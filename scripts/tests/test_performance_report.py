@@ -6,8 +6,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from scripts.common import JsonObject
 from scripts.performance_report import (
-    JsonObject,
     admit_native,
     admit_python,
     inventory,

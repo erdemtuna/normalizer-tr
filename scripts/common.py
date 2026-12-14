@@ -12,6 +12,7 @@ from typing import Any, TypeAlias, TypedDict
 ROOT = Path(__file__).resolve().parents[1]
 
 JsonObject: TypeAlias = dict[str, Any]
+JsonMapping: TypeAlias = Mapping[str, Any]
 """A decoded JSON object whose schema the caller validates before trusting it."""
 
 

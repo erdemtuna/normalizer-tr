@@ -41,7 +41,6 @@ select = [
 ]
 ignore = [
     "E501",    # the formatter owns line length; long literals stay intact
-    "ISC001",  # conflicts with the formatter
     "RUF001",  # Turkish text and typographic characters are intentional
     "RUF002",
     "RUF003",
