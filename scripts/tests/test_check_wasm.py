@@ -1,8 +1,9 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from scripts.check_wasm import keep_bundle
+from scripts.check_wasm import keep_bundle, main
 
 
 class KeepBundleTests(unittest.TestCase):
@@ -20,6 +21,23 @@ class KeepBundleTests(unittest.TestCase):
             self.assertTrue((output / "generated" / "normalizer_tr.d.ts").is_file())
             with self.assertRaisesRegex(RuntimeError, "empty bundle output"):
                 keep_bundle(bundle, output)
+
+    @patch("scripts.check_wasm.build_bundle")
+    def test_unusable_bundle_output_fails_before_building(self, build_bundle):
+        with tempfile.TemporaryDirectory() as work:
+            stale = Path(work) / "stale"
+            stale.mkdir()
+            (stale / "index.mjs").write_text("export {};\n", encoding="utf-8")
+            file = Path(work) / "file"
+            file.write_text("", encoding="utf-8")
+            for output in (stale, file):
+                with (
+                    self.subTest(output=output.name),
+                    patch("sys.argv", ["check_wasm", "--bundle-output", str(output)]),
+                    self.assertRaisesRegex(RuntimeError, "empty bundle output"),
+                ):
+                    main()
+        build_bundle.assert_not_called()
 
 
 if __name__ == "__main__":
