@@ -62,6 +62,125 @@ fn flat_products_keep_quantity_readings_and_original_components() {
 }
 
 #[test]
+fn operator_padding_preserves_exact_component_ownership() {
+    let n = Normalizer::new().unwrap();
+    for (source, components) in [
+        (
+            "2× 3",
+            vec![
+                (0, 1, SegmentKind::Cardinal, "iki", "number"),
+                (
+                    1,
+                    3,
+                    SegmentKind::Symbol,
+                    " çarpı",
+                    "expression.multiplication",
+                ),
+                (3, 4, SegmentKind::Verbatim, " ", "source.verbatim"),
+                (4, 5, SegmentKind::Cardinal, "üç", "number"),
+            ],
+        ),
+        (
+            "2 ×3",
+            vec![
+                (0, 1, SegmentKind::Cardinal, "iki", "number"),
+                (1, 2, SegmentKind::Verbatim, " ", "source.verbatim"),
+                (
+                    2,
+                    4,
+                    SegmentKind::Symbol,
+                    "çarpı ",
+                    "expression.multiplication",
+                ),
+                (4, 5, SegmentKind::Cardinal, "üç", "number"),
+            ],
+        ),
+        (
+            "2×3",
+            vec![
+                (0, 1, SegmentKind::Cardinal, "iki", "number"),
+                (
+                    1,
+                    3,
+                    SegmentKind::Symbol,
+                    " çarpı ",
+                    "expression.multiplication",
+                ),
+                (3, 4, SegmentKind::Cardinal, "üç", "number"),
+            ],
+        ),
+        (
+            "2 × 3",
+            vec![
+                (0, 1, SegmentKind::Cardinal, "iki", "number"),
+                (1, 2, SegmentKind::Verbatim, " ", "source.verbatim"),
+                (
+                    2,
+                    4,
+                    SegmentKind::Symbol,
+                    "çarpı",
+                    "expression.multiplication",
+                ),
+                (4, 5, SegmentKind::Verbatim, " ", "source.verbatim"),
+                (5, 6, SegmentKind::Cardinal, "üç", "number"),
+            ],
+        ),
+    ] {
+        for prefix in ["", "Önce "] {
+            let input = format!("{prefix}{source}");
+            let mut expected = Vec::new();
+            if !prefix.is_empty() {
+                expected.push((
+                    SourceRange::new(0, prefix.len()),
+                    SegmentKind::Verbatim,
+                    prefix,
+                    "source.verbatim",
+                ));
+            }
+            expected.extend(components.iter().map(|&(start, end, kind, text, rule)| {
+                (
+                    SourceRange::new(prefix.len() + start, prefix.len() + end),
+                    kind,
+                    text,
+                    rule,
+                )
+            }));
+            for policy in [
+                AmbiguityPolicy::Preserve,
+                AmbiguityPolicy::Reject,
+                AmbiguityPolicy::Fallback,
+            ] {
+                let result = n
+                    .normalize(
+                        &input,
+                        &NormalizeOptions {
+                            ambiguity_policy: policy,
+                            ..Default::default()
+                        },
+                    )
+                    .unwrap();
+                assert_eq!(
+                    result.normalized_text(),
+                    format!("{prefix}iki çarpı üç"),
+                    "{input} {policy:?}",
+                );
+                assert!(result.complete());
+                assert!(result.issues().is_empty() && result.fallbacks().is_empty());
+                assert_eq!(
+                    result
+                        .segments()
+                        .iter()
+                        .map(|s| (s.range(), s.kind(), s.text(), s.rule_id()))
+                        .collect::<Vec<_>>(),
+                    expected,
+                    "{input} {policy:?}",
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn invalid_products_are_atomic_and_do_not_evaluate_or_swallow_values() {
     let n = Normalizer::new().unwrap();
     for source in [
