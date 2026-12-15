@@ -1,4 +1,9 @@
 //! Original UTF-8 grapheme mapping and hint validity.
+use std::{
+    collections::{BTreeSet, HashSet},
+    ops::Range,
+};
+
 use normalizer_tr::{
     AmbiguityPolicy, FallbackClass, FallbackReason, FallbackStrategy, Hint, HintKind,
     IssueCategory, NormalizeError, NormalizeOptions, NormalizeResult, Normalizer, SegmentKind,
@@ -85,6 +90,88 @@ fn nfc_recognition_keeps_original_graphemes_and_case() {
             .collect::<String>(),
         result.normalized_text()
     );
+}
+
+#[test]
+fn source_range_helpers_work_with_original_policy_output() {
+    let normalizer = Normalizer::new().unwrap();
+    let input = "ü o\u{308} 25 TL; AB12; 🫠";
+    let issue_start = input.find("AB12").unwrap();
+    let issue_range = SourceRange::new(issue_start, issue_start + "AB12".len());
+    let emoji_start = input.find('🫠').unwrap();
+    let emoji_range = SourceRange::new(emoji_start, input.len());
+    let preserved = normalizer
+        .normalize(input, &NormalizeOptions::default())
+        .unwrap();
+    assert_eq!(preserved.issues().len(), 1);
+    assert_eq!(preserved.issues()[0].range(), issue_range);
+
+    for policy in POLICIES {
+        let outcome = normalizer.normalize(
+            input,
+            &NormalizeOptions {
+                ambiguity_policy: policy,
+                ..Default::default()
+            },
+        );
+        if policy == AmbiguityPolicy::Reject {
+            assert_eq!(
+                outcome,
+                Err(NormalizeError::Unresolved(preserved.issues().to_vec()))
+            );
+            continue;
+        }
+        let result = outcome.unwrap();
+        let fallback = policy == AmbiguityPolicy::Fallback;
+        assert_eq!(result.complete(), fallback);
+        assert_eq!(result.fallback_used(), fallback);
+        assert_eq!(
+            result.normalized_text(),
+            if fallback {
+                "ü o\u{308} yirmi beş Türk lirası; a be bir iki; unikod u artı bir fe a e sıfır"
+            } else {
+                "ü o\u{308} yirmi beş Türk lirası; AB12; 🫠"
+            }
+        );
+        assert_partition(input, &result);
+        let ranges: Vec<_> = result.segments().iter().map(|s| s.range()).collect();
+        assert!(ranges.is_sorted());
+        assert!(ranges.iter().all(|r| !r.is_empty()));
+        assert_eq!(ranges.iter().map(|r| r.len()).sum::<usize>(), input.len());
+        for segment in result.segments() {
+            if matches!(
+                segment.kind(),
+                SegmentKind::Verbatim | SegmentKind::Unresolved
+            ) {
+                assert_eq!(
+                    input.get(Range::from(segment.range())),
+                    Some(segment.text())
+                );
+            }
+        }
+        let diagnostics: Vec<_> = result
+            .issues()
+            .iter()
+            .map(|issue| issue.range())
+            .chain(result.fallbacks().iter().map(|record| record.range()))
+            .collect();
+        let expected = if fallback {
+            assert!(result.issues().is_empty());
+            vec![issue_range, emoji_range]
+        } else {
+            assert!(result.fallbacks().is_empty());
+            vec![issue_range]
+        };
+        assert_eq!(diagnostics, expected);
+        let duplicated = diagnostics
+            .iter()
+            .copied()
+            .chain(diagnostics.iter().copied());
+        let ordered: BTreeSet<_> = duplicated.clone().collect();
+        let hashed: HashSet<_> = duplicated.collect();
+        assert_eq!(ordered.into_iter().collect::<Vec<_>>(), expected);
+        assert_eq!(hashed.len(), expected.len());
+    }
 }
 
 #[test]

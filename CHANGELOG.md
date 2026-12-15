@@ -17,6 +17,13 @@ Platform requirements are in the [README](README.md) and
   JavaScript instead of parsing the message. Structured codes and labels are
   unchanged.
 
+### Rust API
+
+- Add `SourceRange::len`, `is_empty`, conversion to `Range<usize>`, and `Hash`,
+  `PartialOrd` and `Ord` implementations. Ordering is lexicographic by `(start, end)`;
+  reversed ranges have zero length and are empty. The constructor remains unchecked,
+  and normalization still validates hints. No migration is needed.
+
 ### Python typing and development tooling
 
 - Include the existing `HintKind` literal alias in `normalizer_tr.__all__`;

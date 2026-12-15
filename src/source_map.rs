@@ -83,7 +83,7 @@ impl<'a> SourceMap<'a> {
     pub(crate) fn hints(&self, hints: &[Hint]) -> Result<Vec<Hint>, NormalizeError> {
         let mut mapped = Vec::with_capacity(hints.len());
         for hint in hints {
-            if hint.range.start >= hint.range.end {
+            if hint.range.is_empty() {
                 return Err(NormalizeError::InvalidHint);
             }
             mapped.push(Hint::new(

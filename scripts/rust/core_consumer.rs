@@ -105,6 +105,17 @@ mod tests {
         assert!(r.complete());
         assert!(r.issues().is_empty());
         assert_eq!(r.normalized_text(), expected);
+        let ranges: Vec<_> = r.segments().iter().map(|s| s.range()).collect();
+        assert!(ranges.is_sorted());
+        assert!(ranges.iter().all(|range| !range.is_empty()));
+        assert_eq!(
+            ranges.iter().map(|range| range.len()).sum::<usize>(),
+            input.len()
+        );
+        assert_eq!(
+            input.get(std::ops::Range::from(ranges[0])),
+            Some("14.03.2026'da")
+        );
         assert_eq!(
             r.segments()
                 .iter()
