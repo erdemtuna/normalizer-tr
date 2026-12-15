@@ -37,7 +37,7 @@ pub(super) fn read(ctx: &Context<'_>, index: usize) -> Option<Attempt> {
         return Some(finish(
             ctx,
             end,
-            prefixed_quantity(number, source).map(Value::Quantity),
+            Quantity::parse_prefixed(number, source).map(Value::Quantity),
         ));
     }
     if let Some(end) = ctx.money_end(index) {
@@ -82,7 +82,7 @@ pub(super) fn read(ctx: &Context<'_>, index: usize) -> Option<Attempt> {
             return Some(finish(
                 ctx,
                 end,
-                prefixed_quantity(body, label).map(Value::Quantity),
+                Quantity::parse_prefixed(body, label).map(Value::Quantity),
             ));
         }
         let quantity = split_suffix(source)
@@ -110,15 +110,6 @@ fn number_shaped(source: &str) -> bool {
         && base
             .chars()
             .all(|ch| ch.is_ascii_digit() || matches!(ch, '+' | '-' | ',' | '.'))
-}
-
-fn prefixed_quantity(number: &str, label: &str) -> Result<Quantity, IssueCategory> {
-    if matches!(label, "₺" | "$" | "€" | "£") {
-        let (body, suffix) = split_suffix(number).ok_or(IssueCategory::InvalidExpression)?;
-        Quantity::parse_with_suffix(body, label, suffix)
-    } else {
-        Quantity::parse(number, label)
-    }
 }
 
 fn amount_end(ctx: &Context<'_>, index: usize) -> usize {
