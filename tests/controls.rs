@@ -67,16 +67,20 @@ fn engineering_failures_are_errors_in_all_policies() {
             Err(NormalizeError::LimitExceeded(LimitKind::Candidates))
         );
         let cancelled = WorkControl::default();
+        assert!(!cancelled.is_cancelled());
         cancelled.clone().cancel();
+        assert!(cancelled.is_cancelled());
         assert_eq!(
             normalizer.normalize_controlled("25 TL", &options, &cancelled),
             Err(NormalizeError::Cancelled)
         );
         let deadline = WorkControl::new(Some(Instant::now() - Duration::from_secs(1)));
+        assert!(!deadline.is_cancelled());
         assert_eq!(
             normalizer.normalize_controlled("25 TL", &options, &deadline),
             Err(NormalizeError::Cancelled)
         );
+        assert!(!deadline.is_cancelled());
     }
     assert!(
         normalizer
@@ -84,6 +88,92 @@ fn engineering_failures_are_errors_in_all_policies() {
             .unwrap()
             .complete()
     );
+}
+
+#[test]
+fn cancellation_snapshot_is_shared_and_idempotent() {
+    let control = WorkControl::default();
+    let clone = control.clone();
+    assert!(!control.is_cancelled());
+    assert!(!clone.is_cancelled());
+
+    clone.cancel();
+    clone.cancel();
+    assert!(control.is_cancelled());
+    assert!(clone.is_cancelled());
+    assert!(control.clone().is_cancelled());
+
+    let control = WorkControl::new(None);
+    let clone = control.clone();
+    control.cancel();
+    assert!(clone.is_cancelled());
+}
+
+#[test]
+fn cancellation_snapshot_is_shared_across_threads() {
+    let control = WorkControl::default();
+    let clone = control.clone();
+    std::thread::scope(|scope| {
+        scope
+            .spawn(|| {
+                assert!(!clone.is_cancelled());
+                clone.cancel();
+            })
+            .join()
+            .unwrap();
+        assert!(control.is_cancelled());
+        scope
+            .spawn(|| assert!(control.is_cancelled()))
+            .join()
+            .unwrap();
+    });
+}
+
+#[test]
+fn derived_deadlines_are_independent_but_cancellation_is_shared() {
+    let normalizer = Normalizer::new().unwrap();
+    let input = "ö 25 TL";
+    for policy in [
+        AmbiguityPolicy::Preserve,
+        AmbiguityPolicy::Reject,
+        AmbiguityPolicy::Fallback,
+    ] {
+        let options = NormalizeOptions {
+            ambiguity_policy: policy,
+            ..Default::default()
+        };
+        let expected = normalizer.normalize(input, &options).unwrap();
+        let control = WorkControl::default();
+        let expired = control.with_deadline(Some(Instant::now() - Duration::from_secs(1)));
+        let unbounded = expired.with_deadline(None);
+        assert_eq!(
+            normalizer.normalize_controlled(input, &options, &expired),
+            Err(NormalizeError::Cancelled)
+        );
+        assert!(!expired.is_cancelled());
+        for active in [&control, &unbounded] {
+            assert!(!active.is_cancelled());
+            assert_eq!(
+                normalizer.normalize_controlled(input, &options, active),
+                Ok(expected.clone())
+            );
+        }
+
+        expired.cancel();
+        for shared in [&control, &expired, &unbounded] {
+            assert!(shared.is_cancelled());
+            assert_eq!(
+                normalizer.normalize_controlled(input, &options, shared),
+                Err(NormalizeError::Cancelled)
+            );
+        }
+        assert!(control.with_deadline(None).is_cancelled());
+
+        let control = WorkControl::default();
+        let derived = control.with_deadline(None);
+        control.cancel();
+        assert!(derived.is_cancelled());
+    }
 }
 
 #[test]

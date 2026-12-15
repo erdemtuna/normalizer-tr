@@ -1,8 +1,4 @@
-use std::{
-    collections::BTreeMap,
-    sync::{Arc, Mutex},
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
 use normalizer_tr::{
     AmbiguityPolicy, FallbackClass, FallbackDiagnostic, FallbackReason, FallbackStrategy, Hint,
@@ -146,17 +142,10 @@ fn segment_kind(kind: SegmentKind) -> &'static str {
     }
 }
 
-#[derive(Default)]
-struct Controls {
-    cancelled: bool,
-    next: u64,
-    active: BTreeMap<u64, WorkControl>,
-}
-
 #[pyclass(frozen, module = "normalizer_tr._native")]
 #[derive(Clone, Default)]
 struct CancellationToken {
-    controls: Arc<Mutex<Controls>>,
+    signal: WorkControl,
 }
 
 #[pymethods]
@@ -166,40 +155,11 @@ impl CancellationToken {
         Self::default()
     }
 
-    fn cancel(&self) -> PyResult<()> {
-        let mut controls = self
-            .controls
-            .lock()
-            .map_err(|_| error(NormalizeError::Internal))?;
-        controls.cancelled = true;
-        for control in controls.active.values() {
-            control.cancel();
-        }
-        Ok(())
+    fn cancel(&self) {
+        self.signal.cancel();
     }
-}
-
-impl CancellationToken {
-    fn register(&self, control: &WorkControl) -> Result<u64, NormalizeError> {
-        let mut controls = self.controls.lock().map_err(|_| NormalizeError::Internal)?;
-        if controls.cancelled {
-            control.cancel();
-        }
-        controls.next = controls
-            .next
-            .checked_add(1)
-            .ok_or(NormalizeError::Internal)?;
-        let id = controls.next;
-        controls.active.insert(id, control.clone());
-        Ok(id)
-    }
-    fn unregister(&self, id: u64) -> Result<(), NormalizeError> {
-        self.controls
-            .lock()
-            .map_err(|_| NormalizeError::Internal)?
-            .active
-            .remove(&id);
-        Ok(())
+    fn is_cancelled(&self) -> bool {
+        self.signal.is_cancelled()
     }
 }
 
@@ -267,22 +227,16 @@ impl NativeNormalizer {
             Some(_) => return Err(pyo3::exceptions::PyValueError::new_err("invalid deadline")),
             None => None,
         };
-        let control = WorkControl::new(deadline);
-        let token = token.map(|t| t.clone());
-        let id = token
-            .as_ref()
-            .map(|t| t.register(&control))
-            .transpose()
-            .map_err(error)?;
+        let control = token.map_or_else(
+            || WorkControl::new(deadline),
+            |token| token.signal.with_deadline(deadline),
+        );
         let inner = self.inner.clone();
         let options = NormalizeOptions {
             ambiguity_policy: policy,
             hints,
         };
         let result = py.detach(move || inner.normalize_controlled(&text, &options, &control));
-        if let (Some(token), Some(id)) = (token, id) {
-            token.unregister(id).map_err(error)?;
-        }
         let result = result.map_err(error)?;
         let segments = result
             .segments()

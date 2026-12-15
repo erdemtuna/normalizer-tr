@@ -24,6 +24,15 @@ Platform requirements are in the [README](README.md) and
   reversed ranges have zero length and are empty. The constructor remains unchecked,
   and normalization still validates hints. No migration is needed.
 
+### Cancellation state
+
+- Add `WorkControl::is_cancelled()` in Rust and `CancellationToken.is_cancelled()`
+  in Python as read-only snapshots of explicit cancellation, excluding deadline
+  expiry. Existing cancellation errors and codes are unchanged.
+- Add `WorkControl::with_deadline()` to share a cancellation signal with an
+  independent deadline. Python uses this instead of tracking active calls in a
+  separate registry.
+
 ### Python typing and development tooling
 
 - Include the existing `HintKind` literal alias in `normalizer_tr.__all__`;

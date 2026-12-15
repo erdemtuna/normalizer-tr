@@ -263,6 +263,7 @@ def test_cancellation_token_reuse_preserves_results_and_shared_state(
 ) -> None:
     normalizer = Normalizer()
     token = CancellationToken()
+    assert token.is_cancelled() is False
     expected = normalizer.normalize("ö 25 TL", ambiguity_policy=policy)
     assert expected.normalized_text == "ö yirmi beş Türk lirası"
     assert expected.complete
@@ -273,21 +274,38 @@ def test_cancellation_token_reuse_preserves_results_and_shared_state(
             normalizer.normalize("ö 25 TL", ambiguity_policy=policy, cancellation=token)
             == expected
         )
+        assert token.is_cancelled() is False
     token.cancel()
+    assert token.is_cancelled() is True
+    token.cancel()
+    assert token.is_cancelled() is True
     with pytest.raises(NormalizationError) as error:
         normalizer.normalize("ö 25 TL", ambiguity_policy=policy, cancellation=token)
     assert error.value.code == "cancelled"
+    assert error.value.issues == ()
+    assert error.value.limit_kind is None
 
 
-def test_deadline_is_a_real_monotonic_core_error() -> None:
+@pytest.mark.parametrize("policy", ["preserve", "reject", "fallback"])
+def test_deadline_is_a_real_monotonic_core_error(policy: str) -> None:
     n = Normalizer()
+    token = CancellationToken()
     errors: list[str] = []
     for _ in range(5):
         try:
-            n.normalize("a" + "\u0315\u0300" * 8000, deadline_ms=1)
+            n.normalize(
+                "a" + "\u0315\u0300" * 8000,
+                ambiguity_policy=policy,
+                cancellation=token,
+                deadline_ms=1,
+            )
         except NormalizationError as error:
             errors.append(error.code)
-    assert "cancelled" in errors
+        assert token.is_cancelled() is False
+    assert set(errors) == {"cancelled"}
+    assert n.normalize(
+        "ö 25 TL", ambiguity_policy=policy, cancellation=token
+    ) == n.normalize("ö 25 TL", ambiguity_policy=policy)
 
 
 def test_actual_concurrent_calls_and_other_thread_cancellation() -> None:
@@ -296,10 +314,12 @@ def test_actual_concurrent_calls_and_other_thread_cancellation() -> None:
         results = list(pool.map(lambda _: n.normalize("25 TL"), range(100)))
     assert all(result.normalized_text == "yirmi beş Türk lirası" for result in results)
     token = CancellationToken()
-    began = threading.Event()
+    assert token.is_cancelled() is False
+    worker_count = 2
+    began = threading.Barrier(worker_count + 1)
 
     def work() -> str:
-        began.set()
+        began.wait(timeout=5)
         for _ in range(10000):
             try:
                 n.normalize("123 " * 3000, cancellation=token)
@@ -308,8 +328,9 @@ def test_actual_concurrent_calls_and_other_thread_cancellation() -> None:
         return "not_cancelled"
 
     with concurrent.futures.ThreadPoolExecutor() as pool:
-        task = pool.submit(work)
-        assert began.wait(2)
+        tasks = [pool.submit(work) for _ in range(worker_count)]
+        began.wait(timeout=5)
         time.sleep(0.002)
-        token.cancel()
-        assert task.result(timeout=5) == "cancelled"
+        pool.submit(token.cancel).result(timeout=5)
+        assert token.is_cancelled() is True
+        assert all(task.result(timeout=5) == "cancelled" for task in tasks)
