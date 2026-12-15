@@ -214,8 +214,9 @@ verification entry point.
 
 Native and installed-Python performance artifacts use the strict version-two
 formats described in [performance](PERFORMANCE.md#run-a-comparison). Regenerate both
-old formats rather than repairing reports. Shared report admission lives in
-`scripts/performance_report.py`. `scripts/compare_performance.py` orchestrates
+old formats rather than repairing reports. `scripts/performance_report.py`
+re-exports the [report validators](PERFORMANCE.md#run-a-comparison).
+`scripts/compare_performance.py` orchestrates
 builds and serial runs; `scripts/performance_comparison.py` compares admitted
 evidence, and `scripts/performance_summary.py` renders Markdown without invoking
 builds or samplers. Native workload registration/evidence lives

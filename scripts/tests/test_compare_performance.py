@@ -34,7 +34,7 @@ class PerformanceTests(ReportTestCase):
         with patch("scripts.tests.performance_fixtures.CONTRACT", expanded):
             after = self.report()
         with patch(
-            "scripts.performance_report.policy_contract_fixture",
+            "scripts.performance_native.policy_contract_fixture",
             side_effect=lambda root: (CONTRACT if root == base_root else expanded, []),
         ):
             compared = compare(

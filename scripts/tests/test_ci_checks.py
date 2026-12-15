@@ -396,8 +396,13 @@ class PerformanceScopeTests(unittest.TestCase):
             "scripts/common.py",
             "scripts/ci_checks.py",
             "scripts/performance_comparison.py",
+            "scripts/performance_native.py",
+            "scripts/performance_outcomes.py",
+            "scripts/performance_python.py",
             "scripts/performance_report.py",
+            "scripts/performance_schema.py",
             "scripts/performance_summary.py",
+            "scripts/performance_workloads.py",
             "scripts/verification.py",
             "scripts/verify.ps1",
             "scripts/rust/contract_probe.rs",
@@ -534,7 +539,12 @@ class PerformanceScopeTests(unittest.TestCase):
             (["src/pipeline.rs", "README.md"], "true"),
             (["src/renamed\nsource.rs"], "true"),
             (["scripts/performance_comparison.py"], "true"),
+            (["scripts/performance_native.py"], "true"),
+            (["scripts/performance_outcomes.py"], "true"),
+            (["scripts/performance_python.py"], "true"),
+            (["scripts/performance_schema.py"], "true"),
             (["scripts/performance_summary.py"], "true"),
+            (["scripts/performance_workloads.py"], "true"),
         ):
             with self.subTest(paths=paths), tempfile.TemporaryDirectory() as directory:
                 output, summary = self.run_scope(directory, paths)
