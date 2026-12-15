@@ -188,4 +188,6 @@ initialization, policy defaults, result and error variants, UTF-8 ranges, and
 documented runtime requirements are public. Breaking changes (including new
 variants in exhaustive unions) get a minor bump before 1.0 or a major bump
 afterward, with migration notes. Bug fixes can change individual readings.
+Error `message` text is human-readable, not a stable contract, and may change
+in any release. Match on `code` and `limit` instead of parsing the message.
 `normalizer-tr/wasm` is a static asset path, not a supported raw WASM ABI.
