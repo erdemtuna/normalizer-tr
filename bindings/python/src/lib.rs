@@ -2,15 +2,19 @@ use std::time::{Duration, Instant};
 
 use normalizer_tr::{
     AmbiguityPolicy, FallbackClass, FallbackDiagnostic, FallbackReason, FallbackStrategy, Hint,
-    HintKind, Issue, IssueCategory, LimitKind, NormalizeError, NormalizeOptions, Normalizer,
-    SegmentKind, SourceRange, WorkControl,
+    HintKind, Issue, IssueCategory, LimitKind, NormalizeError, NormalizeOptions, NormalizeResult,
+    Normalizer, SegmentKind, SourceRange, WorkControl,
 };
-use pyo3::{create_exception, exceptions::PyException, prelude::*};
+use pyo3::{
+    create_exception,
+    exceptions::PyException,
+    prelude::*,
+    types::{PyList, PyTuple},
+};
 
 create_exception!(_native, NativeNormalizationError, PyException);
 
 type IssueRecord = (usize, usize, &'static str, &'static str);
-type SegmentRecord = (usize, usize, &'static str, String, &'static str);
 type FallbackRecord = (
     usize,
     usize,
@@ -18,15 +22,6 @@ type FallbackRecord = (
     &'static str,
     Option<&'static str>,
     &'static str,
-);
-type ResultRecord = (
-    String,
-    &'static str,
-    &'static str,
-    bool,
-    Vec<SegmentRecord>,
-    Vec<IssueRecord>,
-    Vec<FallbackRecord>,
 );
 
 fn issue_category(category: IssueCategory) -> &'static str {
@@ -142,6 +137,35 @@ fn segment_kind(kind: SegmentKind) -> &'static str {
     }
 }
 
+fn result_record<'py>(py: Python<'py>, result: &NormalizeResult) -> PyResult<Bound<'py, PyTuple>> {
+    let segments = PyList::new(
+        py,
+        result.segments().iter().map(|segment| {
+            (
+                segment.range().start(),
+                segment.range().end(),
+                segment_kind(segment.kind()),
+                segment.text(),
+                segment.rule_id(),
+            )
+        }),
+    )?;
+    (
+        result.normalized_text(),
+        result.locale(),
+        result.normalizer_id(),
+        result.complete(),
+        segments,
+        issues(result.issues()),
+        result
+            .fallbacks()
+            .iter()
+            .map(fallback_record)
+            .collect::<Vec<_>>(),
+    )
+        .into_pyobject(py)
+}
+
 #[pyclass(frozen, module = "normalizer_tr._native")]
 #[derive(Clone, Default)]
 struct CancellationToken {
@@ -181,15 +205,15 @@ impl NativeNormalizer {
     }
 
     #[pyo3(signature = (text, policy, hints, token=None, deadline_ms=None))]
-    fn normalize(
+    fn normalize<'py>(
         &self,
-        py: Python<'_>,
+        py: Python<'py>,
         text: String,
         policy: &str,
         hints: Vec<(usize, usize, String)>,
         token: Option<PyRef<'_, CancellationToken>>,
         deadline_ms: Option<u64>,
-    ) -> PyResult<ResultRecord> {
+    ) -> PyResult<Bound<'py, PyTuple>> {
         let policy = match policy {
             "preserve" => AmbiguityPolicy::Preserve,
             "reject" => AmbiguityPolicy::Reject,
@@ -238,28 +262,7 @@ impl NativeNormalizer {
         };
         let result = py.detach(move || inner.normalize_controlled(&text, &options, &control));
         let result = result.map_err(error)?;
-        let segments = result
-            .segments()
-            .iter()
-            .map(|s| {
-                (
-                    s.range().start(),
-                    s.range().end(),
-                    segment_kind(s.kind()),
-                    s.text().to_owned(),
-                    s.rule_id(),
-                )
-            })
-            .collect();
-        Ok((
-            result.normalized_text().to_owned(),
-            result.locale(),
-            result.normalizer_id(),
-            result.complete(),
-            segments,
-            issues(result.issues()),
-            result.fallbacks().iter().map(fallback_record).collect(),
-        ))
+        result_record(py, &result)
     }
 }
 

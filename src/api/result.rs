@@ -94,6 +94,26 @@ impl NormalizeResult {
     pub fn normalized_text(&self) -> &str {
         &self.normalized_text
     }
+    /// Takes the emitted text without copying its buffer.
+    ///
+    /// Consumes the result, dropping its segments, issues, fallback diagnostics,
+    /// and other metadata. Inspect completeness and diagnostics before calling
+    /// this method if they matter to the caller; incomplete results are accepted.
+    ///
+    /// ```
+    /// use normalizer_tr::{NormalizeOptions, Normalizer};
+    ///
+    /// let result = Normalizer::new()?.normalize("25 TL", &NormalizeOptions::default())?;
+    /// assert!(result.complete());
+    /// assert!(result.issues().is_empty());
+    /// assert!(result.fallbacks().is_empty());
+    /// let text: String = result.into_normalized_text();
+    /// assert_eq!(text, "yirmi beş Türk lirası");
+    /// # Ok::<(), normalizer_tr::NormalizeError>(())
+    /// ```
+    pub fn into_normalized_text(self) -> String {
+        self.normalized_text
+    }
     /// Selected locale.
     pub const fn locale(&self) -> &'static str {
         self.locale

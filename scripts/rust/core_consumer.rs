@@ -51,6 +51,7 @@ mod tests {
                 assert!(r.complete());
                 assert!(!r.fallback_used());
                 assert_eq!(r.normalized_text(), expected);
+                assert_eq!(r.into_normalized_text(), expected);
             }
         }
     }

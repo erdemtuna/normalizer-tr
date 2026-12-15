@@ -33,10 +33,20 @@ Platform requirements are in the [README](README.md) and
   independent deadline. Python uses this instead of tracking active calls in a
   separate registry.
 
+### Rust result ownership
+
+- Add `NormalizeResult::into_normalized_text()` to take the emitted `String`
+  without copying its buffer. The method consumes the result and discards its
+  segments, diagnostics and other metadata; existing borrowed accessors and
+  serialized fields are unchanged.
+
 ### Python typing and development tooling
 
 - Include the existing `HintKind` literal alias in `normalizer_tr.__all__`;
   it was already importable by name.
+- Convert result text directly from borrowed Rust strings to Python strings,
+  removing redundant text copies and the intermediate Rust segment-record vector.
+  Python result fields and native record shapes are unchanged.
 - Mark the native `CancellationToken` and `NativeNormalizer` stubs `@final` and
   declare the native module's `__all__`, matching the compiled extension; CI now
   verifies the shipped stubs with `mypy.stubtest` on CPython 3.11, 3.13 and 3.14.

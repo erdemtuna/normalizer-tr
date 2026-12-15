@@ -10,6 +10,7 @@ from typing import get_args
 import normalizer_tr
 import pytest
 from normalizer_tr import CancellationToken, Hint, NormalizationError, Normalizer
+from normalizer_tr._native import NativeNormalizer
 
 FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures"
 
@@ -72,6 +73,71 @@ def test_public_exports_call_defaults_and_record_fields() -> None:
         assert tuple(field.name for field in dataclasses.fields(cls)) == expected
         assert cls.__dataclass_params__.frozen
     assert dataclasses.fields(normalizer_tr.NormalizeResult)[-1].default == ()
+
+
+@pytest.mark.parametrize(
+    ("source", "policy", "expected", "complete"),
+    [
+        ("ö 25 TL", "preserve", "ö yirmi beş Türk lirası", True),
+        ("ö 25 TL", "reject", "ö yirmi beş Türk lirası", True),
+        ("ö AB12", "preserve", "ö AB12", False),
+        ("ö AB12", "fallback", "ö a be bir iki", True),
+    ],
+)
+def test_native_records_own_text_and_preserve_wire_shapes(
+    source: str, policy: str, expected: str, *, complete: bool
+) -> None:
+    native = NativeNormalizer()
+    record = native.normalize(source, policy, [])
+    native.normalize("5 kg", "reject", [])
+    del native
+
+    assert isinstance(record, tuple)
+    assert len(record) == 7
+    text, locale, identity, is_complete, segments, issues, fallbacks = record
+    assert text == expected
+    assert locale == "tr-TR"
+    assert identity == normalizer_tr.NORMALIZER_ID
+    assert isinstance(is_complete, bool)
+    assert is_complete == complete
+    for collection in (segments, issues, fallbacks):
+        assert isinstance(collection, list)
+        assert all(isinstance(item, tuple) for item in collection)
+    for segment in segments:
+        assert len(segment) == 5
+        assert all(isinstance(value, int) for value in segment[:2])
+        assert all(isinstance(value, str) for value in segment[2:])
+    for issue in issues:
+        assert len(issue) == 4
+        assert all(isinstance(value, int) for value in issue[:2])
+        assert all(isinstance(value, str) for value in issue[2:])
+    for fallback in fallbacks:
+        assert len(fallback) == 6
+        assert all(isinstance(value, int) for value in fallback[:2])
+        assert all(isinstance(value, str) for value in fallback[2:4])
+        assert fallback[4] is None or isinstance(fallback[4], str)
+        assert isinstance(fallback[5], str)
+    assert "".join(segment[3] for segment in segments) == text
+    assert segments[0][:2] == (0, 3)
+    assert segments[-1][1] == len(source.encode("utf-8"))
+    if not complete:
+        assert len(issues) == 1
+        assert issues[0][:3] == (3, 7, "protected_identifier")
+    else:
+        assert issues == []
+    if policy == "fallback":
+        assert fallbacks == [
+            (
+                3,
+                7,
+                "identifier",
+                "protected_identifier",
+                "protected_identifier",
+                "literal",
+            )
+        ]
+    else:
+        assert fallbacks == []
 
 
 def test_golden_and_exact_original_ranges() -> None:
