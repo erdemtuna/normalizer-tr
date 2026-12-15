@@ -76,6 +76,15 @@ impl Quantity {
         Ok(quantity)
     }
 
+    pub(crate) fn parse_prefixed(number: &str, label: &str) -> Result<Self, IssueCategory> {
+        if matches!(label, "₺" | "$" | "€" | "£") {
+            let (body, suffix) = split_suffix(number).ok_or(IssueCategory::InvalidExpression)?;
+            Self::parse_with_suffix(body, label, suffix)
+        } else {
+            Self::parse(number, label)
+        }
+    }
+
     /// Validates the complete isolated leaf, without claiming arithmetic continuations.
     pub(crate) fn parse_operand(source: &str) -> Result<Self, IssueCategory> {
         let invalid = IssueCategory::InvalidExpression;
@@ -85,12 +94,7 @@ impl Quantity {
         if let Some(offset) = source.find(char::is_whitespace) {
             let label = &source[..offset];
             if crate::notation::label(label) {
-                let number = source[offset..].trim();
-                if matches!(label, "₺" | "$" | "€" | "£") {
-                    let (body, suffix) = split_suffix(number).ok_or(invalid)?;
-                    return Self::parse_with_suffix(body, label, suffix);
-                }
-                return Self::parse(number, label);
+                return Self::parse_prefixed(source[offset..].trim(), label);
             }
         }
         let (body, suffix) = split_suffix(source).ok_or(invalid)?;

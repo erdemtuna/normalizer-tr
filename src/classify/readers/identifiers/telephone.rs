@@ -31,10 +31,9 @@ pub(super) fn read(
                 && cue_whitespace(text, tokens[i].range.end, token.range.start)
         });
     let quantity_context = telephone_cue
-        && tokens.get(index + 1).is_some_and(|next| {
-            notation::label(next.text)
-                || ["kişi", "adet", "gün", "yaş"].contains(&lexicon::lookup_key(next.text).as_str())
-        });
+        && tokens
+            .get(index + 1)
+            .is_some_and(|next| notation::label(next.text) || lexicon::range_noun(next.text));
     let national_prefix = Telephone::has_written_national_prefix(source)
         || (source.starts_with('0') && (zero_group_signal || telephone_cue));
     if !source.starts_with("+90") && !national_prefix && !source.starts_with("0-") && !telephone_cue

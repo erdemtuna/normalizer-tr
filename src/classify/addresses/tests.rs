@@ -7,6 +7,24 @@ use crate::{
 };
 
 #[test]
+fn trailing_punctuation_preserves_protected_and_identifier_frame_boundaries() {
+    for (chunk, expected, protected, frame) in [
+        ("https://ornek.com/5»,", "https://ornek.com/5»", true, 0),
+        ("a@ornek.com;!)", "a@ornek.com", true, 1),
+        ("«AB12»,", "AB12", false, 0),
+        ("(AB12?)»", "AB12", false, 1),
+    ] {
+        let input = format!("{chunk} Kat:3");
+        let scanned = tokens(&input, &WorkControl::default()).unwrap();
+        assert_eq!(scanned.len(), 2, "{input}");
+        assert_eq!(scanned[0].text(&input), expected);
+        assert_eq!(scanned[0].protected, protected);
+        assert_eq!(scanned[1].text(&input), "Kat:3");
+        assert_eq!(scanned[1].frame, frame, "{input}");
+    }
+}
+
+#[test]
 fn owners_are_sorted_token_started_and_components_partition_absolute_nfc_ranges() {
     let control = WorkControl::default();
     let resources = Resources::load().unwrap();

@@ -32,6 +32,7 @@ fn flat_products_keep_quantity_readings_and_original_components() {
         ("2 ×3", "iki çarpı üç"),
         ("2×3.", "iki çarpı üç."),
         ("2 x $25", "iki çarpı yirmi beş dolar"),
+        ("2 x $ 25", "iki çarpı yirmi beş dolar"),
     ] {
         for policy in [
             AmbiguityPolicy::Preserve,
