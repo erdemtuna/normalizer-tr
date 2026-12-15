@@ -41,8 +41,7 @@ from historical reports.
 If preflight reports a missing version-two inventory or changed catalog, stop
 and choose compatible instrumented sources. Native and installed-Python reports
 require **schema version 2** and an explicit kind. Regenerate old reports;
-there is no legacy reader, repaired-report adapter or missing-evidence skip.
-The public library API is unaffected by this development-artifact format change.
+do not patch them or skip missing evidence.
 
 ### Hosted PR evidence
 
@@ -73,15 +72,11 @@ Ordinary PRs use their actual base; manual dispatch uses the requested commit
 or tag. Build, source, inventory and report failures fail the job. Slower valid
 timings alone do not.
 
-One explicit instrumentation transition needs a different measurement reference:
-the pre-v2 PR base `e82bb205c091ca65d97ea8d24a7dcdb6d4fb511b` uses the frozen v2
-reference `233c099cf25599ee13193d10e0a2260851f3eced`. That reviewed reference keeps
-the production engine unchanged while adding the evidence needed to measure it.
-This is **not a literal PR-base timing comparison**. `comparison_basis` records
-both revisions and the reason in `comparison.json`, and the Actions summary
-identifies them before presenting ratios. Any other substitution is rejected.
-Required public-API and policy compatibility checks still use the actual PR base.
-When main contains v2 instrumentation, new PRs use that actual base automatically.
+The only measurement exception is pre-v2 PR base `e82bb205c091ca65d97ea8d24a7dcdb6d4fb511b`.
+It uses `233c099cf25599ee13193d10e0a2260851f3eced` (same engine, v2 instrumentation)
+**instead of the literal base**. Check `comparison_basis` in `comparison.json`
+and the Actions summary for both revisions and the reason. API and policy
+compatibility checks always use the actual PR base.
 
 The job has a **90-minute ceiling** and uploads retained evidence with compression
 level 6. These are capacity settings, not runtime or upload guarantees. One local
@@ -142,10 +137,17 @@ products/addresses, identifiers, Unicode, hints and genuine limits. Preparation
 checks the actual recipe keys before initialization or timing; emission checks
 coverage again. Neither guard replaces independent semantic checks.
 
+Measure scaling on the [long input workloads](benches/latency/legacy_inputs.rs)
+`malformed-comma-token` (repeated `1,`) and `malformed-dot-token` (repeated `1.`)
+separately from short-input latency. Quantity boundary signals advance
+incrementally and fallback finds numeric-run boundaries once, avoiding rescans
+of growing prefixes or remaining suffixes. The [regression tests](tests/review_regressions.rs)
+check readings and cancellation, not scaling.
+
 The first process initialization is separate from 100 subsequent same-process
 constructor calls, which are **not cold starts**. Recognition diagnostics include
 three 10 ms electronic deadline observations; cancellation is cooperative, not
-a hard latency guarantee. See [reviewed boundaries](docs/normalization.md#reviewed-boundary-regressions-050).
+a hard latency guarantee. See [controls and limits](docs/normalization.md#hints-coordinates-and-errors).
 
 Keep frozen inputs/order, default-options construction, disposal and outliers.
 Do not shrink corpora, regenerate unrelated goldens or drop slow/error rows to
@@ -164,7 +166,7 @@ cargo bench --locked --features serde --bench latency -- --output <new-absolute-
 
 Rebuild, reinstall and test the exact wheel with one designated environment
 before sampling; version equality alone cannot detect a stale native module.
-Use the [wheel build command](bindings/python/README.md#development-and-verification)
+Use the [wheel build command](https://github.com/erdemtuna/normalizer-tr/blob/main/bindings/python/README.md#development-and-verification)
 with the designated interpreter, install that fresh wheel with
 `uv pip install --python $python --reinstall --no-deps <wheel-path>`, then run its
 installed tests from [CONTRIBUTING.md](CONTRIBUTING.md#checks). From clean committed
@@ -204,8 +206,8 @@ manifest. It does not publish, run speech models or change global settings.
 
 ## Historical investigations
 
-The experiments below were deferred: no production list/address gate, ASCII
-mapping optimization or direct code-point formatter was adopted.
+These experiments were deferred. [PR #37](https://github.com/erdemtuna/normalizer-tr/pull/37)
+records the decisions and measurement methods.
 
 | Investigation | Why it was not adopted |
 |---|---|
@@ -214,14 +216,8 @@ mapping optimization or direct code-point formatter was adopted.
 | [ASCII source mapping](https://github.com/erdemtuna/normalizer-tr/issues/28) | Boundary storage decreased, but repeated small-Unicode median/tail warnings remained. |
 | [Unicode formatting](https://github.com/erdemtuna/normalizer-tr/issues/29) | Successful scalar-fallback tails improved narrowly; family medians and controls did not clear the adoption criterion. |
 
-[PR #37](https://github.com/erdemtuna/normalizer-tr/pull/37) preserves the decisions
-and source/method attribution. Experimental commits and full local raw ledgers
-are not publicly fetchable release evidence. Non-adoption does not prove that
-every slowdown was caused by a candidate; anomalously fast baselines can also
-produce large ratios. Faster Result errors are not successful throughput.
-
-The [archived 0.4 development snapshot](https://github.com/erdemtuna/normalizer-tr/blob/0d4a5d259400a0810f71fca8cd50344eac8da33c/PERFORMANCE.md#development-measurement-snapshot)
-is historical, not a performance claim for the current release. Keep historical
-reports unchanged. Native allocator/peak measurements, separate serializer/write
-costs, hosted upload duration and audio validation are not established by these
-records. Prioritize clarity once measured requirements are met.
+An unusually fast baseline can inflate a ratio; deferral does not establish
+causality. The experimental commits and raw local reports are not public release
+evidence. Keep the [archived 0.4 snapshot](https://github.com/erdemtuna/normalizer-tr/blob/0d4a5d259400a0810f71fca8cd50344eac8da33c/PERFORMANCE.md#development-measurement-snapshot)
+unchanged. These records establish neither current performance nor peak memory,
+separate serialization/write costs, upload time or audio quality.

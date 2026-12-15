@@ -57,8 +57,7 @@ node .\bindings\wasm\tests\playground-smoke.mjs .\target\playground "<Chrome pat
 
 Pass an optional third argument for the screenshot directory.
 
-The Pages workflow publishes from `main`. If Pages is not configured, set
-**Settings → Pages → Build and deployment → Source** to **GitHub Actions**.
+For deployment, see [Pages setup](../../CONTRIBUTING.md#wasm-tooling-and-pages).
 The page's meta CSP covers the document; on a host that supports custom
 headers, also send the CSP on the worker response to enforce it in the worker.
 
@@ -91,11 +90,10 @@ python -m scripts.wasm.package pack
 The result is `target/wasm-npm/normalizer-tr-<version>.tgz`. Install it into a
 test project with `npm install <path-to-tarball>` or unpack it for static
 hosting. Use a fresh `--output` directory for another build.
-When updating wasm-bindgen, update the crate pin, lockfile, and the CLI version
-and archive checksum in `.github/actions/install-wasm-bindgen/action.yml`
-together.
 
 </details>
+
+For `wasm-bindgen` updates, see [WASM tooling](../../CONTRIBUTING.md#wasm-tooling-and-pages).
 
 The browser needs module workers and `String.prototype.isWellFormed`; CI tests
 only Chromium.

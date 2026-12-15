@@ -20,23 +20,6 @@ separate immutable `fallbacks` diagnostics with original UTF-8 ranges. The
 does not certify factual truth, account/checksum validity, privacy or model
 vocabulary/pronunciation compatibility.
 
-Expanded numeric/quantity/date grammar, clock ranges, multiplication and
-contextual address fields use primary readings in every policy. Fallback is
-not required to get those valid readings and does not repair a rejected suffix.
-An address field is atomic, while a multiplication chain is validated as a
-whole before any operand is emitted. Valid neighboring address fields can
-normalize when another field fails.
-
-Primary composite readings can contain multiple source-partitioning segments.
-That does not permit hints to cut their validated owner. A sentence period
-after a recognized phone or a standalone zero-padded code stays outside the
-expression: `0042.` reads `sıfır sıfır dört iki.` with a `leading_zeroes`
-diagnostic over the digits alone. Account ownership likewise prevents a trailing
-numeric group from escaping as an ordinal or money reading. Fallback cannot
-certify an invalid account prefix.
-New grammatical analyses that disagree on final speech remain ambiguous;
-established successful ordinary-case readings retain documented precedence.
-
 Fallback-generated segments have kind `Fallback` / `"fallback"` and a
 `source.fallback` rule identifier. The strategy is carried in the diagnostic.
 Invalid source-shaped dates or identifiers are never labelled as validated
@@ -57,84 +40,52 @@ calendar/checksum results.
 An invalid month is not given an invented month name; its notation is literal.
 An invalid suffix is not repaired: the delimiter and suffix remain literal
 parts. Account/identifier digits are spelled, including zeros, without checksum
-certification. Existing decimal, money, telephone and electronic readings do
-not change when they already succeed.
+certification. Fallback reads ambiguous or invalid day-first slash dates
+literally, not as PreferredDate or SurfaceDate. A valid year-first slash date
+has [primary intent](normalization.md#dates-clocks-and-abbreviations).
 
-Unsupported telephone tails belong to one failed owner, including malformed
-widths/incomplete runs, empty/repeated tails and invalid separators once source
-membership is established. For `0532 123 45 67'den`, Fallback spells the whole
-source as `sıfır beş üç iki bir iki üç dört beş altı yedi kesme de e ne`, with one
+## Source boundaries
+
+Fallback uses the same expression boundaries as Preserve and Reject. A failed
+compound retains its full source range and original failure category, even if
+some parts are readable. Multiple output segments do not let a hint cut a
+validated expression. A failed [multiplication chain](normalization.md#multiplication)
+stays whole; [address fields](normalization.md#address-fields) are independent,
+so a valid neighboring field can still normalize.
+
+For a standalone zero-padded code, the sentence period stays outside the
+expression: `0042.` reads `sıfır sıfır dört iki.` with a
+`leading_zeroes` diagnostic over the digits alone. A trailing group in an
+account cannot escape as an ordinal or money reading.
+
+The [telephone rules](normalization.md#phones-ibans-and-romans) determine
+which suffixes and punctuation belong to the phone. For `0532 123 45 67'den`,
+Preserve keeps the source with one issue over `[0,18)`; Reject reports the
+same issue without a result. Fallback reads
+`sıfır beş üç iki bir iki üç dört beş altı yedi kesme de e ne` with one
 Identifier / InvalidForm / InvalidExpression / Literal diagnostic over `[0,18)`.
-The trailing group is not a successful Cardinal, and this does not add telephone
-suffix pronunciation. Preserve keeps the whole source with one issue; Reject
-reports that same range without a result. Whole-owner hint checks and genuine
-cancellation/resource errors still apply before policy completion.
-Owned phone parentheses and mixed hyphen groups are rendered in the same
-fallback record. A non-composing mark in the attached tail may require the
-existing UnicodeCodePoint strategy, still with one complete original-source
-owner rather than a second numeric fallback.
+A non-composing mark in the tail can require the UnicodeCodePoint strategy
+without splitting the phone into separate fallback records.
 
-Primary coverage is shared by all three policies. Valid compact quantities,
-space-grouped money and supported units receive primary readings under Fallback
-without fallback records. See the [normalization reference](normalization.md).
-The contract requires malformed compounds to own their full source span and
-carry the original failure category; their literal output is not a valid-money/
-unit certificate. The fixed ownership cases are covered under
-[reviewed boundary regressions](normalization.md#reviewed-boundary-regressions-050).
-
-Approved initialisms and suffix-selected pronunciations are primary readings in
-every policy, without fallback records: `SGK’ya` -> `se ge kaya` and
-`PDF’ten` -> `pe de eften`. An unapproved suffix remains an unresolved whole
-expression; Fallback spells its written letters and suffix literally, not using
-an inferred pronunciation to repair it.
-
-Exact approved foreign names likewise use primary Pronunciation segments,
-without fallback records: `Claude` -> `klod`, `ChatGPT'ye` -> `çet ci pi tiye`.
-Since 0.6.0, suffix coverage also makes `iPhone'umdan` -> `ayfonumdan` a primary
-reading in every policy, not a special Fallback repair.
-These are text aliases, not phonemes or model-quality guarantees. A recognized
-name with an invalid suffix (`Claude'ye`) receives literal Fallback with
-attempted class `Pronunciation`, its original issue category and the whole
-source range, not a repaired name reading. See
-[approved foreign names](normalization.md#approved-foreign-names) for exact coverage.
-
-Changed name readings can also make previously accepted suffixes invalid.
-Those forms receive the same literal fallback as other rejected name tails;
-no suffix repair or older reading is selected. See the
-[0.6.0 migration notes](../CHANGELOG.md#060---2026-10-11) for affected spellings.
-Diagnostic fields and policy defaults are unchanged.
-
-Unknown uppercase prose such as `ABC` is preserved rather than spelled.
-Identifier `AB12` and uncued Roman `IV` use their protected/literal
-readings. Bare or invalid slash-date notation remains literal, without a
-PreferredDate or SurfaceDate assumption.
-
-**Since 0.8.0:** eligible standalone uppercase letters are primary Symbol readings
-in all three policies, with rule `letter.name`, not handled-source fallback.
-Bare `V` now names `ve` without a Roman/MissingIntent/Literal diagnostic.
-Multi-letter `IV`, punctuation-derived letters and failed compound owners keep
-existing behavior.
-Names do not imply `FallbackClass::Symbol` or create a fallback record.
-Only the eligible single-letter Roman finding is replaced; unrelated
-issues, cancellation and resource errors remain. See
-[standalone letters](normalization.md#standalone-uppercase-letters) for exact
-source/quote boundaries and the deliberate effects on unmarked initials.
-
-The 0.8.0 quote-boundary correction also affects generic expressions.
-Valid contents can gain primary readings where a closing quote was formerly
-mistaken for a suffix. Invalid contents stay atomic, with the closing wrapper
-outside their issue/fallback range; a wrong real suffix is not repaired.
-These source-boundary corrections can change
-diagnostic ranges/categories and remove the literal spoken `kesme` for the
-wrapper itself. See [quote boundaries](normalization.md#quotation-and-list-boundaries)
-for the accepted frames and the
-[migration examples](../CHANGELOG.md#behavior-and-migration) for policy changes.
-
-In failed quantity expressions, approved labels are recognized in numeric
-context before symbol/letter splitting: `01 °C` reads
+Valid [money and units](normalization.md#currencies-units-and-ranges) need no
+fallback records. In a failed quantity, approved labels are recognized in
+numeric context before symbol or letter splitting: `01 °C` reads
 `sıfır bir derece Santigrat` with an InvalidForm diagnostic, not a validated
 Unit segment. Bare `V`/`GB` do not gain unit meanings.
-Paired quote/list punctuation in unclaimed prose gaps remains punctuation.
+
+[Initialisms](normalization.md#abbreviations-and-initialisms) and
+[approved names](normalization.md#approved-foreign-names) with valid suffixes
+receive primary readings, such as `SGK’ya` -> `se ge kaya` and `ChatGPT'ye` ->
+`çet ci pi tiye`. A rejected suffix makes the whole expression literal:
+`Claude'ye` keeps the attempted class `Pronunciation`, original issue category
+and full range. Fallback does not choose a different pronunciation to fit the suffix.
+
+Unknown uppercase prose (`ABC`) stays verbatim. A [standalone letter](normalization.md#standalone-uppercase-letters)
+such as `V` reads `ve` as a primary Symbol (`letter.name`) without a fallback
+record. Identifiers such as `AB12` and uncued Roman `IV` retain literal readings.
+[Paired quotes and list punctuation](normalization.md#quotation-and-list-boundaries)
+outside an expression stay punctuation. A closing quote is not spoken as
+`kesme` or included in the enclosed expression's diagnostic range.
 
 ## Diagnostics and serialization
 
@@ -150,25 +101,16 @@ variants in Rust casing, for example `"SurfaceDate"`. It includes a computed
 `dataclasses.asdict()` includes stored fields; `fallback_used` is a property,
 so explicitly add it if needed when exporting Python records.
 
-Name recognition in 0.5.0 adds `SegmentKind::Pronunciation` for successful
-primary aliases and `FallbackClass::Pronunciation` for failed name forms.
-Serde uses `"Pronunciation"` for either enum value; Python uses
-`"pronunciation"` for segment `kind` and fallback `attempted_class`.
-Fallback output still has segment kind `"Fallback"` / `"fallback"` and rule
-`source.fallback`; only successful primary aliases use `pronunciation.name`.
-Both Rust variants were appended, preserving existing enum/Serde tag order;
-that does not preserve source compatibility for exhaustive Rust matches.
-Update those matches and strict serialized allowlists as described in the
-[0.5.0 migration notes](../CHANGELOG.md#050---2026-10-09).
-Record fields, other labels and the derived fallback boolean are unchanged.
+For names, distinguish the segment from the attempted class. A successful
+alias has `SegmentKind::Pronunciation` and rule `pronunciation.name`. A failed
+name has a Fallback segment and `FallbackClass::Pronunciation`. Serde uses
+`"Pronunciation"` for either enum value; Python uses `"pronunciation"` for
+segment `kind` or diagnostic `attempted_class`, respectively.
 
-No `fully_rendered` flag or second independently stored fallback boolean exists.
-All input, hint, cancellation/deadline and resource checks apply.
+All [input, hint, cancellation/deadline and resource checks](normalization.md#hints-coordinates-and-errors) apply.
 The 512 KiB logical result budget counts fallback records and both owned text
 copies; amplified literals may fail with a real result-limit error.
 
-The base Fallback policy is available since 0.4.0; the expanded initialism/name
-coverage was added in 0.5.0.
 Fallback support incorporates parts of
 [Canberk's contribution](https://github.com/erdemtuna/normalizer-tr/pull/1).
 Internal responsibility boundaries are in [CONTRIBUTING](../CONTRIBUTING.md#code-layout).

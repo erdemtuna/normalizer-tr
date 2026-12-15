@@ -93,8 +93,8 @@ rejected two-group run such as `Kod 1234 5678` does not certify its suffix as
 a standalone code.
 
 In an explicit identifier context, leading zeroes are primary readings:
-`Müşteri numaranız 004512` reads `sıfır sıfır dört beş bir iki` under Preserve,
-Reject and Fallback, and the former issue/fallback records disappear.
+`Müşteri numaranız 004512` reads `Müşteri numaranız sıfır sıfır dört beş bir iki`
+under all three policies, without issues or fallback records.
 
 ## Currencies, units and ranges
 
@@ -109,8 +109,9 @@ conversion, exchange-rate lookup or currency catalog inference:
 | GBP | `GBP`, `£` | `sterlin` / `peni` |
 
 Zero minor units are omitted. Unknown or malformed currency expressions remain
-whole unresolved spans; see the
-[reviewed boundary regressions](#reviewed-boundary-regressions-050).
+whole unresolved spans. Two currency markers, even for the same currency, make
+the entire amount invalid. Reject fails on `$1 234,50TL` rather than accepting
+separate money fragments.
 
 Explicit possession replaces the compound ending in `Türk lirası`:
 `25 TL'm` -> `yirmi beş Türk liram` and `25 TL'lerim` ->
@@ -136,11 +137,8 @@ multiple-dot minor notation such as `1.250.75 TL` stays a whole unresolved
 amount. A dot without a currency label keeps the quantity reading: under
 Fallback, `1.5 litre` reads `bir nokta beş litre`; Preserve reports unresolved
 work and Reject returns an error.
-These formerly-invalid money forms now read under Preserve, Reject and Fallback
-in supported currency context: Preserve becomes complete, Reject returns a
-result instead of `Unresolved`, and the previous issue/fallback diagnostics
-disappear. Public API signatures and existing grouping readings are unchanged.
-No global whitespace rewriting is performed.
+Supported money forms receive primary readings under all three policies,
+without issues or fallback records. Whitespace is not rewritten globally.
 
 Approved unit labels are exactly `kg`, `g`, `km`, `m`, `cm`, `mm`, `L`, `mL`,
 `mg`, `µg`, `μg`, `gr`, `ml`, `lt`, `dk`, `sn`, `ms`, `sa`, `m²`, `cm²`, `km²`, `m³`,
@@ -149,8 +147,7 @@ Aliases are explicit: there is no arbitrary case-folding or NFKC expansion.
 Rates are only `km/sa`, `km/h` and `m/s`. They use written unit order:
 `5 km/sa` -> `beş kilometre saat`, `5 m/s` -> `beş metre saniye`.
 The denominator supplies the suffix tail: `5 km/sa'tir` ->
-`beş kilometre saattir`. This deliberately changes earlier `saatte` /
-`saniyede` readings; see the [0.7.0 migration notes](../CHANGELOG.md#070---2026-10-11).
+`beş kilometre saattir`.
 Number/label adjacency is supported: `5kg` -> `beş kilogram`.
 A unit label may also precede a spaced number: `° 25` -> `yirmi beş derece`,
 `°F 25` -> `yirmi beş derece Fahrenhayt`. A suffix attaches only to the
@@ -361,11 +358,7 @@ official/universal pronunciations. No TTS/audio model or voice quality was teste
 | `Instagram` | `instagram` |
 | `WhatsApp`, `Whatsapp` | `vatsap` |
 
-The Instagram and WhatsApp readings above apply from **0.6.0**. Each name has
-one chosen reading. See the [migration notes](../CHANGELOG.md#060---2026-10-11)
-for changes from 0.5.0 and spellings that no longer validate.
-
-Recognition is automatic under Preserve, Reject and Fallback, without a name
+Each name has one reading across Preserve, Reject and Fallback, without a name
 hint or selector. Exact keys such as `Apple`, `Rust`, `Python` and `React`
 receive their aliases even in ordinary prose; lowercase `apple`, `rust`,
 `python` and `react` remain verbatim. Casing aliases are individually authored
@@ -384,8 +377,6 @@ spoken stem, not the last written English letter:
 `GitHub Copilot'ın` -> `git hab ko paylıtın`.
 
 ### Nominal suffixes
-
-Available from 0.6.0.
 
 Every exact approved name accepts suffixes in the order **plural, possessive,
 case**. Each stage is optional and can appear at most once. A tail after an
@@ -421,12 +412,11 @@ Pronunciations ending in a vowel use their own forms: `ChatGPT'm` ->
 `çet ci pi tim`, `ChatGPT'sinden` -> `çet ci pi tisinden`.
 `ChatGPT'im` is invalid because the spoken stem `ti` already ends in a vowel.
 The written acronym letters do not override that stem.
-Phrase ownership and exact casing are unchanged.
 
 Suffixes follow the chosen spoken reading: `Instagram'a` -> `instagrama`,
 `Instagram'da` -> `instagramda` and `WhatsApp'tan` -> `vatsaptan`.
-Spellings based on the old readings, such as `Instagram'e` and `WhatsApp'ten`,
-are invalid; they do not select another pronunciation.
+`Instagram'e` and `WhatsApp'ten` are invalid; they do not select another
+pronunciation.
 
 A wrong allomorph (`Claude'ye`), empty tail, repeated stage, multiple
 apostrophes, derivation or trailing unconsumed text owns the whole
@@ -437,7 +427,7 @@ coverage for numbers, quantities, units or initialisms.
 
 Successful segments have Rust kind `SegmentKind::Pronunciation`, Python kind
 `"pronunciation"` and rule ID `pronunciation.name`, without fallback records.
-Hint kinds are unchanged; hints cannot cut a recognized name/phrase.
+Hints cannot cut a recognized name or phrase.
 URL/email interiors, protected identifiers and versioned names such as
 `ChatGPT4o` or `Claude-3.5` do not acquire a pronunciation alias; their existing
 notation/identifier policy still applies.
@@ -449,20 +439,20 @@ quantities stay verbatim: `‘25 TL’` -> `‘yirmi beş Türk lirası’`.
 Apostrophes in supported suffixes remain part of their whole expression.
 Ambiguous/unmatched forms are not forcibly treated as paired quotations.
 
-**Since 0.8.0:** additional externally isolated quote pairs allow whitespace just
+Externally isolated quote pairs allow whitespace just
 inside either edge and unambiguous nested straight/smart single pairs in either
 direction. Whitespace and wrappers stay exact. These frames may also make
 valid generic expressions resolve: `' SGK'ya'` -> `' se ge kaya'`, and
 `' 25 TL'` -> `' yirmi beş Türk lirası'`.
 The closing wrapper is punctuation, not a failed suffix. A genuinely invalid
 contained expression still owns its whole content: in `' 01 V'` the quantity
-issue/fallback range is `[2,6)`, excluding the quote. Correcting this framing
-can change a previously swallowed quote's issue category and literal fallback;
-it does not repair the contained value or weaken queued address-field owners.
+issue/fallback range is `[2,6)`, excluding the quote. Wrapping an expression
+does not repair its value or weaken adjacent address-field boundaries.
 
 Semicolon lists and clear comma boundaries after approved quantity labels are
 separated without inventing spaces: `25kg,30kg` ->
-`yirmi beş kilogram,otuz kilogram`.
+`yirmi beş kilogram,otuz kilogram`. In `25kg;CHP,AKP` and `CHP,AKP;25TL`,
+the quantity and the abbreviation list are recognized independently.
 Decimal commas remain numeric: `25,30kg` ->
 `yirmi beş virgül üç sıfır kilogram`. This is not global splitting on commas.
 URL/address punctuation and genuine identifier interiors stay protected.
@@ -484,9 +474,9 @@ not independently qualify (`Face,Claude`). Approved names also retain paired
 quotes and ordinary trailing colon/period punctuation.
 Unknown, protected or empty members block successful catalog rewrites throughout
 a tight group. Genuine unresolved findings and literal fallback remain available.
-Comma-separated spaced prose is normalized independently; a tight group ends
-at a space after the comma or an established semicolon boundary. See
-[reviewed boundary regressions](#reviewed-boundary-regressions-050).
+For example, `Claude,Hugging Face,UNKNOWN` stays verbatim. A space after a
+comma or an established semicolon boundary ends the group, so the approved
+names in `Claude, Hugging Face, UNKNOWN` normalize independently.
 
 ## Phones, IBANs and Romans
 
@@ -533,8 +523,8 @@ A successful unsuffixed phone keeps a following independent number:
 `0532 123 45 67 5'ten` retains the Telephone plus `beşten`. Protected identifier,
 electronic and tight-list interiors are not extracted as telephone tails, and
 independent quantities and address fields retain their own ranges.
-Hints cannot cut the corrected invalid owner: on the suffixed example,
-`Hint(0,11,"digits")` and `Hint(12,18,"cardinal")` now fail with `invalid_hint`,
+Hints cannot cut the invalid phone span: on the suffixed example,
+`Hint(0,11,"digits")` and `Hint(12,18,"cardinal")` fail with `invalid_hint`,
 just like a whole invalid Telephone or Digits hint. All coordinates remain
 original UTF-8 bytes, including after decomposed-Unicode prefixes.
 
@@ -580,8 +570,6 @@ dative, accusative, locative, ablative and `ki` forms used with `kat`, `taksit`,
 
 ### Standalone uppercase letters
 
-**Introduced in 0.8.0.**
-
 A supported uppercase letter occupying a complete whitespace-delimited source
 atom receives its Turkish letter name as a primary Symbol segment in every
 policy, with rule `letter.name`. For example, `P ve S dalgaları` becomes
@@ -589,11 +577,6 @@ policy, with rule `letter.name`. For example, `P ve S dalgaları` becomes
 No following noun, suffix, coordination or technical context is required.
 Unmarked initials (`S Yılmaz`), ordinary capitals (`O geldi`) and longer
 space-separated letter lists deliberately follow the same rule.
-
-Default Preserve does not disable these readings: it preserves unresolved
-spans, not text that now has a primary reading. See the
-[before/after migration examples](../CHANGELOG.md#behavior-and-migration) for
-changes to strict-mode success, segment kinds and fallback diagnostics.
 
 The inventory is the Turkish uppercase alphabet plus `Q`, `W` and `X`, named
 `kü`, `çift ve` and `iks`. `I` names `ı`, while `İ` names `i`. Lowercase letters,
@@ -618,9 +601,8 @@ a pass over emitted text or arbitrary identifier interiors.
 Existing primary readings and failed whole-expression owners retain precedence:
 `5 V` stays `beş volt`; invalid `01 V` stays one unresolved quantity, and a
 failed product or address field never releases a letter to this rule.
-Only an eligible bare single Roman letter's missing-intent finding is replaced.
-`V` now names `ve` without issues or fallbacks, but `IV`, `C.` and list-marker
-forms keep existing intent/policy behavior. `V. yüzyıl` and valid explicit Roman
+An isolated `V` reads `ve` without issues or fallbacks. This letter rule does
+not apply to `IV`, `C.` or list markers. `V. yüzyıl` and valid explicit Roman
 hints retain numeral readings. `V 5` names V independently of the following
 cardinal; it does not acquire a new prefix-unit interpretation.
 
@@ -629,8 +611,7 @@ decomposed `I` + U+0307 names `i` with the full original three-byte range.
 Other combining marks are not discarded to expose a supported base.
 Names, including already word-shaped `A`/`O`, have non-Verbatim Symbol segments;
 completion remains a statement about recognized work, not audio quality.
-Repeated singleton input can now reach candidate/result budgets rather than
-remaining one cheap Verbatim span.
+Repeated standalone letters can exhaust the candidate or result budget.
 
 ### Electronic source
 
@@ -680,30 +661,8 @@ does not log it; issue explanations contain no copied input values.
 
 ## Reviewed boundary regressions (0.5.0)
 
-The [full-PR review](https://github.com/erdemtuna/normalizer-tr/pull/2#pullrequestreview-5466509996)
-and [pronunciation review](https://github.com/erdemtuna/normalizer-tr/pull/2#pullrequestreview-5467492566)
-identified four implementation bugs in the
-[`76eb8b4` source head](https://github.com/erdemtuna/normalizer-tr/commit/76eb8b454cb3b8079df8df94270f76497963fd71).
-The fixes restore the intended contract and are covered by independent
-cross-policy regression tests:
-
-- [Numeric-comma scanning](https://github.com/erdemtuna/normalizer-tr/pull/2#discussion_r4227273249):
-  quantity-boundary signals advance incrementally, and fallback numeric-run
-  boundaries are discovered once. Repeated `1,` or `1.` does not cause
-  growing-prefix/remainder rescans. Controls remain cooperative, not a hard SLA.
-- [Duplicate attached currencies](https://github.com/erdemtuna/normalizer-tr/pull/2#discussion_r4227273255):
-  `$1 234,50TL`, same-currency duplicates and compact symbol variants have one
-  invalid whole owner. Reject does not accept successful money fragments.
-- [Mixed quantity/abbreviation lists](https://github.com/erdemtuna/normalizer-tr/pull/2#discussion_r4227273258):
-  `25kg;CHP,AKP` and the reverse order recognize each safely separated member.
-  A quantity's digits do not suppress a later approved initialism/suffix list.
-- [Multiword-name comma lists](https://github.com/erdemtuna/normalizer-tr/pull/2#discussion_r4228033170):
-  `Claude,Hugging Face,UNKNOWN` stays unchanged: complete tight-group admission
-  precedes any successful catalog rewrite. Unknown, protected or empty members
-  prevent primary name/abbreviation changes, while genuine identifier/errors and
-  literal fallback remain available. Spaced prose such as
-  `Claude, Hugging Face, UNKNOWN` still normalizes approved names independently.
-
-Neither `complete=true` nor a passing frozen performance cohort proves universal
-coverage or pronunciation quality. Malformed-token/list scaling checks remain
-separate from the short/medium latency target.
+See [duplicate currency markers](#currencies-units-and-ranges),
+[mixed lists and multiword names](#quotation-and-list-boundaries),
+[numeric scanning costs](../PERFORMANCE.md#native-methodology) and
+[cooperative controls](#hints-coordinates-and-errors).
+The [changelog](../CHANGELOG.md#050---2026-10-09) links to the original reviews.
