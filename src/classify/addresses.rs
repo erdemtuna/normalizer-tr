@@ -7,14 +7,18 @@ mod scan;
 mod tests;
 
 use crate::{
-    LimitKind, MAX_INPUT_BYTES, NormalizeError, SegmentKind, SourceRange, WorkControl,
-    domain::numeric::Numeric,
+    LimitKind, MAX_INPUT_BYTES, NormalizeError, SourceRange, WorkControl,
+    domain::{
+        address::{AddressPart, Alias, Label},
+        composite::Component,
+        numeric::Numeric,
+    },
 };
 
-use super::Candidate;
-use emission::{emit, push, resolved, text_component};
+use super::{Candidate, push_candidate as push};
+use emission::{address_component, emit, resolved};
 use fields::{Field, body, header, integer, locality, postcode, proper_name};
-use lexicon::{Alias, Label, alias, cue};
+use lexicon::{alias, cue};
 use scan::{Token, tokens};
 
 fn frame(
@@ -193,14 +197,7 @@ fn frame(
         if cue(token.text(text)) && token.text(text).ends_with(':') {
             push(
                 candidates,
-                resolved(
-                    token.range,
-                    vec![text_component(
-                        token.range,
-                        SegmentKind::Verbatim,
-                        token.text(text),
-                    )],
-                ),
+                resolved(token.range, vec![Component::verbatim(token.range)]),
             )?;
         }
         if previous_field && !token.protected {
@@ -210,10 +207,11 @@ fn frame(
                     candidates,
                     resolved(
                         token.range,
-                        vec![text_component(
+                        vec![address_component(
                             token.range,
-                            SegmentKind::Digits,
-                            format!("posta kodu {}", crate::numerals::digits(word)),
+                            AddressPart::Postcode {
+                                implicit_label: true,
+                            },
                         )],
                     ),
                 )?;
@@ -226,21 +224,12 @@ fn frame(
                     resolved(
                         token.range,
                         vec![
-                            text_component(
-                                SourceRange::new(token.range.start, separator),
-                                SegmentKind::Verbatim,
-                                &word[..slash],
-                            ),
-                            text_component(
+                            Component::verbatim(SourceRange::new(token.range.start, separator)),
+                            address_component(
                                 SourceRange::new(separator, separator + 1),
-                                SegmentKind::Symbol,
-                                ", ",
+                                AddressPart::LocalitySeparator,
                             ),
-                            text_component(
-                                SourceRange::new(separator + 1, token.range.end),
-                                SegmentKind::Verbatim,
-                                &word[slash + 1..],
-                            ),
+                            Component::verbatim(SourceRange::new(separator + 1, token.range.end)),
                         ],
                     ),
                 )?;

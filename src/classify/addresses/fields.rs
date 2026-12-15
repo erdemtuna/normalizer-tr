@@ -1,8 +1,9 @@
 //! Address field boundaries and structural value validation.
 use super::{
-    lexicon::{Alias, Label, alias, cue, label},
+    lexicon::{alias, cue, label},
     scan::{Token, whitespace},
 };
+use crate::domain::address::{Alias, Label};
 use crate::{NormalizeError, SourceRange, WorkControl, domain::numeric::Numeric};
 
 pub(super) struct Header {

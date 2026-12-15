@@ -1,7 +1,8 @@
 //! Source tokenization, protected electronic spans and address frame boundaries.
 use crate::{NormalizeError, SourceRange, WorkControl};
 
-use super::lexicon::{Alias, alias};
+use super::lexicon::alias;
+use crate::domain::address::Alias;
 
 #[derive(Clone, Copy)]
 pub(super) struct Token {

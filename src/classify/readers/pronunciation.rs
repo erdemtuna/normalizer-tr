@@ -20,7 +20,7 @@ pub(super) fn read(ctx: &Context<'_>, index: usize) -> Option<Attempt> {
         if source.split(['\'', '’']).next() != Some(key) {
             continue;
         }
-        return Some((
+        return Some(Attempt::new(
             lexicon::pronunciation_reading(*entry, source)
                 .map(|(entry, inflection)| Value::Pronunciation(entry, inflection)),
             end,

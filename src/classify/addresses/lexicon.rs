@@ -1,20 +1,5 @@
 //! Reviewed address labels and aliases, admitted only within address context.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Alias {
-    Neighborhood,
-    Avenue,
-    Street,
-}
-
-impl Alias {
-    pub(super) fn spoken(self) -> &'static str {
-        match self {
-            Self::Neighborhood => "mahallesi",
-            Self::Avenue => "caddesi",
-            Self::Street => "sokak",
-        }
-    }
-}
+use crate::domain::address::{Alias, Label};
 
 pub(super) fn alias(word: &str) -> Option<Alias> {
     match word {
@@ -38,25 +23,6 @@ pub(super) fn cue(word: &str) -> bool {
             | "Adresiniz"
             | "ADRESİNİZ"
     )
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Label {
-    Number,
-    Floor,
-    Apartment,
-    Postcode,
-}
-
-impl Label {
-    pub(super) fn spoken(self) -> &'static str {
-        match self {
-            Self::Number => "numara ",
-            Self::Floor => "kat ",
-            Self::Apartment => "daire ",
-            Self::Postcode => "posta kodu ",
-        }
-    }
 }
 
 pub(super) fn label(word: &str) -> Option<Label> {

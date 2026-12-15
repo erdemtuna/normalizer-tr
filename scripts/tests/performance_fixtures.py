@@ -217,9 +217,8 @@ class ReportTestCase(unittest.TestCase):
                 {"return_value": (copy.deepcopy(CONTRACT), [])},
             ),
         ):
-            stub = patch(f"scripts.performance_report.{target}", **kwargs)
-            stub.start()
-            self.addCleanup(stub.stop)
+            for module in ("performance_native", "performance_python"):
+                self.enterContext(patch(f"scripts.{module}.{target}", **kwargs))
 
     def report(self) -> JsonObject:
         return report(self.catalog)

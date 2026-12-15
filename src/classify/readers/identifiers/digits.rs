@@ -1,7 +1,7 @@
 //! Identifier digits: a cued number that a reader says one digit at a time.
 use super::super::quantities;
 use super::super::scan::{spaced_compound, whitespace_between};
-use super::{Context, IdentifierMatch};
+use super::{Attempt, Context, IdentifierMatch};
 use crate::{
     NormalizeError, WorkControl, classify::boundaries::quantity_tail, classify::context::cue_key,
     domain::lexicon, interpretation::Value, notation::split_suffix,
@@ -58,7 +58,7 @@ pub(super) fn read(
         }
         let source_end = tokens[end].range.end - usize::from(tokens[end].text.ends_with('.'));
         return Ok(Some(IdentifierMatch {
-            attempt: (Ok(Value::IdentifierDigits(joined)), end),
+            attempt: Attempt::new(Ok(Value::IdentifierDigits(joined)), end),
             source_end,
         }));
     }
@@ -67,7 +67,7 @@ pub(super) fn read(
     }
     if (MIN_DIGITS..=MAX_DIGITS).contains(&digits_only.len()) {
         return Ok(Some(IdentifierMatch {
-            attempt: (Ok(Value::IdentifierDigits(digits_only.to_owned())), index),
+            attempt: Attempt::new(Ok(Value::IdentifierDigits(digits_only.to_owned())), index),
             source_end: token.range.end - usize::from(period),
         }));
     }

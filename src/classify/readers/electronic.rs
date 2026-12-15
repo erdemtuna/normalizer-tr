@@ -9,7 +9,7 @@ pub(super) fn whole(ctx: &Context<'_>, index: usize) -> Option<Attempt> {
     let token = tokens[index];
     let source = token.text;
     if electronic::looks_like(source) {
-        return Some((
+        return Some(Attempt::new(
             Electronic::parse(source, false)
                 .map(Value::Electronic)
                 .ok_or(IssueCategory::Unsupported),
@@ -22,7 +22,7 @@ pub(super) fn whole(ctx: &Context<'_>, index: usize) -> Option<Attempt> {
 pub(super) fn contextual(ctx: &Context<'_>, index: usize) -> Option<Attempt> {
     let source = ctx.tokens[index].text;
     if source.contains('.') && ctx.cue(index, &["web", "site"]) {
-        return Some((
+        return Some(Attempt::new(
             Electronic::parse(source, true)
                 .map(Value::Electronic)
                 .ok_or(IssueCategory::Unsupported),
@@ -35,7 +35,7 @@ pub(super) fn contextual(ctx: &Context<'_>, index: usize) -> Option<Attempt> {
             .split('.')
             .all(|part| !part.is_empty() && part.chars().all(|c| c.is_alphanumeric() || c == '-'))
     {
-        return Some((
+        return Some(Attempt::new(
             Err(if Electronic::parse(source, true).is_some() {
                 IssueCategory::Ambiguous
             } else {

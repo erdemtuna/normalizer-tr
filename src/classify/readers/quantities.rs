@@ -65,7 +65,7 @@ pub(super) fn read(ctx: &Context<'_>, index: usize) -> Option<Attempt> {
     }
     if let Some((number, label)) = notation::attached_quantity(source) {
         if !notation::label(label) {
-            return Some((Err(IssueCategory::Unsupported), index));
+            return Some(Attempt::new(Err(IssueCategory::Unsupported), index));
         }
         if Currency::parse(label).is_some()
             && source.starts_with(label)
@@ -99,7 +99,7 @@ pub(super) fn read(ctx: &Context<'_>, index: usize) -> Option<Attempt> {
         ));
     }
     if number_shaped(source) && notation::unsupported_unit_surface(next.text) {
-        return Some((Err(IssueCategory::Unsupported), index + 1));
+        return Some(Attempt::new(Err(IssueCategory::Unsupported), index + 1));
     }
     None
 }
@@ -136,15 +136,15 @@ fn amount_end(ctx: &Context<'_>, index: usize) -> usize {
 
 fn finish(ctx: &Context<'_>, end: usize, value: Result<Value, IssueCategory>) -> Attempt {
     if let Some(end) = quantity_math_end(ctx.text, ctx.tokens, end) {
-        return (Err(IssueCategory::Unsupported), end);
+        return Attempt::new(Err(IssueCategory::Unsupported), end);
     }
     if ctx.tokens.get(end + 1).is_some_and(|next| {
         quantity_tail(next.text)
             && whitespace_between(ctx.text, ctx.tokens[end].range.end, next.range.start)
     }) {
-        return (Err(IssueCategory::InvalidExpression), end + 1);
+        return Attempt::new(Err(IssueCategory::InvalidExpression), end + 1);
     }
-    (value, end)
+    Attempt::new(value, end)
 }
 
 fn contextual_range(ctx: &Context<'_>, index: usize) -> Option<Attempt> {
@@ -206,4 +206,38 @@ fn quantity_math_end(text: &str, tokens: &[Token<'_>], mut end: usize) -> Option
         }
     }
     (end > initial).then_some(end)
+}
+
+pub(super) fn unsupported(ctx: &Context<'_>, index: usize) -> Option<Attempt> {
+    let token = ctx.tokens[index];
+    let text = ctx.text;
+    let tokens = ctx.tokens;
+    let next = tokens.get(index + 1);
+    if matches!(token.text, "%" | "+" | "-" | "√" | "∛")
+        && next.is_some_and(|t| {
+            t.text.chars().any(char::is_numeric)
+                && whitespace_between(text, token.range.end, t.range.start)
+        })
+    {
+        return Some(Attempt::new(Err(IssueCategory::Unsupported), index + 1));
+    }
+    if notation::unsupported_label(token.text)
+        && next.is_some_and(|t| {
+            t.text.chars().any(|c| c.is_ascii_digit())
+                && whitespace_between(text, token.range.end, t.range.start)
+        })
+    {
+        return Some(Attempt::new(Err(IssueCategory::Unsupported), index + 1));
+    }
+    if token.text.starts_with('¥') || token.text.ends_with('¥') {
+        return Some(Attempt::new(Err(IssueCategory::Unsupported), index));
+    }
+    if token.text.chars().any(|c| c.is_ascii_digit())
+        && next.is_some_and(|t| {
+            quantity_tail(t.text) && whitespace_between(text, token.range.end, t.range.start)
+        })
+    {
+        return Some(Attempt::new(Err(IssueCategory::Unsupported), index + 1));
+    }
+    None
 }

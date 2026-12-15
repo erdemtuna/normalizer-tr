@@ -9,6 +9,12 @@ have separate diagnostics.
 
 ## Run a comparison
 
+`scripts/performance_report.py` is the shared import path for report consumers.
+`performance_native.py` and `performance_python.py` validate each sampler's
+reports. They share `performance_schema.py` for format and timing checks,
+`performance_outcomes.py` for inputs, results and errors, and
+`performance_workloads.py` for inventory and fixture preparation.
+
 First provision the [development environment](CONTRIBUTING.md#set-up).
 Reference, candidate and comparison-tooling checkouts must be committed, unchanged
 and contain the same `benches/latency/workload_inventory.json`. Keep the host free

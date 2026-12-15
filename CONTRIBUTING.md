@@ -44,6 +44,7 @@ The binding crate remains private; npm packages are released separately.
 |---|---|
 | `src/api` | Public contract behind crate-root re-exports |
 | `src/classify` | Fixed reader priority, validation and whole-span claims; `scan` separates tokenization/indexing, punctuation and signals |
+| `src/classify/readers/mod.rs`, `src/classify/readers/hints.rs`, `src/classify/readers/division.rs` | Ordered dispatch, explicit hints and compact division; only the immediately following accepted digits hint can release a blocked division |
 | `src/classify/readers/identifiers.rs`, `src/classify/readers/identifiers/telephone.rs` | IBAN-first identifier coordination and bounded telephone intent/source ownership, separate from strict domain validation |
 | `src/classify/scan/compounds.rs` | Atomic numeric parenthesis source pieces and lazy external-wrapper certification; common token construction/indexing remains in `scan/mod.rs` |
 | `src/classify/scan/quotes.rs`, `src/classify/scan/standalone.rs` | Shared quote index with separate legacy pairs, membership union and certified transparency, followed by generic raw-atom checks |
@@ -58,13 +59,13 @@ The binding crate remains private; npm packages are released separately.
 | `src/morphology/nominal/tests.rs` | Nominal unit goldens, state transitions, invalid tails and finite-form consistency |
 | `src/morphology/tails.rs` | Shared bounded numeric/quantity/date tail descriptor and grammar limits |
 | `src/morphology/tails/analysis.rs`, `src/morphology/tails/realization.rs` | Finite suffix admission/selection and borrowed target realization, sharing terminal transitions |
-| `src/domain/composite.rs`, `src/classify/readers/products.rs` | Nonrecursive validated constituents and atomic flat multiplication recognition |
+| `src/domain/composite.rs`, `src/domain/address.rs`, `src/classify/readers/products.rs` | Typed, nonrecursive constituents, address meanings and atomic flat multiplication recognition. Verbatim pieces retain ranges, not copied text; `verbalize` renders operators and address parts. |
 | `src/classify/addresses.rs` | Frame-local address context, cross-field guards and collection orchestration |
 | `src/classify/addresses/lexicon.rs`, `src/classify/addresses/fields.rs`, `src/classify/addresses/emission.rs` | Reviewed address vocabulary, structural field parsing/validation, and atomic constituent emission |
 | `src/classify/addresses/scan.rs`, `src/classify/addresses/tests.rs` | Address-local source scanning and isolated ownership regressions |
 | `src/source_map.rs` | NFC recognition mapped to original UTF-8/grapheme coordinates |
 | `src/resources.rs` | Immutable patterns validated and cached once, not input/result memoization |
-| `src/pipeline.rs` | Source composition, diagnostics, adjacency padding and allocation budgets; aggregate Reject after engineering checks |
+| `src/pipeline.rs` | Source composition and work limits; `ResultBuilder` accounts for segments, diagnostics and adjacency padding, then aggregates Reject after engineering checks |
 
 Classification/domain code does not depend on the renderer. Source date/time
 surfaces do not relax validated domain constructors. Borrowed literal parts
@@ -213,8 +214,9 @@ verification entry point.
 
 Native and installed-Python performance artifacts use the strict version-two
 formats described in [performance](PERFORMANCE.md#run-a-comparison). Regenerate both
-old formats rather than repairing reports. Shared report admission lives in
-`scripts/performance_report.py`. `scripts/compare_performance.py` orchestrates
+old formats rather than repairing reports. `scripts/performance_report.py`
+re-exports the [report validators](PERFORMANCE.md#run-a-comparison).
+`scripts/compare_performance.py` orchestrates
 builds and serial runs; `scripts/performance_comparison.py` compares admitted
 evidence, and `scripts/performance_summary.py` renders Markdown without invoking
 builds or samplers. Native workload registration/evidence lives

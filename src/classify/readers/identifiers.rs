@@ -56,7 +56,7 @@ pub(super) fn read(
         let end = iban_end(text, tokens, index, control)?;
         let whole = &text[token.range.start..tokens[end].range.end];
         return Ok(Some(IdentifierMatch {
-            attempt: (
+            attempt: Attempt::new(
                 Iban::parse(whole)
                     .map(Value::Iban)
                     .ok_or(IssueCategory::ProtectedIdentifier),
