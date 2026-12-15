@@ -40,17 +40,17 @@ jobs:
         with:
           python-version: "3.13"
       - name: Verify locked Python tool pins
-        run: python -m scripts.ci_checks pins
+        run: python -m scripts.ci.checks pins
       - name: Verify publishing source against exact main CI
         if: inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
           REPOSITORY: ${{ github.repository }}
-        run: python -m scripts.release_artifacts preflight --tag "$RELEASE_TAG" --repository "$REPOSITORY"
+        run: python -m scripts.release.artifacts preflight --tag "$RELEASE_TAG" --repository "$REPOSITORY"
       - name: Verify consistent versions for build-only dispatch
         if: '!inputs.publish'
-        run: python -m scripts.release_artifacts versions
+        run: python -m scripts.release.artifacts versions
 
   advisories:
     needs: preflight
@@ -120,7 +120,7 @@ jobs:
         run: cargo test --locked --all-features
       - id: tools
         name: Read reviewed build tool version
-        run: echo "maturin=$(python -m scripts.ci_checks tool-version --tool maturin)" >> "$GITHUB_OUTPUT"
+        run: echo "maturin=$(python -m scripts.ci.checks tool-version --tool maturin)" >> "$GITHUB_OUTPUT"
       - name: Build interpreter-specific wheel
         uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b
         with:
@@ -132,7 +132,7 @@ jobs:
       - name: Install exact wheel and test public API
         run: |
           uv sync --locked --no-default-groups --group test --group release
-          python -m scripts.release_artifacts inspect dist --python "${{ matrix.python }}" --platform "${{ matrix.platform }}"
+          python -m scripts.release.artifacts inspect dist --python "${{ matrix.python }}" --platform "${{ matrix.platform }}"
           python -m twine check --strict dist/*
           uv pip install --no-deps dist/*.whl
           python -m pytest bindings/python/tests -q
@@ -172,7 +172,7 @@ jobs:
           uv sync --locked --no-default-groups --group build --group test --group release
           cargo metadata --locked --no-deps --format-version 1 > /dev/null
           python -m maturin sdist --manifest-path bindings/python/Cargo.toml --out dist
-          python -m scripts.release_artifacts inspect dist --sdist
+          python -m scripts.release.artifacts inspect dist --sdist
           python -m twine check --strict dist/*
           uv pip install --no-deps dist/*.tar.gz
           python -m pytest bindings/python/tests -q
@@ -218,8 +218,8 @@ jobs:
           path: target/release-core
       - name: Check complete matrix and emit release manifest
         run: |
-          python -m unittest scripts.tests.test_release_artifacts
-          python -m scripts.release_artifacts manifest dist --core target/release-core --output release-manifest.json
+          python -m unittest discover -s scripts/tests/release -t .
+          python -m scripts.release.artifacts manifest dist --core target/release-core --output release-manifest.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: verified-release
@@ -251,14 +251,14 @@ jobs:
           name: verified-release
           path: verified
       - name: Verify release tag and exact artifact checksums
-        run: python -m scripts.release_artifacts verify verified --tag "${{ github.ref_name }}"
+        run: python -m scripts.release.artifacts verify verified --tag "${{ github.ref_name }}"
       - name: Publish with short-lived PyPI identity
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
         with:
           packages-dir: verified/dist
           print-hash: true
       - name: Verify published bytes and a fresh Python consumer
-        run: python -m scripts.release_artifacts registry verified --registry pypi --wait-for-publication --output "$RUNNER_TEMP/registry-verification"
+        run: python -m scripts.release.artifacts registry verified --registry pypi --wait-for-publication --output "$RUNNER_TEMP/registry-verification"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
@@ -302,7 +302,7 @@ jobs:
           SOURCE_RUN: ${{ inputs.verify_run }}
         run: gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name verified-release --dir verified
       - name: Verify published bytes and fresh consumers
-        run: python -m scripts.release_artifacts registry verified --registry pypi --registry crates --output "$RUNNER_TEMP/registry-verification"
+        run: python -m scripts.release.artifacts registry verified --registry pypi --registry crates --output "$RUNNER_TEMP/registry-verification"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

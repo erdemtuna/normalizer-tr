@@ -1,0 +1,309 @@
+import json
+import os
+import platform
+import subprocess
+import sys
+import time
+import tomllib
+import urllib.error
+import urllib.request
+from collections.abc import Iterable, Sequence
+from http import HTTPStatus
+from pathlib import Path
+from typing import Any, NotRequired, Protocol, TypedDict
+
+from scripts.common import ROOT, JsonMapping, sha, version, write
+
+NETWORK_TIMEOUT = 30
+DOWNLOAD_CHUNK_BYTES = 1024 * 1024
+PUBLICATION_MAX_ATTEMPTS = 5
+PUBLICATION_RETRY_DELAY_SECONDS = 5
+
+
+class RegistryResult(TypedDict):
+    status: str
+    files: NotRequired[int]
+    error: NotRequired[str]
+
+
+class Readable(Protocol):
+    def read(self, size: int = -1, /) -> bytes: ...
+
+
+class MissingRegistryFilesError(RuntimeError):
+    def __init__(self, names: Iterable[str]) -> None:
+        super().__init__(
+            "registry file set differs from the release manifest; missing: "
+            + ", ".join(sorted(names))
+        )
+
+
+def check_registry_files(
+    expected: Sequence[JsonMapping], published: Sequence[JsonMapping]
+) -> dict[str, JsonMapping]:
+    actual = {row["name"]: row for row in published}
+    wanted = {row["name"]: row for row in expected}
+    if len(wanted) != len(expected):
+        raise RuntimeError("release manifest contains duplicate filenames")
+    if len(actual) != len(published):
+        raise RuntimeError(
+            "registry file set differs from the release manifest; duplicate filenames"
+        )
+    unexpected = actual.keys() - wanted.keys()
+    if unexpected:
+        raise RuntimeError(
+            "registry file set differs from the release manifest; unexpected: "
+            + ", ".join(sorted(unexpected))
+        )
+    for name, row in actual.items():
+        if row["sha256"] != wanted[name]["sha256"]:
+            raise RuntimeError(f"registry checksum differs: {name}")
+    missing = wanted.keys() - actual.keys()
+    if missing:
+        raise MissingRegistryFilesError(missing)
+    return actual
+
+
+def read_response(response: Readable, size: int = -1) -> bytes:
+    try:
+        return response.read(size)
+    except TimeoutError as error:
+        raise RuntimeError(f"registry response read timed out: {error}") from error
+
+
+def fetch_json(url: str) -> Any:
+    with urllib.request.urlopen(url, timeout=NETWORK_TIMEOUT) as response:
+        return json.loads(read_response(response))
+
+
+def pypi_published_files(release: str) -> list[JsonMapping]:
+    metadata = fetch_json(f"https://pypi.org/pypi/normalizer-tr/{release}/json")
+    if not isinstance(metadata, dict) or not isinstance(metadata.get("urls"), list):
+        raise RuntimeError("invalid PyPI registry metadata")
+    for row in metadata["urls"]:
+        if (
+            not isinstance(row, dict)
+            or not isinstance(row.get("filename"), str)
+            or not isinstance(row.get("url"), str)
+            or not isinstance(row.get("digests"), dict)
+            or not isinstance(row["digests"].get("sha256"), str)
+        ):
+            raise RuntimeError("invalid PyPI registry file metadata")
+    return [
+        {
+            "name": row["filename"],
+            "sha256": row["digests"]["sha256"],
+            "url": row["url"],
+        }
+        for row in metadata["urls"]
+    ]
+
+
+def pypi_registry_files(
+    expected: Sequence[JsonMapping], release: str, *, wait_for_publication: bool = False
+) -> dict[str, JsonMapping]:
+    attempts = PUBLICATION_MAX_ATTEMPTS if wait_for_publication else 1
+    attempt = 0
+    while True:
+        attempt += 1
+        if wait_for_publication:
+            print(
+                f"PyPI publication metadata attempt {attempt}/{attempts}",
+                file=sys.stderr,
+            )
+        try:
+            return check_registry_files(expected, pypi_published_files(release))
+        except (urllib.error.HTTPError, MissingRegistryFilesError) as error:
+            if (
+                isinstance(error, urllib.error.HTTPError)
+                and error.code != HTTPStatus.NOT_FOUND
+            ):
+                raise
+            if not wait_for_publication:
+                raise
+            print(str(error), file=sys.stderr)
+            if attempt == attempts:
+                raise
+        time.sleep(PUBLICATION_RETRY_DELAY_SECONDS)
+
+
+def download(url: str, path: Path, expected_sha: str) -> None:
+    with (
+        urllib.request.urlopen(url, timeout=NETWORK_TIMEOUT) as response,
+        path.open("xb") as stream,
+    ):
+        while chunk := read_response(response, DOWNLOAD_CHUNK_BYTES):
+            stream.write(chunk)
+    if sha(path) != expected_sha:
+        raise RuntimeError(f"downloaded bytes differ from manifest: {path.name}")
+
+
+def registry_consumer(registry: str, directory: Path, record: JsonMapping) -> None:
+    if registry == "pypi":
+        consume_pypi(directory, record)
+    else:
+        consume_crates(directory, record)
+
+
+def consume_pypi(directory: Path, record: JsonMapping) -> None:
+    system = {"Windows": "windows", "Linux": "linux", "Darwin": "macos"}
+    host = system[platform.system()]
+    if host == "macos":
+        host += (
+            "-arm64" if platform.machine().lower() in {"arm64", "aarch64"} else "-x64"
+        )
+    interpreter = f"{sys.version_info.major}.{sys.version_info.minor}"
+    wheels = [
+        row
+        for row in record["python_artifacts"]
+        if row["kind"] == "wheel"
+        and row["platform"] == host
+        and row["python"] == interpreter
+    ]
+    if len(wheels) != 1:
+        raise RuntimeError("no unique tested wheel matches the consumer host")
+    env = directory / "consumer"
+    subprocess.run([sys.executable, "-m", "venv", str(env)], check=True)
+    python = env / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    subprocess.run(
+        [
+            str(python),
+            "-m",
+            "pip",
+            "install",
+            "--no-index",
+            "--no-deps",
+            str(directory / wheels[0]["name"]),
+        ],
+        check=True,
+    )
+    (directory / "reports").mkdir()
+    subprocess.run(
+        [
+            str(python),
+            "-m",
+            "scripts.verification.run",
+            "consume",
+            str(directory),
+        ],
+        cwd=ROOT,
+        check=True,
+    )
+    consumer = json.loads(
+        (directory / "reports/python-consumer.json").read_text(encoding="utf-8")
+    )
+    if consumer["normalizer_id"] != "normalizer-tr/" + record["version"]:
+        raise RuntimeError("installed registry consumer identity differs from release")
+
+
+def consume_crates(directory: Path, record: JsonMapping) -> None:
+    manifest = directory / "Cargo.toml"
+    manifest.write_text(
+        "[workspace]\n[package]\nname='registry-consumer'\nversion='0.0.0'\nedition='2024'\npublish=false\n"
+        "[lib]\n"
+        f"path={json.dumps((ROOT / 'scripts/rust/core_consumer.rs').as_posix())}\n"
+        "[features]\ndefault=[]\nserde=['normalizer-tr/serde']\n"
+        f"[dependencies]\nnormalizer-tr='={record['version']}'\n",
+        encoding="utf-8",
+    )
+    env = {**os.environ, "CARGO_TARGET_DIR": str(directory / "target")}
+    subprocess.run(
+        ["cargo", "generate-lockfile", "--manifest-path", str(manifest)],
+        env=env,
+        check=True,
+    )
+    lock = tomllib.loads((directory / "Cargo.lock").read_text(encoding="utf-8"))
+    packages = [row for row in lock["package"] if row["name"] == "normalizer-tr"]
+    if len(packages) != 1 or packages[0]["checksum"] != record["core"]["sha256"]:
+        raise RuntimeError(
+            "registry consumer did not resolve the reviewed core archive"
+        )
+    for features in ([], ["--all-features"]):
+        subprocess.run(
+            [
+                "cargo",
+                "test",
+                "--locked",
+                "--manifest-path",
+                str(manifest),
+                *features,
+            ],
+            env=env,
+            check=True,
+        )
+
+
+def verify_registry(
+    directory: Path,
+    registries: Sequence[str],
+    output: Path,
+    *,
+    wait_for_publication: bool = False,
+) -> None:
+    if wait_for_publication and "pypi" not in registries:
+        raise RuntimeError("publication waiting requires the PyPI registry")
+    record = json.loads(
+        (directory / "release-manifest.json").read_text(encoding="utf-8")
+    )
+    if record["version"] != version():
+        raise RuntimeError(
+            "check out the release version before verifying its consumers"
+        )
+    output.mkdir()
+    results: dict[str, RegistryResult] = {}
+    for registry in registries:
+        destination = output / registry
+        destination.mkdir()
+        found = False
+        expected: Sequence[JsonMapping]
+        try:
+            if registry == "pypi":
+                expected = record["python_artifacts"]
+                actual = pypi_registry_files(
+                    expected,
+                    record["version"],
+                    wait_for_publication=wait_for_publication,
+                )
+            else:
+                metadata = fetch_json(
+                    f"https://crates.io/api/v1/crates/normalizer-tr/{record['version']}"
+                )
+                expected = [record["core"]]
+                published = [
+                    {
+                        "name": record["core"]["name"],
+                        "sha256": metadata["version"]["checksum"],
+                        "url": f"https://static.crates.io/crates/normalizer-tr/{record['core']['name']}",
+                    }
+                ]
+                actual = check_registry_files(expected, published)
+            found = True
+            for row in expected:
+                download(
+                    actual[row["name"]]["url"], destination / row["name"], row["sha256"]
+                )
+            registry_consumer(registry, destination, record)
+            results[registry] = {"status": "verified", "files": len(expected)}
+        except urllib.error.HTTPError as error:
+            results[registry] = {
+                "status": "not-published"
+                if error.code == HTTPStatus.NOT_FOUND and not found
+                else "failed",
+                "error": str(error),
+            }
+        except (
+            urllib.error.URLError,
+            RuntimeError,
+            subprocess.CalledProcessError,
+            json.JSONDecodeError,
+        ) as error:
+            results[registry] = {"status": "failed", "error": str(error)}
+    write(
+        output / "registry-verification.json",
+        {"version": record["version"], "registries": results},
+    )
+    print(json.dumps(results, indent=2))
+    if any(row["status"] != "verified" for row in results.values()):
+        raise RuntimeError(
+            "requested registries are not all verified; see registry-verification.json"
+        )

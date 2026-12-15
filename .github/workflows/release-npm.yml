@@ -39,7 +39,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NPM_PUBLISH: ${{ inputs.publish }}
           NPM_BOOTSTRAP: ${{ inputs.bootstrap }}
-        run: python -m scripts.wasm_package preflight
+        run: python -m scripts.wasm.package preflight
 
   build:
     needs: preflight
@@ -69,7 +69,7 @@ jobs:
         run: |
           args=(pack)
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then args+=(--tag "$RELEASE_TAG"); fi
-          python -m scripts.wasm_package "${args[@]}"
+          python -m scripts.wasm.package "${args[@]}"
           consumer=$(mktemp -d)
           printf '{"private":true}\n' > "$consumer/package.json"
           npm install --prefix "$consumer" --ignore-scripts --no-audit --no-fund --no-package-lock \
@@ -143,6 +143,6 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          archive=$(python -m scripts.wasm_package verify verified --tag "$RELEASE_TAG" --for-publish)
+          archive=$(python -m scripts.wasm.package verify verified --tag "$RELEASE_TAG" --for-publish)
           npm publish "./verified/$archive" --access public --ignore-scripts \
             --fetch-retries=0 --registry https://registry.npmjs.org
