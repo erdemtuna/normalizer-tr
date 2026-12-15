@@ -3,7 +3,6 @@ use super::super::{
     scan::{Token, group_whitespace, number_fragment, whitespace_between},
 };
 use super::{Attempt, Context};
-use crate::notation::split_suffix;
 use crate::{
     IssueCategory,
     domain::{
@@ -11,86 +10,32 @@ use crate::{
         quantities::{NumericRange, Quantity},
     },
     interpretation::Value,
-    notation,
+    notation::{self, split_suffix},
 };
+
 pub(super) fn read(ctx: &Context<'_>, index: usize) -> Option<Attempt> {
-    let text = ctx.text;
-    let tokens = ctx.tokens;
-    let token = tokens[index];
-    let source = token.text;
     if let Some(attempt) = contextual_range(ctx, index) {
         return Some(attempt);
     }
-    let next = tokens
+    let token = ctx.tokens[index];
+    let next = ctx
+        .tokens
         .get(index + 1)
-        .filter(|next| whitespace_between(text, token.range.end, next.range.start));
-    if notation::label(source)
-        && let Some(next) = next.filter(|next| next.text.chars().any(|c| c.is_ascii_digit()))
+        .filter(|next| whitespace_between(ctx.text, token.range.end, next.range.start));
+    if notation::label(token.text)
+        && next.is_some_and(|next| next.text.bytes().any(|b| b.is_ascii_digit()))
     {
-        let base = source.split(['\'', '’']).next().unwrap_or(source);
-        let end = if Currency::parse(base).is_some() {
-            amount_end(ctx, index + 1)
-        } else {
-            index + 1
-        };
-        let number = &text[next.range.start..tokens[end].range.end];
-        return Some(finish(
-            ctx,
-            end,
-            Quantity::parse_prefixed(number, source).map(Value::Quantity),
-        ));
+        return Some(prefixed(ctx, index));
     }
     if let Some(end) = ctx.money_end(index) {
-        let label = tokens[end];
-        let base = label.text.split(['\'', '’']).next().unwrap_or(label.text);
-        if let Some((last, currency)) = notation::attached_quantity(label.text) {
-            if Currency::parse(currency).is_none() {
-                return Some(finish(ctx, end, Err(IssueCategory::Unsupported)));
-            }
-            let number = &text[token.range.start..label.range.start + last.len()];
-            let quantity = split_suffix(label.text)
-                .ok_or(IssueCategory::InvalidExpression)
-                .and_then(|(_, suffix)| Quantity::parse_with_suffix(number, currency, suffix));
-            return Some(finish(ctx, end, quantity.map(Value::Quantity)));
-        }
-        if Currency::parse(base).is_none() {
-            return Some(finish(ctx, end, Err(IssueCategory::Unsupported)));
-        }
-        let number = &text[token.range.start..tokens[end - 1].range.end];
-        return Some(finish(
-            ctx,
-            end,
-            Quantity::parse(number, label.text).map(Value::Quantity),
-        ));
+        let money = trailing_currency(ctx, index, end);
+        return Some(finish(ctx, end, money.map(Value::Quantity)));
     }
-    if let Some((number, label)) = notation::attached_quantity(source) {
-        if !notation::label(label) {
-            return Some(Attempt::new(Err(IssueCategory::Unsupported), index));
-        }
-        if Currency::parse(label).is_some()
-            && source.starts_with(label)
-            && split_suffix(source).is_some_and(|(_, suffix)| suffix.is_none())
-            && number_fragment(number)
-            && next.is_some_and(|next| {
-                group_whitespace(text, token.range.end, next.range.start)
-                    && (split_suffix(next.text).is_some_and(|(body, _)| number_fragment(body))
-                        || notation::attached_money_tail(next.text).is_some())
-            })
-        {
-            let end = amount_end(ctx, index + 1);
-            let body = &text[token.range.start + label.len()..tokens[end].range.end];
-            return Some(finish(
-                ctx,
-                end,
-                Quantity::parse_prefixed(body, label).map(Value::Quantity),
-            ));
-        }
-        let quantity = split_suffix(source)
-            .ok_or(IssueCategory::InvalidExpression)
-            .and_then(|(_, suffix)| Quantity::parse_with_suffix(number, label, suffix));
-        return Some(finish(ctx, index, quantity.map(Value::Quantity)));
+    if let Some((number, label)) = notation::attached_quantity(token.text) {
+        return Some(attached(ctx, index, number, label, next));
     }
     let next = next?;
+    let source = token.text;
     if notation::label(next.text) && source.chars().any(|c| c.is_ascii_digit()) {
         return Some(finish(
             ctx,
@@ -102,6 +47,76 @@ pub(super) fn read(ctx: &Context<'_>, index: usize) -> Option<Attempt> {
         return Some(Attempt::new(Err(IssueCategory::Unsupported), index + 1));
     }
     None
+}
+
+fn prefixed(ctx: &Context<'_>, index: usize) -> Attempt {
+    let label = ctx.tokens[index].text;
+    let base = label.split(['\'', '’']).next().unwrap_or(label);
+    let end = if Currency::parse(base).is_some() {
+        amount_end(ctx, index + 1)
+    } else {
+        index + 1
+    };
+    let number = &ctx.text[ctx.tokens[index + 1].range.start..ctx.tokens[end].range.end];
+    finish(
+        ctx,
+        end,
+        Quantity::parse_prefixed(number, label).map(Value::Quantity),
+    )
+}
+
+fn trailing_currency(
+    ctx: &Context<'_>,
+    index: usize,
+    end: usize,
+) -> Result<Quantity, IssueCategory> {
+    let start = ctx.tokens[index].range.start;
+    let label = ctx.tokens[end];
+    if let Some((last, currency)) = notation::attached_quantity(label.text) {
+        Currency::parse(currency).ok_or(IssueCategory::Unsupported)?;
+        let number = &ctx.text[start..label.range.start + last.len()];
+        let (_, suffix) = split_suffix(label.text).ok_or(IssueCategory::InvalidExpression)?;
+        return Quantity::parse_with_suffix(number, currency, suffix);
+    }
+    let base = label.text.split(['\'', '’']).next().unwrap_or(label.text);
+    Currency::parse(base).ok_or(IssueCategory::Unsupported)?;
+    Quantity::parse(&ctx.text[start..ctx.tokens[end - 1].range.end], label.text)
+}
+
+fn attached(
+    ctx: &Context<'_>,
+    index: usize,
+    number: &str,
+    label: &str,
+    next: Option<&Token<'_>>,
+) -> Attempt {
+    if !notation::label(label) {
+        return Attempt::new(Err(IssueCategory::Unsupported), index);
+    }
+    let token = ctx.tokens[index];
+    let parts = split_suffix(token.text);
+    if Currency::parse(label).is_some()
+        && token.text.starts_with(label)
+        && parts.is_some_and(|(_, suffix)| suffix.is_none())
+        && number_fragment(number)
+        && next.is_some_and(|next| {
+            group_whitespace(ctx.text, token.range.end, next.range.start)
+                && (split_suffix(next.text).is_some_and(|(body, _)| number_fragment(body))
+                    || notation::attached_money_tail(next.text).is_some())
+        })
+    {
+        let end = amount_end(ctx, index + 1);
+        let body = &ctx.text[token.range.start + label.len()..ctx.tokens[end].range.end];
+        return finish(
+            ctx,
+            end,
+            Quantity::parse_prefixed(body, label).map(Value::Quantity),
+        );
+    }
+    let quantity = parts
+        .ok_or(IssueCategory::InvalidExpression)
+        .and_then(|(_, suffix)| Quantity::parse_with_suffix(number, label, suffix));
+    finish(ctx, index, quantity.map(Value::Quantity))
 }
 
 fn number_shaped(source: &str) -> bool {
