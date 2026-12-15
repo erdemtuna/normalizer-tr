@@ -44,6 +44,9 @@ Platform requirements are in the [README](README.md) and
 
 - Include the existing `HintKind` literal alias in `normalizer_tr.__all__`;
   it was already importable by name.
+- Convert result text directly from borrowed Rust strings to Python strings,
+  removing redundant text copies and the intermediate Rust segment-record vector.
+  Python result fields and native record shapes are unchanged.
 - Mark the native `CancellationToken` and `NativeNormalizer` stubs `@final` and
   declare the native module's `__all__`, matching the compiled extension; CI now
   verifies the shipped stubs with `mypy.stubtest` on CPython 3.11, 3.13 and 3.14.
