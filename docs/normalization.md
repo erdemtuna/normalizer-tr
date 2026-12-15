@@ -646,6 +646,10 @@ issues. Reject returns `NormalizeError::Unresolved` with the same diagnostics
 and no normalized result. Invalid input/hints/configuration, cancellation,
 deadlines, resource limits and internal failures remain real errors in every policy.
 
+Error messages are human-readable, not a stable contract, and may change in any
+release. Match on Rust error variants and `LimitKind`, Python `code` and
+`limit_kind`, or JavaScript `code` and `limit` instead of parsing the message.
+
 | Limit | Bound |
 |---|---|
 | Original input | 32 KiB UTF-8 |

@@ -137,6 +137,9 @@ Other codes are `invalid_configuration`, `limit_exceeded`, `cancelled`,
 `unresolved` and `internal`. An `unresolved` error carries issues but no
 normalized result.
 
+`str(error)` is human-readable, not a stable contract, and may change in any
+release. Match on `code` and `limit_kind` instead of parsing the message.
+
 `CancellationToken.cancel()` signals associated ongoing and later calls. Native
 work executes pure Rust detached from the interpreter after copying/validating
 arguments; records marshal afterward.

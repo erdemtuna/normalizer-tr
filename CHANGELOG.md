@@ -7,6 +7,16 @@ Platform requirements are in the [README](README.md) and
 
 ## Unreleased
 
+### Error messages
+
+- `NormalizeError::LimitExceeded` display text, Python `str(error)` and the npm
+  `message` now identify the exceeded limit: input length, hint count, candidate
+  records or result allocation. Error message text is human-readable, not a
+  stable contract, and may change in any release. Match on the error variant and
+  `LimitKind` in Rust, `code` and `limit_kind` in Python, or `code` and `limit` in
+  JavaScript instead of parsing the message. Structured codes and labels are
+  unchanged.
+
 ### Python typing and development tooling
 
 - Include the existing `HintKind` literal alias in `normalizer_tr.__all__`;

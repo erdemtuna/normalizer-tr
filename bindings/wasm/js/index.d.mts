@@ -73,6 +73,7 @@ export type NormalizeOutcome =
   | { status: "ok"; result: NormalizeResult }
   | ({
       status: "error";
+      /** Human-readable text, not a stable contract; may change in any release. Use code and limit instead. */
       message: string;
     } & (
       | { code: "Unresolved"; issues: Issue[] }
