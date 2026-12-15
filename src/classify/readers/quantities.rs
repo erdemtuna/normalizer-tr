@@ -7,7 +7,7 @@ use crate::notation::split_suffix;
 use crate::{
     IssueCategory,
     domain::{
-        lexicon::{self, Currency},
+        lexicon::Currency,
         quantities::{NumericRange, Quantity},
     },
     interpretation::Value,
@@ -169,20 +169,12 @@ fn contextual_range(ctx: &Context<'_>, index: usize) -> Option<Attempt> {
         {
             continue;
         }
-        if !whitespace_between(ctx.text, ctx.tokens[end].range.end, label.range.start)
-            || !(lexicon::unit(label.text).is_some()
-                || ["kişi", "adet", "gün", "yaş"]
-                    .contains(&lexicon::lookup_key(label.text).as_str()))
-        {
+        if !whitespace_between(ctx.text, ctx.tokens[end].range.end, label.range.start) {
             continue;
         }
-        return Some(finish(
-            ctx,
-            end + 1,
-            NumericRange::parse(body, Some(label.text))
-                .map(Value::Range)
-                .ok_or(IssueCategory::InvalidExpression),
-        ));
+        if let Some(range) = NumericRange::contextual(body, label.text) {
+            return Some(finish(ctx, end + 1, range.map(Value::Range)));
+        }
     }
     None
 }
