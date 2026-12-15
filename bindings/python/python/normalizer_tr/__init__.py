@@ -18,6 +18,7 @@ __all__ = [
     "CancellationToken",
     "FallbackDiagnostic",
     "Hint",
+    "HintKind",
     "Issue",
     "NormalizationError",
     "NormalizeResult",

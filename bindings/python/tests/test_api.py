@@ -5,6 +5,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+from typing import get_args
 
 import normalizer_tr
 import pytest
@@ -18,6 +19,7 @@ def test_public_exports_call_defaults_and_record_fields() -> None:
         "Normalizer",
         "NormalizationError",
         "Hint",
+        "HintKind",
         "Issue",
         "Segment",
         "NormalizeResult",
@@ -206,6 +208,19 @@ def test_hint_integer_types(value: object) -> None:
 def test_hint_kind_rejects_unknown_values(kind: object) -> None:
     with pytest.raises(ValueError, match="unsupported hint kind"):
         Hint(0, 1, kind)  # type: ignore[arg-type]  # exercises runtime validation
+
+
+@pytest.mark.parametrize("policy", ["preserve", "reject", "fallback"])
+@pytest.mark.parametrize("kind", get_args(normalizer_tr.HintKind))
+def test_public_hint_kinds_have_native_mappings(
+    policy: str, kind: normalizer_tr.HintKind
+) -> None:
+    # Empty spans fail in Rust after the binding maps the kind.
+    with pytest.raises(NormalizationError) as error:
+        Normalizer().normalize("1", ambiguity_policy=policy, hints=(Hint(0, 0, kind),))
+    assert error.value.code == "invalid_hint"
+    assert error.value.issues == ()
+    assert error.value.limit_kind is None
 
 
 @pytest.mark.parametrize("deadline", [True, False, 0, -1, 60001, 1.5, "1", 1 << 80])
