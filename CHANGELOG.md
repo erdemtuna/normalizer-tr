@@ -3,7 +3,7 @@
 Entries describe versioned changes and migration requirements.
 For publishing instructions, see [CONTRIBUTING](CONTRIBUTING.md#releasing).
 Platform requirements are in the [README](README.md) and
-[Python installation guide](bindings/python/README.md#install).
+[Python installation guide](https://github.com/erdemtuna/normalizer-tr/blob/main/bindings/python/README.md#install).
 
 ## Unreleased
 
@@ -18,6 +18,21 @@ Platform requirements are in the [README](README.md) and
 - The development environment uses uv: exact tool pins live in PEP 735 dependency
   groups and a hashed, cross-platform `uv.lock` replaces the pip-tools
   `requirements-dev` files; CI jobs sync only the groups they need.
+- Development commands moved into packages by responsibility. Update local
+  automation to use the new module after `python -m`; arguments are unchanged.
+  The former entry points were removed. See [current checks](CONTRIBUTING.md#checks).
+
+| Former module | Current module |
+| --- | --- |
+| `scripts.ci_checks` | `scripts.ci.checks` |
+| `scripts.compare_contracts` | `scripts.verification.contracts` |
+| `scripts.verification` | `scripts.verification.run` |
+| `scripts.compare_performance` | `scripts.performance.compare` |
+| `scripts.release_artifacts` | `scripts.release.artifacts` |
+| `scripts.check_wasm` | `scripts.wasm.check` |
+| `scripts.wasm_package` | `scripts.wasm.package` |
+| `scripts.build_playground` | `scripts.wasm.build_playground` |
+| `scripts.serve_playground` | `scripts.wasm.serve_playground` |
 
 ### Compatibility and dependency maintenance
 
@@ -44,7 +59,7 @@ and golden outputs from 0.9.0 remain valid.
   browsers, module workers and Node.js 22.12 or newer, with the same three
   policies, diagnostics and original UTF-8 ranges as the Rust core. It is
   released with the same version as the crate and the Python package. See the
-  [WASM binding guide](bindings/wasm/README.md).
+  [WASM binding guide](https://github.com/erdemtuna/normalizer-tr/blob/main/bindings/wasm/README.md).
 - A browser playground at <https://erdemtuna.dev/normalizer-tr/> runs the same
   engine locally in a module worker and compares all three policies.
 
@@ -460,12 +475,12 @@ audio quality.
 
 ## 0.5.0 - 2026-10-09
 
-- Remove repeated numeric-prefix scans from comma-boundary detection and literal
+- Remove repeated numeric-prefix scans from [comma-boundary detection](https://github.com/erdemtuna/normalizer-tr/pull/2#discussion_r4227273249) and literal
   fallback. Retain valid later numeric readings and cooperative control checks.
-- Keep attached duplicate currency markers in one invalid prefixed amount rather
+- Keep [duplicate currency markers](https://github.com/erdemtuna/normalizer-tr/pull/2#discussion_r4227273255) in one invalid prefixed amount rather
   than accepting separate money fragments.
-- Evaluate safely separated semicolon members independently and validate complete
-  tight comma groups before primary abbreviation/name admission. Keep ordinary
+- Evaluate [semicolon members](https://github.com/erdemtuna/normalizer-tr/pull/2#discussion_r4227273258) independently and validate complete
+  [tight comma groups](https://github.com/erdemtuna/normalizer-tr/pull/2#discussion_r4228033170) before primary abbreviation/name admission. Keep ordinary
   spaced prose and genuine protected-source diagnostics unchanged.
 - Add 65 reviewed uppercase initialisms (80 approved abbreviation spellings in
   total, including existing aliases) with typed pronunciation tails. `SGK`
@@ -502,9 +517,11 @@ audio quality.
   tests/measurements/verification cover every catalog input. Keep these
   measurements separate from the original frozen benchmark corpora and aggregates.
 
-The previously reviewed ownership, list-admission and numeric-scanning gaps are
-covered by [review regression tests](docs/normalization.md#reviewed-boundary-regressions-050),
-not treated as supported syntax or relaxed contracts.
+The [full-PR review](https://github.com/erdemtuna/normalizer-tr/pull/2#pullrequestreview-5466509996)
+and [pronunciation review](https://github.com/erdemtuna/normalizer-tr/pull/2#pullrequestreview-5467492566)
+of [`76eb8b4`](https://github.com/erdemtuna/normalizer-tr/commit/76eb8b454cb3b8079df8df94270f76497963fd71)
+identified the scanning and ownership bugs above. The fixes restore the intended
+contract; [regression tests](tests/review_regressions.rs) cover all three policies.
 
 ### Migration
 

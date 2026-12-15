@@ -32,7 +32,8 @@ removes the separately installed binding, so reinstall it after syncing.
 
 Core/binding development needs no Torch, model files or credentials.
 
-For the browser and Node.js binding, see [WASM development](bindings/wasm/README.md).
+For the browser and Node.js binding, see
+[WASM development](https://github.com/erdemtuna/normalizer-tr/blob/main/bindings/wasm/README.md).
 Its hand-written JavaScript, TypeScript and CSS use the pinned Biome and
 TypeScript versions from the root `package.json`; run `npm ci` once, then
 `npm run lint` (or `npm run format` to apply fixes).
@@ -43,27 +44,18 @@ The binding crate remains private; npm packages are released separately.
 | Module | Responsibility |
 |---|---|
 | `src/api` | Public contract behind crate-root re-exports |
-| `src/classify` | Fixed reader priority, validation and whole-span claims; `scan` separates tokenization/indexing, punctuation and signals |
-| `src/classify/readers/mod.rs`, `src/classify/readers/hints.rs`, `src/classify/readers/division.rs` | Ordered dispatch, explicit hints and compact division; only the immediately following accepted digits hint can release a blocked division |
-| `src/classify/readers/identifiers.rs`, `src/classify/readers/identifiers/telephone.rs` | IBAN-first identifier coordination and bounded telephone intent/source ownership, separate from strict domain validation |
-| `src/classify/readers/quantities.rs` | Range and quantity precedence, grouping and continuation boundaries. Ordinary readings and product operands share `Quantity::parse_prefixed` in the domain. |
-| `src/classify/scan/compounds.rs` | Atomic numeric parenthesis source pieces and lazy external-wrapper certification; common token construction/indexing remains in `scan/mod.rs` |
-| `src/classify/scan/quotes.rs`, `src/classify/scan/standalone.rs` | Shared quote index with separate legacy pairs, membership union and certified transparency, followed by generic raw-atom checks |
+| `src/classify/scan` | Tokenization, punctuation, quote framing and lookahead indexes |
+| `src/classify/readers` | Ordered dispatch, explicit hints, precedence and whole-expression claims |
+| `src/classify/addresses` | Address context, vocabulary, field validation and atomic emission |
 | `src/domain` | Validated numeric, quantity, temporal, electronic and identifier values |
-| `src/domain/quantities.rs`, `src/domain/quantities/percentage.rs`, `src/domain/quantities/range.rs` | Quantity parsing/source-target realization, percentage grammar, and numeric ranges with an optional unit or original noun spelling. Telephone and range readers share `lexicon::range_noun`, not their full label rules. |
+| `src/domain/quantities.rs` and `src/domain/quantities/` | Quantity parsing and realization, percentage grammar and numeric ranges |
+| `src/domain/composite.rs`, `src/domain/address.rs` | Typed, nonrecursive constituents and address meanings |
 | `src/domain/lexicon` | Approved abbreviation/name catalogs and shared compile-time lookup indexes; typed spoken tails remain in the domain |
 | `src/notation` | Shared written-form helpers, explicit character names and noncertifying source surfaces |
 | `src/interpretation.rs` | Neutral findings retaining their family, original issue and prevalidated alternatives |
 | `src/resolution` | Static policy selection; `fallback` renders alternatives, ordered literals and code-point strategies with bounded emission |
-| `src/numerals.rs`, `src/morphology.rs`, `src/verbalize.rs` | Exact rendering and spoken-tail metadata |
-| `src/morphology/nominal.rs` | Private bounded name inflection, current-stem transitions and borrowed suffix matching |
-| `src/morphology/nominal/tests.rs` | Nominal unit goldens, state transitions, invalid tails and finite-form consistency |
-| `src/morphology/tails.rs` | Shared bounded numeric/quantity/date tail descriptor and grammar limits |
-| `src/morphology/tails/analysis.rs`, `src/morphology/tails/realization.rs` | Finite suffix admission/selection and borrowed target realization, sharing terminal transitions |
-| `src/domain/composite.rs`, `src/domain/address.rs`, `src/classify/readers/products.rs` | Typed, nonrecursive constituents, address meanings and atomic flat multiplication recognition. Verbatim pieces retain ranges, not copied text; `verbalize` renders operators and address parts. |
-| `src/classify/addresses.rs` | Frame-local address context, cross-field guards and collection orchestration |
-| `src/classify/addresses/lexicon.rs`, `src/classify/addresses/fields.rs`, `src/classify/addresses/emission.rs` | Reviewed address vocabulary, structural field parsing/validation, and atomic constituent emission |
-| `src/classify/addresses/scan.rs`, `src/classify/addresses/tests.rs` | Address-local source scanning and isolated ownership regressions |
+| `src/morphology` | Name inflection (`nominal`) and bounded numeric, quantity and date suffixes (`tails`) |
+| `src/numerals.rs`, `src/verbalize.rs` | Exact rendering, including operators and address parts |
 | `src/source_map.rs` | NFC recognition mapped to original UTF-8/grapheme coordinates |
 | `src/resources.rs` | Immutable patterns validated and cached once, not input/result memoization |
 | `src/pipeline.rs` | Source composition and work limits; `ResultBuilder` accounts for segments, diagnostics and adjacency padding, then aggregates Reject after engineering checks |
@@ -72,8 +64,23 @@ Classification/domain code does not depend on the renderer. Source date/time
 surfaces do not relax validated domain constructors. Borrowed literal parts
 share exact numeric and approved-label helpers; the fallback emitter checks
 controls and capacity during traversal. `src/classify/symbols.rs` supplements
-only unclaimed graphemes in Fallback. Python calls this engine without duplicating
-language rules.
+only unclaimed graphemes in Fallback. Python and WASM expose this engine without
+duplicating language rules.
+
+### Reader and domain boundaries
+
+- Process IBANs before telephone candidates. Keep telephone intent and source
+  ownership separate from strict value validation. Telephone and range readers
+  share `lexicon::range_noun`, not their full label rules.
+- Only an immediately following **accepted** Digits hint can release a blocked
+  compact division. A hint request alone does not establish a boundary.
+- Ordinary quantities and product operands share `Quantity::parse_prefixed`.
+  Validate a flat product before emitting any operand. Store ranges rather than
+  copied text for verbatim constituents.
+- Keep numeric parentheses atomic in `scan/compounds.rs`; certify external
+  wrappers lazily. Token construction and indexing belong in `scan/mod.rs`.
+- Match name suffixes against the current stem. Keep numeric suffix analysis
+  and realization on shared terminal transitions; borrow the matched text.
 
 `src/domain/lexicon/abbreviations.rs` is the abbreviation catalog entry point.
 It owns default and alternate Lexemes with typed source/target tails. The parent
@@ -213,40 +220,21 @@ library. Run its CLI modules from the repository root with
 probes/consumers in `scripts/rust/`. `scripts/verify.ps1` remains the full local
 verification entry point.
 
-The flat development commands have been removed. Update local automation using
-the following module names after `python -m`; arguments are unchanged. Tests
-mirror the five packages under `scripts/tests/`. Run one area with, for example,
-`python -m unittest discover -s scripts/tests/release -t .`.
+Tests mirror the tooling packages. Run one area with, for example,
+`python -m unittest discover -s scripts/tests/release -t .`. For older
+automation, see the [module migration table](CHANGELOG.md#python-typing-and-development-tooling).
 
-| Former module | Current module |
-| --- | --- |
-| `scripts.ci_checks` | `scripts.ci.checks` |
-| `scripts.compare_contracts` | `scripts.verification.contracts` |
-| `scripts.verification` | `scripts.verification.run` |
-| `scripts.compare_performance` | `scripts.performance.compare` |
-| `scripts.release_artifacts` | `scripts.release.artifacts` |
-| `scripts.check_wasm` | `scripts.wasm.check` |
-| `scripts.wasm_package` | `scripts.wasm.package` |
-| `scripts.build_playground` | `scripts.wasm.build_playground` |
-| `scripts.serve_playground` | `scripts.wasm.serve_playground` |
-
-Native and installed-Python performance artifacts use the strict version-two
-formats described in [performance](PERFORMANCE.md#run-a-comparison). Regenerate both
-old formats rather than repairing reports. `scripts/performance/report.py`
-re-exports the [report validators](PERFORMANCE.md#run-a-comparison).
-`scripts/performance/compare.py` orchestrates
-builds and serial runs; `scripts/performance/comparison.py` compares admitted
-evidence, and `scripts/performance/summary.py` renders Markdown without invoking
-builds or samplers. Native workload registration/evidence lives
+For native and installed-Python reports, follow the
+[comparison procedure](PERFORMANCE.md#run-a-comparison). In `scripts/performance/`,
+`compare.py` orchestrates builds and serial runs, `comparison.py` compares
+validated evidence, and `summary.py` renders Markdown without invoking builds
+or samplers. Native workload registration lives
 in `benches/latency.rs` and `benches/latency/support.rs`. Disjoint workload
 modules expose ordinary private `cases()`/`check()` functions; the ordered
 `workload_inventory.json` declares coverage metadata, not duplicated goldens.
 Keep preparation, independent checks and serialization outside call timers.
-Run installed-Python sampling as `python -m benches.python_latency` from the
-repository root, after rebuilding/reinstalling and testing that exact wheel
-with the same designated interpreter. Actual timings require an uncontended
-measurement slot; compile-only benchmark checks and untimed instrumentation
-tests do not establish performance gains.
+Follow the [installed-wheel procedure](PERFORMANCE.md#python-and-measurement-limits)
+before sampling. Compile-only checks and untimed tests do not establish gains.
 
 `tests/reader_interactions.rs` generates combinations around the reviewed
 clock/range, arithmetic/address and electronic-boundary failures. It uses the
@@ -315,6 +303,19 @@ versions, not only the auditing runner's) are audited on dependency/workflow PRs
 failures are failures, not clean audits. Core/binding consumers still require
 no Python runtime dependency. There is no automatic dependency merge.
 
+### WASM tooling and Pages
+
+Update the `wasm-bindgen` crate pin, `Cargo.lock`, and the CLI version and
+archive checksum in [the install action](https://github.com/erdemtuna/normalizer-tr/blob/main/.github/actions/install-wasm-bindgen/action.yml)
+together. Match the local CLI command in the
+[WASM checks](https://github.com/erdemtuna/normalizer-tr/blob/main/bindings/wasm/README.md#verify-locally)
+to that version.
+
+The [Pages workflow](https://github.com/erdemtuna/normalizer-tr/blob/main/.github/workflows/pages.yml)
+publishes the [playground](https://github.com/erdemtuna/normalizer-tr/blob/main/bindings/wasm/README.md#playground)
+from `main`. For initial setup, choose **Settings → Pages → Build and
+deployment → Source → GitHub Actions**.
+
 ## CI scope
 
 Pushes to `main` and manual runs execute every CI job. A PR skips a job only
@@ -362,10 +363,12 @@ versions consistently and finalize that entry without rewriting past releases.
 Mark preparation-only entries clearly, then finalize release wording before
 tagging. Versioned source and build artifacts do not imply registry availability;
 confirm each registry's publication independently.
-Platform requirements are in the [Python guide](bindings/python/README.md#install).
+Platform requirements are in the
+[Python guide](https://github.com/erdemtuna/normalizer-tr/blob/main/bindings/python/README.md#install).
 
-[release.yml](.github/workflows/release.yml) is manually dispatched. Its default
-is build/test only: 16 wheels, a tested source distribution, the core archive and
+[release.yml](https://github.com/erdemtuna/normalizer-tr/blob/main/.github/workflows/release.yml)
+is manually dispatched. Its default is build/test only: 16 wheels,
+a tested source distribution, the core archive and
 an exact checksum manifest. No PR or ordinary push publishes packages.
 
 For verification-only recovery, set `verify_run` to the numeric run ID that
@@ -421,8 +424,8 @@ published release.
 
 ### npm (WASM)
 
-The [npm release workflow](.github/workflows/release-npm.yml) is manual and
-build-only by default. It packages the same version as the root Cargo manifest
+The [npm release workflow](https://github.com/erdemtuna/normalizer-tr/blob/main/.github/workflows/release-npm.yml)
+is manual and build-only by default. It packages the same version as the root Cargo manifest
 and Python build; do not edit an independent npm version. It tests and retains
 the `.tgz`, with a manifest on release tags. Branch builds cannot publish or
 attest. Tagged runs require the matching stable `v<version>` tag, source in

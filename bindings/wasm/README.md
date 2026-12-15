@@ -57,8 +57,7 @@ node .\bindings\wasm\tests\playground-smoke.mjs .\target\playground "<Chrome pat
 
 Pass an optional third argument for the screenshot directory.
 
-The Pages workflow publishes from `main`. If Pages is not configured, set
-**Settings → Pages → Build and deployment → Source** to **GitHub Actions**.
+For deployment, see [Pages setup](../../CONTRIBUTING.md#wasm-tooling-and-pages).
 The page's meta CSP covers the document; on a host that supports custom
 headers, also send the CSP on the worker response to enforce it in the worker.
 
@@ -81,27 +80,32 @@ python -m scripts.wasm.check
   fixture asset requests, and confirm CSP blocks a fetch to a second origin.
 - **CLI:** Use `--wasm-bindgen <path>` to select an existing binary.
 
-<details>
-<summary>Build an installable npm tarball</summary>
-
-```powershell
-python -m scripts.wasm.package pack
-```
-
-The result is `target/wasm-npm/normalizer-tr-<version>.tgz`. Install it into a
-test project with `npm install <path-to-tarball>` or unpack it for static
-hosting. Use a fresh `--output` directory for another build.
-When updating wasm-bindgen, update the crate pin, lockfile, and the CLI version
-and archive checksum in `.github/actions/install-wasm-bindgen/action.yml`
-together.
-
-</details>
-
 The browser needs module workers and `String.prototype.isWellFormed`; CI tests
 only Chromium.
 
 For a strict CSP, allow `script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'`.
 WASM will not load without `'wasm-unsafe-eval'` under that policy.
+
+### Test the installed npm package
+
+The default check tests a temporary bundle. `--npm-output` also packs and
+installs the tarball in a clean consumer project, then compares the installed
+entry point with the bundle on every policy fixture:
+
+```powershell
+python -m scripts.wasm.check --npm-output target/wasm-npm
+```
+
+For packaging alone, use `python -m scripts.wasm.package pack` instead.
+Both examples produce `target/wasm-npm/normalizer-tr-<version>.tgz`, which you
+can unpack for static hosting. Use a fresh `--npm-output` or `pack --output`
+directory for another build; neither command overwrites an archive.
+
+To test an existing archive without rebuilding, run `npm install <path-to-tarball>`
+in a clean project, copy [node-smoke.cjs](tests/npm/node-smoke.cjs) into that
+project and run `node node-smoke.cjs` there to check exports and WASM loading.
+
+For `wasm-bindgen` updates, see [WASM tooling](../../CONTRIBUTING.md#wasm-tooling-and-pages).
 
 ### Lint and type-check the JavaScript
 
