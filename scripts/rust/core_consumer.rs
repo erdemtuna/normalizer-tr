@@ -5,6 +5,61 @@ mod tests {
         AmbiguityPolicy, Hint, HintKind, NORMALIZER_ID, NormalizeOptions, Normalizer, SourceRange,
     };
     #[test]
+    fn normalized_text_transfers_its_buffer_without_losing_partial_output() {
+        let n = Normalizer::new().unwrap();
+        for policy in [
+            AmbiguityPolicy::Preserve,
+            AmbiguityPolicy::Reject,
+            AmbiguityPolicy::Fallback,
+        ] {
+            let result = n
+                .normalize(
+                    "25 TL",
+                    &NormalizeOptions {
+                        ambiguity_policy: policy,
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            assert!(result.complete());
+            assert!(result.issues().is_empty());
+            assert!(result.fallbacks().is_empty());
+            let buffer = result.normalized_text().as_ptr();
+            let text: String = result.into_normalized_text();
+            assert_eq!(text, "yirmi beş Türk lirası");
+            assert_eq!(text.as_ptr(), buffer);
+        }
+
+        for policy in [AmbiguityPolicy::Preserve, AmbiguityPolicy::Fallback] {
+            let result = n
+                .normalize(
+                    "AB12 25 TL",
+                    &NormalizeOptions {
+                        ambiguity_policy: policy,
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            let expected = if policy == AmbiguityPolicy::Preserve {
+                assert!(!result.complete());
+                assert_eq!(result.issues().len(), 1);
+                assert_eq!(result.issues()[0].range(), SourceRange::new(0, 4));
+                assert!(result.fallbacks().is_empty());
+                "AB12 yirmi beş Türk lirası"
+            } else {
+                assert!(result.complete());
+                assert!(result.issues().is_empty());
+                assert_eq!(result.fallbacks().len(), 1);
+                assert_eq!(result.fallbacks()[0].range(), SourceRange::new(0, 4));
+                "a be bir iki yirmi beş Türk lirası"
+            };
+            let buffer = result.normalized_text().as_ptr();
+            let text = result.into_normalized_text();
+            assert_eq!(text, expected);
+            assert_eq!(text.as_ptr(), buffer);
+        }
+    }
+    #[test]
     fn actual_readings_and_identity() {
         let n = Normalizer::new().unwrap();
         assert_eq!(n.normalizer_id(), NORMALIZER_ID);

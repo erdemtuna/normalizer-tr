@@ -33,6 +33,13 @@ Platform requirements are in the [README](README.md) and
   independent deadline. Python uses this instead of tracking active calls in a
   separate registry.
 
+### Rust result ownership
+
+- Add `NormalizeResult::into_normalized_text()` to take the emitted `String`
+  without copying its buffer. The method consumes the result and discards its
+  segments, diagnostics and other metadata; existing borrowed accessors and
+  serialized fields are unchanged.
+
 ### Python typing and development tooling
 
 - Include the existing `HintKind` literal alias in `normalizer_tr.__all__`;
