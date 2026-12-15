@@ -14,8 +14,8 @@
   and [test expectations](CONTRIBUTING.md#change-rules-and-tests).
 - Verifying a change: [setup](CONTRIBUTING.md#set-up), [checks](CONTRIBUTING.md#checks)
   and [CI scope](CONTRIBUTING.md#ci-scope). Check which jobs actually ran.
-- Checking distribution behavior: test the installed [Python wheel](bindings/python/README.md#development-and-verification)
-  or [npm tarball](bindings/wasm/README.md#verify-locally), not just the source tree.
+- Checking distribution behavior: test the installed [Python wheel](PERFORMANCE.md#python-and-measurement-limits)
+  or [npm tarball](bindings/wasm/README.md#test-the-installed-npm-package), not just the source tree.
 - Optimizing: read the [comparison procedure](PERFORMANCE.md#run-a-comparison)
   and [previous experiments](PERFORMANCE.md#historical-investigations).
 - Changing compatibility or publishing: see [migration notes](CHANGELOG.md)

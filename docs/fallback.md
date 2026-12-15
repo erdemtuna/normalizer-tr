@@ -12,7 +12,6 @@ The policy prefers clear source formats, then literal letters/digits/symbols,
 then conventional Unicode `U+...` identifiers spoken character by character.
 It does not repair logical errors, strip controls, invent abbreviation meanings,
 reinterpret bare Roman letters or infer mathematics/ordinals from punctuation.
-Unknown symbols in otherwise-verbatim text are covered too.
 
 Successful fallback returns `complete=true`, no unresolved `issues`, and
 separate immutable `fallbacks` diagnostics with original UTF-8 ranges. The
@@ -46,10 +45,12 @@ has [primary intent](normalization.md#dates-clocks-and-abbreviations).
 
 ## Source boundaries
 
-Fallback uses the same expression boundaries as Preserve and Reject. A failed
-compound retains its full source range and original failure category, even if
-some parts are readable. Multiple output segments do not let a hint cut a
-validated expression. A failed [multiplication chain](normalization.md#multiplication)
+Fallback preserves the boundaries of primary claims, including failed compounds
+with their original failure categories. It can also claim symbols in otherwise
+verbatim text: only Fallback reports the emoji in `hello🙂world` at `[5,9)`.
+
+A hint cannot cut a validated expression, even if it produces several
+segments. A failed [multiplication chain](normalization.md#multiplication)
 stays whole; [address fields](normalization.md#address-fields) are independent,
 so a valid neighboring field can still normalize.
 
