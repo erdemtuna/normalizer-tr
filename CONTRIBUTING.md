@@ -46,10 +46,11 @@ The binding crate remains private; npm packages are released separately.
 | `src/classify` | Fixed reader priority, validation and whole-span claims; `scan` separates tokenization/indexing, punctuation and signals |
 | `src/classify/readers/mod.rs`, `src/classify/readers/hints.rs`, `src/classify/readers/division.rs` | Ordered dispatch, explicit hints and compact division; only the immediately following accepted digits hint can release a blocked division |
 | `src/classify/readers/identifiers.rs`, `src/classify/readers/identifiers/telephone.rs` | IBAN-first identifier coordination and bounded telephone intent/source ownership, separate from strict domain validation |
+| `src/classify/readers/quantities.rs` | Range and quantity precedence, grouping and continuation boundaries. Ordinary readings and product operands share `Quantity::parse_prefixed` in the domain. |
 | `src/classify/scan/compounds.rs` | Atomic numeric parenthesis source pieces and lazy external-wrapper certification; common token construction/indexing remains in `scan/mod.rs` |
 | `src/classify/scan/quotes.rs`, `src/classify/scan/standalone.rs` | Shared quote index with separate legacy pairs, membership union and certified transparency, followed by generic raw-atom checks |
 | `src/domain` | Validated numeric, quantity, temporal, electronic and identifier values |
-| `src/domain/quantities.rs`, `src/domain/quantities/percentage.rs`, `src/domain/quantities/range.rs` | Quantity parsing/source-target realization, percentage grammar, and contextual numeric ranges behind stable private re-exports |
+| `src/domain/quantities.rs`, `src/domain/quantities/percentage.rs`, `src/domain/quantities/range.rs` | Quantity parsing/source-target realization, percentage grammar, and numeric ranges with an optional unit or original noun spelling. Telephone and range readers share `lexicon::range_noun`, not their full label rules. |
 | `src/domain/lexicon` | Approved abbreviation/name catalogs and shared compile-time lookup indexes; typed spoken tails remain in the domain |
 | `src/notation` | Shared written-form helpers, explicit character names and noncertifying source surfaces |
 | `src/interpretation.rs` | Neutral findings retaining their family, original issue and prevalidated alternatives |
