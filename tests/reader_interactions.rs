@@ -2,7 +2,8 @@
 use std::sync::OnceLock;
 
 use normalizer_tr::{
-    AmbiguityPolicy, NormalizeError, NormalizeOptions, NormalizeResult, Normalizer, SourceRange,
+    AmbiguityPolicy, NormalizeError, NormalizeOptions, NormalizeResult, Normalizer, SegmentKind,
+    SourceRange,
 };
 use proptest::prelude::*;
 use unicode_segmentation::UnicodeSegmentation;
@@ -44,6 +45,58 @@ fn partition(source: &str, result: &NormalizeResult) {
 fn owner(result: &NormalizeResult, expected: SourceRange) {
     assert_eq!(result.issues().len(), 1);
     assert_eq!(result.issues()[0].range(), expected);
+}
+
+#[test]
+fn contextual_ranges_and_prefixed_money_keep_their_original_span() {
+    let prefix = "o\u{308}n ";
+    for (body, expected, kind, rule) in [
+        (
+            "3-5 KİŞİ",
+            "üç ila beş KİŞİ",
+            SegmentKind::Range,
+            "range.context",
+        ),
+        (
+            "3 – 5 kg",
+            "üç ila beş kilogram",
+            SegmentKind::Range,
+            "range.context",
+        ),
+        ("₺ 100", "yüz Türk lirası", SegmentKind::Money, "quantity"),
+        ("$ 25’a", "yirmi beş dolara", SegmentKind::Money, "quantity"),
+    ] {
+        let source = format!("{prefix}{body}");
+        for ambiguity_policy in [
+            AmbiguityPolicy::Preserve,
+            AmbiguityPolicy::Reject,
+            AmbiguityPolicy::Fallback,
+        ] {
+            let result = normalizer()
+                .normalize(
+                    &source,
+                    &NormalizeOptions {
+                        ambiguity_policy,
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            partition(&source, &result);
+            assert_eq!(result.normalized_text(), format!("{prefix}{expected}"));
+            assert!(
+                result.complete() && result.issues().is_empty() && result.fallbacks().is_empty()
+            );
+            let segment = result.segments().last().unwrap();
+            assert_eq!(
+                segment.range(),
+                SourceRange::new(prefix.len(), source.len()),
+                "{body}"
+            );
+            assert_eq!(segment.kind(), kind);
+            assert_eq!(segment.rule_id(), rule);
+            assert_eq!(segment.text(), expected);
+        }
+    }
 }
 
 proptest! {

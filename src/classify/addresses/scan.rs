@@ -103,6 +103,26 @@ fn append_token(
     Ok(())
 }
 
+fn trim_trailing_punctuation(
+    text: &str,
+    range: &mut SourceRange,
+    protected: bool,
+    control: &WorkControl,
+) -> Result<bool, NormalizeError> {
+    let mut terminal_boundary = false;
+    for (offset, ch) in text[range.start..range.end].char_indices().rev() {
+        control.check()?;
+        match ch {
+            ';' | '!' | '?' => terminal_boundary = true,
+            ',' | ')' | ']' | '}' | '"' | '”' => {}
+            '»' if !protected => {}
+            _ => break,
+        }
+        range.end = range.start + offset;
+    }
+    Ok(terminal_boundary)
+}
+
 fn chunk(
     text: &str,
     range: SourceRange,
@@ -111,61 +131,22 @@ fn chunk(
     control: &WorkControl,
 ) -> Result<(), NormalizeError> {
     let raw = &text[range.start..range.end];
-    if protected(raw, control)? {
-        let mut end = range.end;
-        for (offset, ch) in raw.char_indices().rev() {
-            control.check()?;
-            if !matches!(ch, ',' | ';' | '!' | '?' | ')' | ']' | '}' | '"' | '”') {
-                break;
-            }
-            end = range.start + offset;
-        }
-        let terminal_boundary = raw[end - range.start..].contains([';', '!', '?']);
-        append_token(
-            text,
-            SourceRange::new(range.start, end),
-            true,
-            before,
-            tokens,
-            control,
-        )?;
-        if terminal_boundary {
-            *before = true;
-        }
-        return Ok(());
-    }
+    let protected = protected(raw, control)?;
     // The shared scanner keeps compact identifier punctuation in one token.
     // Do not produce a second field whose start would be inside that token.
-    if crate::classify::scan::identifier(raw) {
-        let mut start = range.start;
-        let mut end = range.end;
-        for (offset, ch) in raw.char_indices() {
-            control.check()?;
-            if !matches!(ch, '(' | '[' | '{' | '"' | '“' | '«' | ',') {
-                break;
+    if protected || crate::classify::scan::identifier(raw) {
+        let mut trimmed = range;
+        if !protected {
+            for (offset, ch) in raw.char_indices() {
+                control.check()?;
+                if !matches!(ch, '(' | '[' | '{' | '"' | '“' | '«' | ',') {
+                    break;
+                }
+                trimmed.start = range.start + offset + ch.len_utf8();
             }
-            start = range.start + offset + ch.len_utf8();
         }
-        let mut terminal_boundary = false;
-        for (offset, ch) in text[start..end].char_indices().rev() {
-            control.check()?;
-            if !matches!(
-                ch,
-                ',' | ';' | '!' | '?' | ')' | ']' | '}' | '"' | '”' | '»'
-            ) {
-                break;
-            }
-            terminal_boundary |= matches!(ch, ';' | '!' | '?');
-            end = start + offset;
-        }
-        append_token(
-            text,
-            SourceRange::new(start, end),
-            false,
-            before,
-            tokens,
-            control,
-        )?;
+        let terminal_boundary = trim_trailing_punctuation(text, &mut trimmed, protected, control)?;
+        append_token(text, trimmed, protected, before, tokens, control)?;
         *before |= terminal_boundary;
         return Ok(());
     }

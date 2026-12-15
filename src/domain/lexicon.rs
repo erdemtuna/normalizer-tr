@@ -293,6 +293,10 @@ pub(crate) const QUANTITY_CUES: &[&str] = &[
     "taksiti",
 ];
 
+pub(crate) fn range_noun(text: &str) -> bool {
+    matches!(lookup_key(text).as_str(), "kişi" | "adet" | "gün" | "yaş")
+}
+
 pub(crate) fn unit(symbol: &str) -> Option<Lexeme> {
     UNITS
         .iter()
