@@ -23,12 +23,45 @@ impl WorkControl {
             ..Self::default()
         }
     }
+    /// Share this control's cancellation signal with a replacement deadline.
+    ///
+    /// Cancelling either control cancels both. Their deadlines are independent:
+    /// `None` removes the deadline from the returned control only. An existing
+    /// cancellation is preserved.
+    #[must_use]
+    pub fn with_deadline(&self, deadline: Option<Instant>) -> Self {
+        Self {
+            cancelled: Arc::clone(&self.cancelled),
+            deadline,
+        }
+    }
     /// Cancel this control and all its clones.
     pub fn cancel(&self) {
         self.cancelled.store(true, Ordering::Relaxed);
     }
+    /// Whether this control's shared signal has been explicitly cancelled.
+    ///
+    /// This is a snapshot, not a guarantee that future work can proceed. It does
+    /// not report deadline expiry or synchronize access to other data. Cooperative
+    /// checks still apply; an expired deadline can produce
+    /// [`NormalizeError::Cancelled`] even when this returns `false`.
+    ///
+    /// ```
+    /// use normalizer_tr::WorkControl;
+    ///
+    /// let control = WorkControl::default();
+    /// let shared = control.clone();
+    /// assert!(!control.is_cancelled());
+    /// shared.cancel();
+    /// assert!(control.is_cancelled());
+    /// ```
+    #[must_use]
+    #[inline]
+    pub fn is_cancelled(&self) -> bool {
+        self.cancelled.load(Ordering::Relaxed)
+    }
     pub(crate) fn check(&self) -> Result<(), NormalizeError> {
-        if self.cancelled.load(Ordering::Relaxed)
+        if self.is_cancelled()
             || self
                 .deadline
                 .is_some_and(|deadline| Instant::now() >= deadline)

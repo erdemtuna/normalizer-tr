@@ -140,8 +140,11 @@ normalized result.
 `str(error)` is human-readable, not a stable contract, and may change in any
 release. Match on `code` and `limit_kind` instead of parsing the message.
 
-`CancellationToken.cancel()` signals associated ongoing and later calls. Native
-work executes pure Rust detached from the interpreter after copying/validating
+`CancellationToken.cancel()` signals associated ongoing and later calls.
+`token.is_cancelled()` returns a read-only snapshot of that explicit signal, shared
+across threads; it does not replace cooperative checks. Deadline expiry can raise
+`code="cancelled"` while the token still reports `False`.
+Native work executes pure Rust detached from the interpreter after copying/validating
 arguments; records marshal afterward.
 
 Deadlines and cancellation are cooperative, not hard call-duration limits.
