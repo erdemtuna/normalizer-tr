@@ -1,7 +1,7 @@
 {
   // Type-checks the hand-written browser binding JavaScript against its public declarations.
-  // Run after `python -m scripts.check_wasm --bundle-output target/wasm-bundle` and
-  // `python -m scripts.build_playground`: rootDirs resolves the generated wasm-bindgen
+  // Run after `python -m scripts.wasm.check --bundle-output target/wasm-bundle` and
+  // `python -m scripts.wasm.build_playground`: rootDirs resolves the generated wasm-bindgen
   // declarations and playground examples from that build output.
   "compilerOptions": {
     "allowJs": true,

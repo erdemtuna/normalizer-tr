@@ -190,7 +190,7 @@ cargo doc --locked --no-deps --all-features
 .\.venv\Scripts\python.exe -m mypy
 .\.venv\Scripts\python.exe -m mypy.stubtest normalizer_tr._native
 .\.venv\Scripts\python.exe -m unittest discover -s scripts\tests -t .
-.\.venv\Scripts\python.exe -m scripts.ci_checks pins
+.\.venv\Scripts\python.exe -m scripts.ci.checks pins
 ```
 
 Rebuild/reinstall the binding after native/facade changes before running its
@@ -207,18 +207,35 @@ and build the head without borrowing its lockfile.
 
 `scripts` is a stdlib-only development package, not part of the installed
 library. Run its CLI modules from the repository root with
-`python -m scripts.<tool>`. Shared paths/report IO and fixture loading live in
+`python -m scripts.<area>.<tool>`. Shared paths/report IO and fixture loading live in
 `scripts/common.py`; tooling tests live in `scripts/tests/`, and standalone Rust
 probes/consumers in `scripts/rust/`. `scripts/verify.ps1` remains the full local
 verification entry point.
 
+The flat development commands have been removed. Update local automation using
+the following module names after `python -m`; arguments are unchanged. Tests
+mirror the five packages under `scripts/tests/`. Run one area with, for example,
+`python -m unittest discover -s scripts/tests/release -t .`.
+
+| Former module | Current module |
+| --- | --- |
+| `scripts.ci_checks` | `scripts.ci.checks` |
+| `scripts.compare_contracts` | `scripts.verification.contracts` |
+| `scripts.verification` | `scripts.verification.run` |
+| `scripts.compare_performance` | `scripts.performance.compare` |
+| `scripts.release_artifacts` | `scripts.release.artifacts` |
+| `scripts.check_wasm` | `scripts.wasm.check` |
+| `scripts.wasm_package` | `scripts.wasm.package` |
+| `scripts.build_playground` | `scripts.wasm.build_playground` |
+| `scripts.serve_playground` | `scripts.wasm.serve_playground` |
+
 Native and installed-Python performance artifacts use the strict version-two
 formats described in [performance](PERFORMANCE.md#run-a-comparison). Regenerate both
-old formats rather than repairing reports. `scripts/performance_report.py`
+old formats rather than repairing reports. `scripts/performance/report.py`
 re-exports the [report validators](PERFORMANCE.md#run-a-comparison).
-`scripts/compare_performance.py` orchestrates
-builds and serial runs; `scripts/performance_comparison.py` compares admitted
-evidence, and `scripts/performance_summary.py` renders Markdown without invoking
+`scripts/performance/compare.py` orchestrates
+builds and serial runs; `scripts/performance/comparison.py` compares admitted
+evidence, and `scripts/performance/summary.py` renders Markdown without invoking
 builds or samplers. Native workload registration/evidence lives
 in `benches/latency.rs` and `benches/latency/support.rs`. Disjoint workload
 modules expose ordinary private `cases()`/`check()` functions; the ordered
@@ -257,7 +274,7 @@ version and records hashes. After editing a pin, relock and check:
 ```powershell
 uv lock
 uv sync --locked
-.\.venv\Scripts\python.exe -m scripts.ci_checks pins
+.\.venv\Scripts\python.exe -m scripts.ci.checks pins
 ```
 
 Do not hand-edit `uv.lock` or upgrade unrelated packages incidentally (`uv lock`
@@ -273,7 +290,7 @@ and widen the ceiling before Dependabot moves to a new minor, or Dependabot repo
 
 Workflows and `scripts/verify.ps1` consume these pins rather than maintain their
 own versions. The isolated-build maturin pin in `bindings/python/pyproject.toml`
-must still match; `python -m scripts.ci_checks pins` checks that invariant and
+must still match; `python -m scripts.ci.checks pins` checks that invariant and
 rejects duplicated installer, action or uv version pins and retired lock files.
 Dependabot's uv updater does not edit that build manifest, so its separate maturin
 PR fails `pins` until the same PR updates `bindings/python/pyproject.toml`; this
@@ -301,7 +318,7 @@ no Python runtime dependency. There is no automatic dependency merge.
 
 Pushes to `main` and manual runs execute every CI job. A PR skips a job only
 when every path changed since the PR base matches a narrow scope in
-`scripts/ci_checks.py` that excludes that job: presentation files (`assets/`,
+`scripts/ci/scope.py` that excludes that job: presentation files (`assets/`,
 `SECURITY.md`, issue and PR templates) run no job, browser playground and test
 files and the root JavaScript tooling configuration run only the browser job,
 and Python development environment changes (root `pyproject.toml`, `uv.lock`) run
@@ -311,7 +328,7 @@ successful scope job deselected it. Performance evidence instead considers the
 latest push.
 
 Add a scope only after confirming that no other job reads its paths, and test
-it in `scripts/tests/test_ci_checks.py`. CodeQL runs on main, weekly and on PRs
+it in `scripts/tests/ci/test_scope.py`. CodeQL runs on main, weekly and on PRs
 that change more than Markdown, `assets/` or issue templates.
 
 ## Full verification
@@ -379,7 +396,7 @@ publication, check both registries from the release checkout with a downloaded
 `verified-release` artifact and a new output directory:
 
 ```powershell
-python -m scripts.release_artifacts registry <verified-directory> --registry pypi --registry crates --output <new-output-directory>
+python -m scripts.release.artifacts registry <verified-directory> --registry pypi --registry crates --output <new-output-directory>
 ```
 
 Ordinary verification is fail-fast. The immediate post-publication step opts in
@@ -430,7 +447,7 @@ workflow serializes publication across tags and requires the new version to
 exceed npm's current `latest`. Only the publish job has npm OIDC access; it does
 not rebuild or repack.
 
-After publication, run `python -m scripts.wasm_package registry verified` to
+After publication, run `python -m scripts.wasm.package registry verified` to
 compare registry metadata and downloaded bytes with the retained artifact.
 Also perform a fresh exact-version install against
 `https://registry.npmjs.org`, run `npm audit signatures --registry https://registry.npmjs.org`

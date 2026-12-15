@@ -43,7 +43,7 @@ jobs:
           resolution-strategy: lowest
           require-checksums: true
       - name: Check locked Python tool pins
-        run: python -m scripts.ci_checks pins
+        run: python -m scripts.ci.checks pins
       - name: Set up pinned Rust
         uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d # stable
         with:
@@ -72,7 +72,7 @@ jobs:
       - name: Check Python types
         run: python -m mypy
       - name: Test verification helpers
-        run: python -m unittest discover -s scripts\tests -t . && python -m scripts.ci_checks pins
+        run: python -m unittest discover -s scripts\tests -t . && python -m scripts.ci.checks pins
       - name: Build native wheel
         run: python -m maturin build --release --locked --manifest-path .\bindings\python\Cargo.toml --interpreter python --out .\target\ci-wheels
       - name: Install built wheel
@@ -183,16 +183,16 @@ jobs:
           node --version
           chrome=$(command -v google-chrome)
           "$chrome" --version
-          python -m scripts.check_wasm --chrome "$chrome" --npm-output target/wasm-npm --bundle-output target/wasm-bundle
+          python -m scripts.wasm.check --chrome "$chrome" --npm-output target/wasm-npm --bundle-output target/wasm-bundle
       - name: Test installed npm tarball in Node, TypeScript and browser bundles
         run: |
-          python -m unittest scripts.tests.test_wasm_package
+          python -m unittest discover -s scripts/tests/wasm -t .
           npm ci --prefix bindings/wasm/tests/npm --ignore-scripts --no-audit --no-fund --registry https://registry.npmjs.org
           npm --prefix bindings/wasm/tests/npm run test:consumer -- \
             "$PWD"/target/wasm-npm/*.tgz "$(command -v google-chrome)"
       - name: Build and smoke-test the static playground
         run: |
-          python -m scripts.build_playground
+          python -m scripts.wasm.build_playground
           node bindings/wasm/tests/playground-smoke.mjs target/playground "$(command -v google-chrome)"
       - name: Type-check the binding and playground JavaScript against the built output
         run: npm run typecheck
@@ -261,7 +261,7 @@ jobs:
           sha256sum --check "$RUNNER_TEMP/semver/source-locks.sha256"
           "$RUNNER_TEMP/semver/cargo-semver-checks" --current-rustdoc "$RUNNER_TEMP/semver/head-api.json" --baseline-rustdoc "$RUNNER_TEMP/semver/base-api.json" --release-type patch
       - name: Compare public policy outcomes
-        run: python -m scripts.compare_contracts --base ../base --output "$RUNNER_TEMP/contracts"
+        run: python -m scripts.verification.contracts --base ../base --output "$RUNNER_TEMP/contracts"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: public-contract-comparison
@@ -293,7 +293,7 @@ jobs:
       - id: scope
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: python -m scripts.ci_checks scope --base "$BASE_SHA"
+        run: python -m scripts.ci.checks scope --base "$BASE_SHA"
 
   advisories:
     needs: scope
@@ -314,4 +314,4 @@ jobs:
       - name: Require all checks to succeed
         env:
           CI_NEEDS: ${{ toJSON(needs) }}
-        run: python -m scripts.ci_checks gate
+        run: python -m scripts.ci.checks gate

@@ -21,7 +21,7 @@ from scripts.common import (
     source_revisions,
     write,
 )
-from scripts.performance_report import (
+from scripts.performance.report import (
     VERSION,
     admit_python,
     inventory,

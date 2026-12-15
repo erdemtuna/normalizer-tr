@@ -9,11 +9,10 @@ have separate diagnostics.
 
 ## Run a comparison
 
-`scripts/performance_report.py` is the shared import path for report consumers.
-`performance_native.py` and `performance_python.py` validate each sampler's
-reports. They share `performance_schema.py` for format and timing checks,
-`performance_outcomes.py` for inputs, results and errors, and
-`performance_workloads.py` for inventory and fixture preparation.
+`scripts/performance/report.py` is the shared import path for report consumers.
+In that package, `native.py` and `python.py` validate each sampler's reports.
+They share `schema.py` for format and timing checks, `outcomes.py` for inputs,
+results and errors, and `workloads.py` for inventory and fixture preparation.
 
 First provision the [development environment](CONTRIBUTING.md#set-up).
 Reference, candidate and comparison-tooling checkouts must be committed, unchanged
@@ -29,7 +28,7 @@ $referenceSha = '233c099cf25599ee13193d10e0a2260851f3eced'
 $reference = Join-Path (Split-Path (Get-Location).Path -Parent) 'normalizer-tr-reference'
 $output = Join-Path $env:TEMP 'normalizer-tr-performance-01'
 git worktree add --detach $reference $referenceSha
-& $python -m scripts.compare_performance --base $reference --output $output
+& $python -m scripts.performance.compare --base $reference --output $output
 ```
 
 Use a new reference directory and output path; neither should already exist.
@@ -57,10 +56,11 @@ still run it. The small
 scope job records the decision; unavailable or mismatched source evidence fails
 rather than pretending the change is irrelevant.
 
-When extracting measurement tooling, update the path selection in
-`scripts/ci_checks.py` and test a latest-push diff containing only the new
-module. An older entry point remaining in the full PR diff does not select
-that later push.
+Every Python module under `scripts/ci/`, `scripts/performance/` and
+`scripts/verification/` triggers measurement, including new submodules.
+Tests belong under `scripts/tests/`. For measurement tooling outside those
+packages, update `scripts/ci/performance_scope.py` and test a latest-push
+diff containing only the new module.
 
 Manual dispatch always requests measurement. Documentation-only updates do not
 cancel a relevant comparison already running; a newer relevant update supersedes

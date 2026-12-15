@@ -40,8 +40,8 @@ selects examples from the policy-contract fixtures.
 From the repository root, after installing the tools below:
 
 ```powershell
-python -m scripts.build_playground
-python -m scripts.serve_playground
+python -m scripts.wasm.build_playground
+python -m scripts.wasm.serve_playground
 ```
 
 Open `http://127.0.0.1:8000/`. The local server sets JavaScript and WASM MIME
@@ -65,13 +65,13 @@ headers, also send the CSP on the worker response to enforce it in the worker.
 ## Verify locally
 
 From the repo root, use the pinned Rust toolchain, Node 22.12 or later, and
-Python 3.13 (no extra Python packages). `check_wasm` runs on Windows and Linux;
+Python 3.13 (no extra Python packages). `scripts.wasm.check` runs on Windows and Linux;
 the bundle commands below use PowerShell.
 
 ```powershell
 rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version 0.2.130 --locked
-python -m scripts.check_wasm
+python -m scripts.wasm.check
 ```
 
 - **Parity and size:** The check builds a temporary bundle, compares all policy
@@ -85,7 +85,7 @@ python -m scripts.check_wasm
 <summary>Build an installable npm tarball</summary>
 
 ```powershell
-python -m scripts.wasm_package pack
+python -m scripts.wasm.package pack
 ```
 
 The result is `target/wasm-npm/normalizer-tr-<version>.tgz`. Install it into a
@@ -111,8 +111,8 @@ playground and test sources; no package is published from it.
 ```powershell
 npm ci
 npm run lint       # Biome formatting, lint and import order; `npm run format` applies formatting
-python -m scripts.check_wasm --bundle-output target/wasm-bundle
-python -m scripts.build_playground
+python -m scripts.wasm.check --bundle-output target/wasm-bundle
+python -m scripts.wasm.build_playground
 npm run typecheck  # strict checkJs against js/index.d.mts and the generated declarations
 ```
 

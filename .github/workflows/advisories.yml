@@ -52,7 +52,7 @@ jobs:
           cargo install cargo-audit --version 0.22.2 --locked --root "$RUNNER_TEMP/audit-tool"
           "$RUNNER_TEMP/audit-tool/bin/cargo-audit" audit --json > reports/rust-advisories.json
           uv sync --locked --no-default-groups --group audit
-          python -m scripts.ci_checks locked-requirements --output "$RUNNER_TEMP/python-tools.txt"
+          python -m scripts.ci.checks locked-requirements --output "$RUNNER_TEMP/python-tools.txt"
           python -m pip_audit --disable-pip --no-deps --requirement "$RUNNER_TEMP/python-tools.txt" --format json > reports/python-advisories.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always() && (inputs.scan || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
