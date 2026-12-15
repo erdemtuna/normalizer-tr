@@ -32,11 +32,11 @@ pub(crate) fn render(
             FallbackStrategy::SurfaceDate
         }
         Alternative::Temporal(TemporalPreference::Date(date, tail)) => {
-            output.word(&verbalize::render(&Value::Date(*date, *tail))?.2)?;
+            output.word(&verbalize::render(&Value::Date(*date, *tail))?.text)?;
             FallbackStrategy::PreferredDate
         }
         Alternative::Temporal(TemporalPreference::Time(clock, locative)) => {
-            output.word(&verbalize::render(&Value::Time(*clock, *locative))?.2)?;
+            output.word(&verbalize::render(&Value::Time(*clock, *locative))?.text)?;
             FallbackStrategy::PreferredTime
         }
         Alternative::Time(time) => {

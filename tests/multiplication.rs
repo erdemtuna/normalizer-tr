@@ -28,6 +28,9 @@ fn flat_products_keep_quantity_readings_and_original_components() {
         ("1.234 x 2.", "bin iki yüz otuz dört çarpı iki."),
         ("-2 * 1,05", "eksi iki çarpı bir virgül sıfır beş"),
         ("2 × 5kg", "iki çarpı beş kilogram"),
+        ("2× 3", "iki çarpı üç"),
+        ("2 ×3", "iki çarpı üç"),
+        ("2×3.", "iki çarpı üç."),
         ("2 x $25", "iki çarpı yirmi beş dolar"),
     ] {
         for policy in [

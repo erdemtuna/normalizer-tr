@@ -45,14 +45,14 @@ fn owners_are_sorted_token_started_and_components_partition_absolute_nfc_ranges(
                 for component in value.components {
                     assert_eq!(component.range.start, cursor, "{input}");
                     assert!(component.range.end > cursor, "{input}");
-                    source.original(component.range).unwrap();
-                    if let ComponentValue::Text {
-                        kind: SegmentKind::Verbatim,
-                        text: original,
-                        ..
-                    } = component.value
-                    {
-                        assert_eq!(original, text[cursor..component.range.end], "{input}");
+                    let original = source.original(component.range).unwrap();
+                    if let ComponentValue::Verbatim = component.value {
+                        let slice = &input[original.start..original.end];
+                        assert_eq!(
+                            crate::verbalize::render_component(&component.value, slice).text,
+                            slice,
+                            "{input}"
+                        );
                     }
                     cursor = component.range.end;
                 }

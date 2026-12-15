@@ -1,7 +1,7 @@
 use super::{Context, scan};
 use crate::{
-    FallbackClass, IssueCategory, LimitKind, MAX_CANDIDATES, NormalizeError, SegmentKind,
-    SourceRange, WorkControl,
+    FallbackClass, IssueCategory, LimitKind, MAX_CANDIDATES, NormalizeError, SourceRange,
+    WorkControl,
     domain::{
         composite::{Component, ComponentValue, Composite},
         identifiers::Telephone,
@@ -164,7 +164,7 @@ pub(super) fn read(
         let leading = raw.len() - raw.trim_start().len();
         let part = SourceRange::new(start + leading, start + leading + body.len());
         if part.start != start {
-            components.push(gap(ctx.text, start, part.start));
+            components.push(Component::verbatim(SourceRange::new(start, part.start)));
         }
         let value = if quantity_shaped(body) {
             match Quantity::parse_operand(body) {
@@ -193,15 +193,18 @@ pub(super) fn read(
         };
         components.push(Component { range: part, value });
         if part.end != boundary.start {
-            components.push(gap(ctx.text, part.end, boundary.start));
+            components.push(Component::verbatim(SourceRange::new(
+                part.end,
+                boundary.start,
+            )));
         }
         if boundary.start != owner.end {
             components.push(Component {
                 range: boundary,
-                value: ComponentValue::Text {
-                    kind: SegmentKind::Symbol,
-                    rule_id: "expression.multiplication",
-                    text: "çarpı".to_owned(),
+                value: ComponentValue::Multiply {
+                    leading_space: part.end == boundary.start,
+                    trailing_space: !ctx.text[boundary.end..owner.end]
+                        .starts_with(char::is_whitespace),
                 },
             });
         }
@@ -210,58 +213,10 @@ pub(super) fn read(
     if quantities > 1 || (quantities == 1 && !counts) {
         return Ok(Some(failure(IssueCategory::Unsupported)));
     }
-    // Compact symbols need spoken spacing without changing their source ownership.
-    for index in 0..components.len() {
-        if matches!(
-            components[index].value,
-            ComponentValue::Text {
-                kind: SegmentKind::Symbol,
-                ..
-            }
-        ) {
-            let leading = index > 0
-                && components[index - 1].range.end == components[index].range.start
-                && !matches!(
-                    components[index - 1].value,
-                    ComponentValue::Text {
-                        kind: SegmentKind::Verbatim,
-                        ..
-                    }
-                );
-            let trailing = components.get(index + 1).is_some_and(|next| {
-                !matches!(
-                    next.value,
-                    ComponentValue::Text {
-                        kind: SegmentKind::Verbatim,
-                        ..
-                    }
-                )
-            });
-            if let ComponentValue::Text { text, .. } = &mut components[index].value {
-                if leading {
-                    text.insert(0, ' ');
-                }
-                if trailing {
-                    text.push(' ');
-                }
-            }
-        }
-    }
     Ok(Some((
         Reading::Resolved(Value::Composite(Composite { components })),
         end,
     )))
-}
-
-fn gap(text: &str, start: usize, end: usize) -> Component {
-    Component {
-        range: SourceRange::new(start, end),
-        value: ComponentValue::Text {
-            kind: SegmentKind::Verbatim,
-            rule_id: "source.verbatim",
-            text: text[start..end].to_owned(),
-        },
-    }
 }
 
 fn quantity_shaped(text: &str) -> bool {

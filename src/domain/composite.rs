@@ -1,6 +1,6 @@
 use crate::{
-    SegmentKind, SourceRange,
-    domain::{numeric::Numeric, quantities::Quantity},
+    SourceRange,
+    domain::{address::AddressPart, numeric::Numeric, quantities::Quantity},
 };
 
 /// Components are validated together; their ranges partition one source owner.
@@ -15,13 +15,24 @@ pub(crate) struct Component {
     pub(crate) value: ComponentValue,
 }
 
+impl Component {
+    pub(crate) fn verbatim(range: SourceRange) -> Self {
+        Self {
+            range,
+            value: ComponentValue::Verbatim,
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub(crate) enum ComponentValue {
+    Verbatim,
+    Multiply {
+        leading_space: bool,
+        trailing_space: bool,
+    },
+    Divide,
     Numeric(Numeric),
     Quantity(Quantity),
-    Text {
-        kind: SegmentKind,
-        rule_id: &'static str,
-        text: String,
-    },
+    Address(AddressPart),
 }

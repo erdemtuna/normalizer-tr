@@ -1,6 +1,6 @@
 //! Telephone intent and bounded whole-source ownership.
 use super::super::Context;
-use super::IdentifierMatch;
+use super::{Attempt, IdentifierMatch};
 use crate::{
     IssueCategory, NormalizeError, WorkControl,
     classify::{
@@ -74,7 +74,7 @@ pub(super) fn read(
                 (end, tokens[end].range.end)
             };
             return Ok(Some(IdentifierMatch {
-                attempt: (
+                attempt: Attempt::new(
                     phone
                         .map(Value::Telephone)
                         .ok_or(IssueCategory::InvalidExpression),

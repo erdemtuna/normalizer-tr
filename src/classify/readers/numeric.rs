@@ -75,7 +75,7 @@ pub(super) fn read(ctx: &Context<'_>, index: usize) -> Option<(Attempt, Fallback
         })
     {
         return Some((
-            (
+            Attempt::new(
                 quantities::percent_body(next.text)
                     .map(|(number, case)| Value::Percent(number, case)),
                 index + 1,
@@ -85,7 +85,7 @@ pub(super) fn read(ctx: &Context<'_>, index: usize) -> Option<(Attempt, Fallback
     }
     if let Some(percent) = quantities::percent(source) {
         return Some((
-            (
+            Attempt::new(
                 percent.map(|(number, case)| Value::Percent(number, case)),
                 index,
             ),
@@ -97,10 +97,16 @@ pub(super) fn read(ctx: &Context<'_>, index: usize) -> Option<(Attempt, Fallback
         if (base.ends_with('.') || source.contains(['\'', '’']))
             && let Some(number) = Numeric::parse(source, false)
         {
-            return Some(((Ok(Value::Numeric(number)), index), FallbackClass::Number));
+            return Some((
+                Attempt::new(Ok(Value::Numeric(number)), index),
+                FallbackClass::Number,
+            ));
         }
         if ordinal_cue && let Some(number) = Numeric::parse(source, true) {
-            return Some(((Ok(Value::Numeric(number)), index), FallbackClass::Number));
+            return Some((
+                Attempt::new(Ok(Value::Numeric(number)), index),
+                FallbackClass::Number,
+            ));
         }
     }
     let roman_base = source
@@ -111,7 +117,7 @@ pub(super) fn read(ctx: &Context<'_>, index: usize) -> Option<(Attempt, Fallback
     if !roman_base.is_empty() && roman_base.bytes().all(|b| b"IVXLCDM".contains(&b)) {
         let contextual = ordinal_cue;
         return Some((
-            (
+            Attempt::new(
                 if contextual {
                     Numeric::roman(source)
                         .map(Value::Roman)

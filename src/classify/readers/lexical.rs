@@ -13,10 +13,10 @@ pub(super) fn read(ctx: &Context<'_>, index: usize) -> Option<Attempt> {
     let token = tokens[index];
     let source = token.text;
     if source == "&" {
-        return Some((Ok(Value::Symbol("ve".to_owned())), index));
+        return Some(Attempt::new(Ok(Value::Symbol("ve".to_owned())), index));
     }
     if source.starts_with('#') {
-        return Some((
+        return Some(Attempt::new(
             electronic::hashtag(source)
                 .map(Value::Symbol)
                 .ok_or(IssueCategory::Unsupported),
@@ -27,7 +27,7 @@ pub(super) fn read(ctx: &Context<'_>, index: usize) -> Option<Attempt> {
         notation::label(source) && next.text.chars().any(|c| c.is_ascii_digit())
     }) && let Some(reading) = lexicon::lexical_reading(source)
     {
-        return Some((
+        return Some(Attempt::new(
             reading.map(|(entry, case)| Value::Lexical(entry, case)),
             index,
         ));

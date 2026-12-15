@@ -1,3 +1,4 @@
+pub(crate) mod address;
 pub(crate) mod composite;
 pub(crate) mod electronic;
 pub(crate) mod identifiers;
