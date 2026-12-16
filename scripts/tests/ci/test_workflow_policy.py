@@ -6,8 +6,12 @@ import unittest
 from textwrap import indent
 
 from scripts.common import ROOT
-from scripts.tests.ci.workflow_policy import repository_files, violations
-from scripts.tests.ci.workflow_yaml import WorkflowSyntaxError, load, mapping
+from scripts.tests.ci.workflow_policy import (
+    repository_files,
+    violations,
+    workflow_model,
+)
+from scripts.tests.ci.workflow_yaml import WorkflowSyntaxError, load
 
 CHECKOUT = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
 
@@ -63,22 +67,11 @@ class WorkflowPolicyTests(unittest.TestCase):
             text = path.read_text(encoding="utf-8")
             with self.subTest(path=path.name):
                 self.assertEqual(violations(path.name, text), [])
-                # Every `uses:` line reaches the model, so no step escapes the rules.
-                document = mapping(load(text), path.name)
-                jobs = (
-                    [mapping(document["runs"], "runs")]
-                    if "runs" in document
-                    else [
-                        mapping(job, "job")
-                        for job in mapping(document["jobs"], "jobs").values()
-                    ]
-                )
-                modeled = sum(
-                    1
-                    for job in jobs
-                    for step in job.get("steps") or []
-                    if isinstance(step, dict) and "uses" in step
-                ) + sum(1 for job in jobs if "uses" in job)
+                # Every `uses:` line reaches the policy model, so no step escapes
+                # the rules; reusable-workflow jobs are checked in the callee.
+                jobs = workflow_model(path.name, text).jobs
+                modeled = sum(1 for job in jobs for step in job.steps if step.uses)
+                modeled += sum(1 for job in jobs if job.reusable_workflow)
                 self.assertEqual(
                     modeled, len(re.findall(r"^\s*(?:- )?uses:", text, re.MULTILINE))
                 )
@@ -139,17 +132,24 @@ class WorkflowPolicyTests(unittest.TestCase):
             violations("baseline", workflow("workflow_dispatch:", TRUSTED_BASELINE)), []
         )
 
-    def test_pr_derived_refs_require_unprivileged_triggers(self) -> None:
-        self.assertEqual(violations("pr", workflow("pull_request:", PR_HEAD)), [])
+    def test_pr_derived_refs_require_classified_triggers(self) -> None:
+        for trigger in ("pull_request:", "[push, workflow_dispatch, schedule]"):
+            with self.subTest(trigger=trigger):
+                self.assertEqual(violations("pr", workflow(trigger, PR_HEAD)), [])
         for trigger in (
             "pull_request_target:",
             "workflow_run:",
+            "merge_group:",
             "[push, workflow_call]",
         ):
             with self.subTest(trigger=trigger):
-                problems = violations("privileged", workflow(trigger, PR_HEAD))
+                problems = violations("unclassified", workflow(trigger, PR_HEAD))
                 self.assertEqual(len(problems), 2, problems)
-                self.assertTrue(all("privileged trigger" in row for row in problems))
+                self.assertTrue(all("unclassified trigger" in row for row in problems))
+        composite = "runs:\n  using: composite\n  steps:\n" + indent(PR_HEAD, "    ")
+        problems = violations("action", composite)
+        self.assertEqual(len(problems), 2, problems)
+        self.assertTrue(all("composite action" in row for row in problems))
 
     def test_jobs_checking_out_pr_or_step_derived_code_cannot_configure_caches(
         self,
@@ -165,8 +165,14 @@ class WorkflowPolicyTests(unittest.TestCase):
             "actions/setup-go@v5": "",
             "PyO3/maturin-action@v1": "sccache: 'true'",
             "github/codeql-action/init@v3": "dependency-caching: true",
+            "ruby/setup-ruby@v1": "bundler-cache: true",
+            "actions/setup-dotnet@v4": "cache: true",
+            "./.github/actions/install-wasm-bindgen": "",
+            "docker://alpine:3": "",
         }
         disabled = {
+            "actions/upload-artifact@v4": "name: evidence",
+            "dtolnay/rust-toolchain@v1": "toolchain: '1.99.0'",
             "astral-sh/setup-uv@v1": "enable-cache: false",
             "actions/setup-node@v4": "package-manager-cache: false",
             "actions/setup-python@v5": "python-version: '3.13'",

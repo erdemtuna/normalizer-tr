@@ -5,17 +5,13 @@ import subprocess
 from pathlib import Path
 from typing import NamedTuple
 
-from scripts.ci.scope import COMMIT_SHA
+from scripts.common import COMMIT_SHA
 
 PRE_V2_BASE_SHA = "e82bb205c091ca65d97ea8d24a7dcdb6d4fb511b"
 V2_REFERENCE_SHA = "233c099cf25599ee13193d10e0a2260851f3eced"
+DISPATCH_EVENT = "workflow_dispatch"
 MAIN_BRANCH = "refs/remotes/origin/main"
 RELEASE_TAG = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
-
-
-class Baseline(NamedTuple):
-    requested: str
-    revision: str
 
 
 class Release(NamedTuple):
@@ -23,14 +19,43 @@ class Release(NamedTuple):
     sha: str
 
 
-def select_reference(pr_base: str, release_base: str) -> Baseline:
-    """Measure the exact PR base, or the dispatch release, never a supplied ref."""
-    requested = pr_base or release_base
-    if COMMIT_SHA.fullmatch(requested) is None:
-        raise RuntimeError("performance comparison requires an exact base commit")
+class Baseline(NamedTuple):
+    """The base a run asked for, the base it measures, and any release used."""
+
+    requested: str
+    revision: str
+    release: Release | None = None
+
+    def summary(self) -> str:
+        if self.release is None:
+            return ""
+        return (
+            "## Performance baseline\n\n"
+            f"Manual dispatch measures against release `{self.release.name}` "
+            f"(`{self.release.sha}`).\n"
+        )
+
+
+def trusted_baseline(event_name: str, pr_base: str, root: Path) -> Baseline:
+    """Select a PR run's exact base or a dispatch's release, never a supplied ref."""
+    if not pr_base and event_name == DISPATCH_EVENT:
+        release = latest_release(root)
+        require_commit(release.sha)
+        return Baseline(release.sha, release.sha, release)
+    return select_reference(pr_base)
+
+
+def select_reference(pr_base: str) -> Baseline:
+    """Measure the exact PR base, substituting only the frozen pre-v2 reference."""
+    require_commit(pr_base)
     if pr_base == PRE_V2_BASE_SHA:
-        return Baseline(requested, V2_REFERENCE_SHA)
-    return Baseline(requested, requested)
+        return Baseline(pr_base, V2_REFERENCE_SHA)
+    return Baseline(pr_base, pr_base)
+
+
+def require_commit(value: str) -> None:
+    if COMMIT_SHA.fullmatch(value) is None:
+        raise RuntimeError("performance comparison requires an exact base commit")
 
 
 def latest_release(root: Path) -> Release:

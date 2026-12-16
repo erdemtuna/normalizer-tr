@@ -340,8 +340,9 @@ that change more than Markdown, `assets/` or issue templates.
 
 Workflow checkouts may read only the contexts classified in
 `scripts/tests/ci/workflow_policy.py`, never dispatch inputs. Jobs that check out
-PR-head or step-derived code configure no caches. Classify a new context there
-with its trust argument instead of loosening the rule.
+PR-head or step-derived code may use only actions whose caching is classified
+there, with caching off. Classify a new context, trigger or action there with its
+trust argument instead of loosening the rule.
 
 ## Full verification
 
