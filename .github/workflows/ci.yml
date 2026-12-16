@@ -282,11 +282,14 @@ jobs:
         # The major level runs no lints; record what a patch release would reject for review.
         if: steps.semver.outputs.release-type == 'major'
         run: |
-          "$RUNNER_TEMP/semver/cargo-semver-checks" --current-rustdoc "$RUNNER_TEMP/semver/head-api.json" --baseline-rustdoc "$RUNNER_TEMP/semver/base-api.json" --release-type patch > "$RUNNER_TEMP/semver/accepted-breaks.txt" 2>&1 || true
+          status=0
+          "$RUNNER_TEMP/semver/cargo-semver-checks" --current-rustdoc "$RUNNER_TEMP/semver/head-api.json" --baseline-rustdoc "$RUNNER_TEMP/semver/base-api.json" --release-type patch > "$RUNNER_TEMP/semver/accepted-breaks.txt" 2>&1 || status=$?
           cat "$RUNNER_TEMP/semver/accepted-breaks.txt"
           {
             echo "Rust API breaks accepted at the major level:"
-            grep -E '^--- failure' "$RUNNER_TEMP/semver/accepted-breaks.txt" || echo "none"
+            if ! grep -E '^--- failure' "$RUNNER_TEMP/semver/accepted-breaks.txt"; then
+              if [ "$status" -eq 0 ]; then echo "none"; else echo "patch comparison failed (exit $status)"; fi
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Compare public policy outcomes
         id: outcomes
