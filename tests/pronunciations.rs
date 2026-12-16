@@ -71,10 +71,7 @@ fn new_provenance_variants_do_not_reorder_existing_enum_tags() {
 }
 
 fn options(policy: AmbiguityPolicy) -> NormalizeOptions {
-    NormalizeOptions {
-        ambiguity_policy: policy,
-        ..Default::default()
-    }
+    NormalizeOptions::default().with_ambiguity_policy(policy)
 }
 
 fn primary(n: &Normalizer, source: &str, expected: &str) {
@@ -571,10 +568,8 @@ fn electronic_identifiers_versions_and_explicit_hints_keep_ownership() {
     }
     for source in ["Claude", "GitHub Copilot", "EMA Lightning", "ema-lightning"] {
         for policy in POLICIES {
-            let mut options = options(policy);
-            options
-                .hints
-                .push(Hint::new(SourceRange::new(0, 2), HintKind::Cardinal));
+            let options =
+                options(policy).with_hints([Hint::new(SourceRange::new(0, 2), HintKind::Cardinal)]);
             assert_eq!(
                 n.normalize(source, &options),
                 Err(NormalizeError::InvalidHint)

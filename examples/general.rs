@@ -51,10 +51,8 @@ fn main() -> Result<(), normalizer_tr::NormalizeError> {
     let input = "II. Abdülhamit";
     let r = n.normalize(
         input,
-        &NormalizeOptions {
-            hints: vec![Hint::new(SourceRange::new(0, 3), HintKind::Roman)],
-            ..Default::default()
-        },
+        &NormalizeOptions::default()
+            .with_hints(vec![Hint::new(SourceRange::new(0, 3), HintKind::Roman)]),
     )?;
     assert_eq!(r.normalized_text(), "ikinci Abdülhamit");
     assert!(r.complete());

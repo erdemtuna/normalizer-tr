@@ -13,10 +13,7 @@ const POLICIES: [AmbiguityPolicy; 3] = [
 ];
 
 fn options(policy: AmbiguityPolicy) -> NormalizeOptions {
-    NormalizeOptions {
-        ambiguity_policy: policy,
-        ..Default::default()
-    }
+    NormalizeOptions::default().with_ambiguity_policy(policy)
 }
 
 #[test]
@@ -534,10 +531,9 @@ fn hints_cannot_escape_an_atomic_address_field() {
             assert_eq!(
                 normalizer.normalize(
                     input,
-                    &NormalizeOptions {
-                        ambiguity_policy: policy,
-                        hints: vec![Hint::new(range, kind)],
-                    }
+                    &NormalizeOptions::default()
+                        .with_ambiguity_policy(policy)
+                        .with_hints(vec![Hint::new(range, kind)])
                 ),
                 Err(NormalizeError::InvalidHint),
                 "{range:?}"

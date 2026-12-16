@@ -13,10 +13,7 @@ fn primary(input: &str, expected: &str) {
         let result = normalizer
             .normalize(
                 input,
-                &NormalizeOptions {
-                    ambiguity_policy,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(ambiguity_policy),
             )
             .unwrap();
         assert!(result.complete(), "{input}: {:?}", result.issues());
@@ -117,13 +114,12 @@ fn range_hints_share_connector_context_and_reject_partial_owners() {
         let result = normalizer
             .normalize(
                 source,
-                &NormalizeOptions {
-                    ambiguity_policy,
-                    hints: vec![Hint::new(
+                &NormalizeOptions::default()
+                    .with_ambiguity_policy(ambiguity_policy)
+                    .with_hints(vec![Hint::new(
                         SourceRange::new(0, "14.30 - 16.45".len()),
                         HintKind::Range,
-                    )],
-                },
+                    )]),
             )
             .unwrap();
         assert_eq!(
@@ -138,10 +134,9 @@ fn range_hints_share_connector_context_and_reject_partial_owners() {
             assert_eq!(
                 normalizer.normalize(
                     source,
-                    &NormalizeOptions {
-                        ambiguity_policy,
-                        hints: vec![Hint::new(range, kind)],
-                    }
+                    &NormalizeOptions::default()
+                        .with_ambiguity_policy(ambiguity_policy)
+                        .with_hints(vec![Hint::new(range, kind)])
                 ),
                 Err(NormalizeError::InvalidHint)
             );
@@ -181,10 +176,7 @@ fn unsupported_temporal_shapes_and_suffixes_are_whole_failed_owners() {
         assert_eq!(
             normalizer.normalize(
                 source,
-                &NormalizeOptions {
-                    ambiguity_policy: AmbiguityPolicy::Reject,
-                    ..Default::default()
-                }
+                &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Reject)
             ),
             Err(NormalizeError::Unresolved(preserved.issues().to_vec())),
             "{source}"
@@ -192,10 +184,7 @@ fn unsupported_temporal_shapes_and_suffixes_are_whole_failed_owners() {
         let fallback = normalizer
             .normalize(
                 source,
-                &NormalizeOptions {
-                    ambiguity_policy: AmbiguityPolicy::Fallback,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Fallback),
             )
             .unwrap();
         assert!(fallback.complete(), "{source}");

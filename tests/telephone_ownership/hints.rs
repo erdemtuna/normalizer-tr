@@ -13,9 +13,10 @@ fn telephone_hints_end_before_a_released_period() {
     let end = prefix.len() + phone.len();
     let range = SourceRange::new(prefix.len(), end);
     for policy in POLICIES {
-        let opts = |range, kind| NormalizeOptions {
-            ambiguity_policy: policy,
-            hints: vec![Hint::new(range, kind)],
+        let opts = |range, kind| {
+            NormalizeOptions::default()
+                .with_ambiguity_policy(policy)
+                .with_hints(vec![Hint::new(range, kind)])
         };
         let result = normalizer
             .normalize(&source, &opts(range, HintKind::Telephone))
@@ -55,13 +56,12 @@ fn corrected_owner_rejects_component_hints_but_keeps_independent_hints() {
                 assert_eq!(
                     normalizer.normalize(
                         &source,
-                        &NormalizeOptions {
-                            ambiguity_policy: policy,
-                            hints: vec![Hint::new(
+                        &NormalizeOptions::default()
+                            .with_ambiguity_policy(policy)
+                            .with_hints(vec![Hint::new(
                                 SourceRange::new(prefix.len(), prefix.len() + end),
                                 HintKind::Digits
-                            )],
-                        }
+                            )])
                     ),
                     Err(NormalizeError::InvalidHint),
                     "{source} {policy:?}"
@@ -79,13 +79,12 @@ fn corrected_owner_rejects_component_hints_but_keeps_independent_hints() {
                 assert_eq!(
                     normalizer.normalize(
                         &source,
-                        &NormalizeOptions {
-                            ambiguity_policy: policy,
-                            hints: vec![Hint::new(
+                        &NormalizeOptions::default()
+                            .with_ambiguity_policy(policy)
+                            .with_hints(vec![Hint::new(
                                 SourceRange::new(prefix.len() + start, prefix.len() + end),
                                 kind
-                            )],
-                        }
+                            )])
                     ),
                     Err(NormalizeError::InvalidHint)
                 );
@@ -94,13 +93,12 @@ fn corrected_owner_rejects_component_hints_but_keeps_independent_hints() {
         let source = format!("{PHONE}; IV");
         let result = normalizer.normalize(
             &source,
-            &NormalizeOptions {
-                ambiguity_policy: policy,
-                hints: vec![Hint::new(
+            &NormalizeOptions::default()
+                .with_ambiguity_policy(policy)
+                .with_hints(vec![Hint::new(
                     SourceRange::new(PHONE.len() + 2, source.len()),
                     HintKind::Roman,
-                )],
-            },
+                )]),
         );
         if policy == AmbiguityPolicy::Reject {
             assert!(matches!(result, Err(NormalizeError::Unresolved(_))));
@@ -113,10 +111,12 @@ fn corrected_owner_rejects_component_hints_but_keeps_independent_hints() {
         let result = normalizer
             .normalize(
                 source,
-                &NormalizeOptions {
-                    ambiguity_policy: policy,
-                    hints: vec![Hint::new(SourceRange::new(0, 14), HintKind::Telephone)],
-                },
+                &NormalizeOptions::default()
+                    .with_ambiguity_policy(policy)
+                    .with_hints(vec![Hint::new(
+                        SourceRange::new(0, 14),
+                        HintKind::Telephone,
+                    )]),
             )
             .unwrap();
         assert_eq!(result.normalized_text(), format!("{SPOKEN} beşten"));

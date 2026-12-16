@@ -11,10 +11,7 @@ fn primary(input: &str, expected: &str) {
         let result = normalizer
             .normalize(
                 input,
-                &NormalizeOptions {
-                    ambiguity_policy,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(ambiguity_policy),
             )
             .unwrap();
         assert!(result.complete(), "{input}: {:?}", result.issues());
@@ -116,10 +113,7 @@ fn bad_stage_order_and_conflicting_new_currency_tails_stay_atomic() {
         assert_eq!(
             normalizer.normalize(
                 input,
-                &NormalizeOptions {
-                    ambiguity_policy: AmbiguityPolicy::Reject,
-                    ..Default::default()
-                }
+                &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Reject)
             ),
             Err(NormalizeError::Unresolved(preserved.issues().to_vec())),
             "{input}"
@@ -127,10 +121,7 @@ fn bad_stage_order_and_conflicting_new_currency_tails_stay_atomic() {
         let fallback = normalizer
             .normalize(
                 input,
-                &NormalizeOptions {
-                    ambiguity_policy: AmbiguityPolicy::Fallback,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Fallback),
             )
             .unwrap();
         assert!(fallback.complete());

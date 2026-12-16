@@ -339,10 +339,7 @@ fn inflected_ordinal_cues_hold_in_every_policy() {
             let result = normalizer
                 .normalize(
                     input,
-                    &NormalizeOptions {
-                        ambiguity_policy,
-                        ..Default::default()
-                    },
+                    &NormalizeOptions::default().with_ambiguity_policy(ambiguity_policy),
                 )
                 .unwrap();
             assert!(
@@ -382,10 +379,7 @@ fn unfinished_apostrophe_cues_are_not_ordinal_in_any_policy() {
         let preserved = normalizer
             .normalize(
                 input,
-                &NormalizeOptions {
-                    ambiguity_policy: AmbiguityPolicy::Preserve,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Preserve),
             )
             .unwrap();
         assert!(!preserved.complete(), "{input}");
@@ -400,10 +394,7 @@ fn unfinished_apostrophe_cues_are_not_ordinal_in_any_policy() {
             normalizer
                 .normalize(
                     input,
-                    &NormalizeOptions {
-                        ambiguity_policy: AmbiguityPolicy::Reject,
-                        ..Default::default()
-                    },
+                    &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Reject),
                 )
                 .is_err(),
             "{input}"
@@ -411,10 +402,7 @@ fn unfinished_apostrophe_cues_are_not_ordinal_in_any_policy() {
         let relaxed = normalizer
             .normalize(
                 input,
-                &NormalizeOptions {
-                    ambiguity_policy: AmbiguityPolicy::Fallback,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Fallback),
             )
             .unwrap();
         assert_eq!(relaxed.normalized_text(), fallback, "{input}");
@@ -488,10 +476,7 @@ fn reviewed_ordinal_nouns_establish_ordinal_intent() {
             let result = normalizer
                 .normalize(
                     input,
-                    &NormalizeOptions {
-                        ambiguity_policy,
-                        ..Default::default()
-                    },
+                    &NormalizeOptions::default().with_ambiguity_policy(ambiguity_policy),
                 )
                 .unwrap();
             assert!(result.complete(), "{input} {ambiguity_policy:?}");
@@ -513,10 +498,7 @@ fn reviewed_ordinal_nouns_establish_ordinal_intent() {
 #[test]
 fn nouns_outside_the_reviewed_list_keep_the_sentence_reading() {
     let normalizer = Normalizer::new().unwrap();
-    let fallback = NormalizeOptions {
-        ambiguity_policy: AmbiguityPolicy::Fallback,
-        ..Default::default()
-    };
+    let fallback = NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Fallback);
     for (input, expected) in [
         ("Toplam 25. ifadesi", "Toplam yirmi beş. ifadesi"),
         ("2026. yıl", "iki bin yirmi altı. yıl"),
@@ -618,10 +600,7 @@ fn unreviewed_apostrophe_tails_do_not_license_ordinal_intent() {
         assert_eq!(
             normalizer.normalize(
                 input,
-                &NormalizeOptions {
-                    ambiguity_policy: AmbiguityPolicy::Reject,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Reject),
             ),
             Err(NormalizeError::Unresolved(preserve.issues().to_vec())),
             "{input}"
@@ -630,10 +609,7 @@ fn unreviewed_apostrophe_tails_do_not_license_ordinal_intent() {
         let fallback = normalizer
             .normalize(
                 input,
-                &NormalizeOptions {
-                    ambiguity_policy: AmbiguityPolicy::Fallback,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Fallback),
             )
             .unwrap();
         assert_eq!(fallback.normalized_text(), fallback_text, "{input}");
@@ -670,10 +646,7 @@ fn unreviewed_apostrophe_tails_do_not_license_ordinal_intent() {
 #[test]
 fn unreviewed_contexts_keep_cardinal_and_letter_readings() {
     let normalizer = Normalizer::new().unwrap();
-    let fallback = NormalizeOptions {
-        ambiguity_policy: AmbiguityPolicy::Fallback,
-        ..Default::default()
-    };
+    let fallback = NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Fallback);
     for (input, expected) in [
         ("Toplam 25. ifadesi", "Toplam yirmi beş. ifadesi"),
         ("25. ifadesi", "yirmi beş. ifadesi"),
@@ -754,10 +727,8 @@ fn canonical_contextual_romans_and_all_new_hints() {
             SegmentKind::Electronic,
         ),
     ] {
-        let options = NormalizeOptions {
-            hints: vec![Hint::new(SourceRange::new(0, input.len()), kind)],
-            ..Default::default()
-        };
+        let options = NormalizeOptions::default()
+            .with_hints(vec![Hint::new(SourceRange::new(0, input.len()), kind)]);
         let result = n.normalize(input, &options).unwrap();
         assert!(result.complete());
         assert_eq!(result.normalized_text(), output);
@@ -842,10 +813,7 @@ fn invalid_ambiguous_and_unsupported_composites_are_atomic() {
         assert_eq!(
             n.normalize(
                 input,
-                &NormalizeOptions {
-                    ambiguity_policy: AmbiguityPolicy::Reject,
-                    ..Default::default()
-                }
+                &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Reject)
             ),
             Err(NormalizeError::Unresolved(r.issues().to_vec())),
             "{input}"
@@ -868,10 +836,8 @@ fn malformed_new_hints_do_not_legalize_values_or_partial_ranges() {
     ] {
         let r = n.normalize(
             input,
-            &NormalizeOptions {
-                hints: vec![Hint::new(SourceRange::new(0, input.len()), kind)],
-                ..Default::default()
-            },
+            &NormalizeOptions::default()
+                .with_hints(vec![Hint::new(SourceRange::new(0, input.len()), kind)]),
         );
         assert_eq!(r, Err(NormalizeError::InvalidHint), "{input}");
     }
@@ -899,10 +865,7 @@ fn clock_minutes_keep_their_leading_zero() {
             let result = normalizer
                 .normalize(
                     input,
-                    &NormalizeOptions {
-                        ambiguity_policy,
-                        ..Default::default()
-                    },
+                    &NormalizeOptions::default().with_ambiguity_policy(ambiguity_policy),
                 )
                 .unwrap();
             assert!(result.complete(), "{input} {ambiguity_policy:?}");
@@ -963,10 +926,7 @@ fn identifier_cues_read_the_digits_one_by_one() {
             let result = normalizer
                 .normalize(
                     input,
-                    &NormalizeOptions {
-                        ambiguity_policy,
-                        ..Default::default()
-                    },
+                    &NormalizeOptions::default().with_ambiguity_policy(ambiguity_policy),
                 )
                 .unwrap();
             assert!(result.complete(), "{input} {ambiguity_policy:?}");
@@ -1005,10 +965,7 @@ fn generic_account_and_invoice_words_do_not_imply_identifier_digits() {
             let result = normalizer
                 .normalize(
                     input,
-                    &NormalizeOptions {
-                        ambiguity_policy: policy,
-                        ..Default::default()
-                    },
+                    &NormalizeOptions::default().with_ambiguity_policy(policy),
                 )
                 .unwrap();
             assert!(
@@ -1046,10 +1003,7 @@ fn quantity_forms_block_preceding_identifier_cues() {
             let result = normalizer
                 .normalize(
                     input,
-                    &NormalizeOptions {
-                        ambiguity_policy: policy,
-                        ..Default::default()
-                    },
+                    &NormalizeOptions::default().with_ambiguity_policy(policy),
                 )
                 .unwrap();
             assert_eq!(
@@ -1124,10 +1078,7 @@ fn identifier_digits_need_an_explicit_field_word() {
             let result = normalizer
                 .normalize(
                     input,
-                    &NormalizeOptions {
-                        ambiguity_policy: policy,
-                        ..Default::default()
-                    },
+                    &NormalizeOptions::default().with_ambiguity_policy(policy),
                 )
                 .unwrap();
             assert_eq!(result.normalized_text(), expected, "{input} {policy:?}");
@@ -1172,10 +1123,7 @@ fn identifier_digits_need_an_explicit_field_word() {
             let result = normalizer
                 .normalize(
                     input,
-                    &NormalizeOptions {
-                        ambiguity_policy: policy,
-                        ..Default::default()
-                    },
+                    &NormalizeOptions::default().with_ambiguity_policy(policy),
                 )
                 .unwrap();
             assert_eq!(result.normalized_text(), expected, "{input} {policy:?}");
@@ -1257,10 +1205,7 @@ fn quantity_owners_win_over_identifier_cues() {
         let result = normalizer
             .normalize(
                 "Kod 250000 TL",
-                &NormalizeOptions {
-                    ambiguity_policy: policy,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(policy),
             )
             .unwrap();
         assert!(result.complete(), "Kod 250000 TL {policy:?}");
@@ -1314,10 +1259,7 @@ fn quantity_owners_win_over_identifier_cues() {
         assert_eq!(
             normalizer.normalize(
                 input,
-                &NormalizeOptions {
-                    ambiguity_policy: AmbiguityPolicy::Reject,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Reject),
             ),
             Err(NormalizeError::Unresolved(preserve.issues().to_vec())),
             "{input}"
@@ -1325,10 +1267,7 @@ fn quantity_owners_win_over_identifier_cues() {
         let fallback = normalizer
             .normalize(
                 input,
-                &NormalizeOptions {
-                    ambiguity_policy: AmbiguityPolicy::Fallback,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Fallback),
             )
             .unwrap();
         assert_eq!(fallback.normalized_text(), fallback_text, "{input}");
@@ -1369,10 +1308,7 @@ fn grouped_identifier_stops_at_the_sentence_period() {
         let result = normalizer
             .normalize(
                 "Kod 7340 1129 58. 42",
-                &NormalizeOptions {
-                    ambiguity_policy: policy,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(policy),
             )
             .unwrap();
         assert!(
@@ -1447,10 +1383,7 @@ fn identifier_quantity_and_compound_owners_stay_atomic() {
         assert_eq!(
             normalizer.normalize(
                 input,
-                &NormalizeOptions {
-                    ambiguity_policy: AmbiguityPolicy::Reject,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Reject),
             ),
             Err(NormalizeError::Unresolved(preserve.issues().to_vec())),
             "{input}"
@@ -1458,10 +1391,7 @@ fn identifier_quantity_and_compound_owners_stay_atomic() {
         let fallback = normalizer
             .normalize(
                 input,
-                &NormalizeOptions {
-                    ambiguity_policy: AmbiguityPolicy::Fallback,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Fallback),
             )
             .unwrap();
         assert_eq!(fallback.normalized_text(), fallback_text, "{input}");
@@ -1565,10 +1495,7 @@ fn grouped_identifier_terminal_owner_stays_atomic() {
         assert_eq!(
             normalizer.normalize(
                 input,
-                &NormalizeOptions {
-                    ambiguity_policy: AmbiguityPolicy::Reject,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Reject),
             ),
             Err(NormalizeError::Unresolved(preserve.issues().to_vec())),
             "{input}"
@@ -1576,10 +1503,7 @@ fn grouped_identifier_terminal_owner_stays_atomic() {
         let fallback = normalizer
             .normalize(
                 input,
-                &NormalizeOptions {
-                    ambiguity_policy: AmbiguityPolicy::Fallback,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Fallback),
             )
             .unwrap();
         assert_eq!(fallback.normalized_text(), fallback_text, "{input}");
@@ -1633,10 +1557,7 @@ fn single_code_sentence_period_stays_outside_the_claim() {
             let result = normalizer
                 .normalize(
                     input,
-                    &NormalizeOptions {
-                        ambiguity_policy: policy,
-                        ..Default::default()
-                    },
+                    &NormalizeOptions::default().with_ambiguity_policy(policy),
                 )
                 .unwrap();
             assert!(
@@ -1666,10 +1587,7 @@ fn rejected_two_group_run_does_not_certify_its_suffix() {
         let result = normalizer
             .normalize(
                 "Kod 1234 5678",
-                &NormalizeOptions {
-                    ambiguity_policy: policy,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(policy),
             )
             .unwrap();
         assert!(
@@ -1709,20 +1627,14 @@ fn rejected_two_group_run_does_not_certify_its_suffix() {
     assert_eq!(
         normalizer.normalize(
             "Kod 1234 5678.",
-            &NormalizeOptions {
-                ambiguity_policy: AmbiguityPolicy::Reject,
-                ..Default::default()
-            },
+            &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Reject),
         ),
         Err(NormalizeError::Unresolved(preserve.issues().to_vec()))
     );
     let fallback = normalizer
         .normalize(
             "Kod 1234 5678.",
-            &NormalizeOptions {
-                ambiguity_policy: AmbiguityPolicy::Fallback,
-                ..Default::default()
-            },
+            &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Fallback),
         )
         .unwrap();
     assert_eq!(

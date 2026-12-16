@@ -218,10 +218,7 @@ fn serialized_records_keep_their_fields_and_null_category() {
     let result = n
         .normalize(
             "25 TL; AB12; 🙂",
-            &NormalizeOptions {
-                ambiguity_policy: AmbiguityPolicy::Fallback,
-                ..Default::default()
-            },
+            &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Fallback),
         )
         .unwrap();
     let value = serde_json::to_value(result).unwrap();

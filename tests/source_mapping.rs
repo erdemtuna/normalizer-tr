@@ -109,10 +109,7 @@ fn source_range_helpers_work_with_original_policy_output() {
     for policy in POLICIES {
         let outcome = normalizer.normalize(
             input,
-            &NormalizeOptions {
-                ambiguity_policy: policy,
-                ..Default::default()
-            },
+            &NormalizeOptions::default().with_ambiguity_policy(policy),
         );
         if policy == AmbiguityPolicy::Reject {
             assert_eq!(
@@ -182,13 +179,10 @@ fn hint_ranges_are_original_non_overlapping_grapheme_safe_whole_expressions() {
     let result = normalizer
         .normalize(
             input,
-            &NormalizeOptions {
-                hints: vec![Hint::new(
-                    SourceRange::new(start, input.len()),
-                    HintKind::Digits,
-                )],
-                ..Default::default()
-            },
+            &NormalizeOptions::default().with_hints(vec![Hint::new(
+                SourceRange::new(start, input.len()),
+                HintKind::Digits,
+            )]),
         )
         .unwrap();
     assert_eq!(
@@ -246,13 +240,7 @@ fn hint_ranges_are_original_non_overlapping_grapheme_safe_whole_expressions() {
         ),
     ] {
         assert_eq!(
-            normalizer.normalize(
-                input,
-                &NormalizeOptions {
-                    hints,
-                    ..Default::default()
-                }
-            ),
+            normalizer.normalize(input, &NormalizeOptions::default().with_hints(hints)),
             Err(NormalizeError::InvalidHint),
             "{input}"
         );
@@ -312,7 +300,7 @@ fn curly_abbreviation_lookup_preserves_the_original_whole_range() {
 #[test]
 fn maximum_hints_are_accepted_and_sorted_without_changing_gaps() {
     let input = "1;".repeat(normalizer_tr::MAX_HINTS);
-    let hints = (0..normalizer_tr::MAX_HINTS)
+    let hints: Vec<_> = (0..normalizer_tr::MAX_HINTS)
         .rev()
         .map(|index| {
             Hint::new(
@@ -323,13 +311,7 @@ fn maximum_hints_are_accepted_and_sorted_without_changing_gaps() {
         .collect();
     let result = Normalizer::new()
         .unwrap()
-        .normalize(
-            &input,
-            &NormalizeOptions {
-                hints,
-                ..Default::default()
-            },
-        )
+        .normalize(&input, &NormalizeOptions::default().with_hints(hints))
         .unwrap();
     assert!(result.complete());
     assert_eq!(
@@ -348,10 +330,7 @@ fn digits_hints_consume_all_promised_separators_at_original_ranges() {
         let result = normalizer
             .normalize(
                 &input,
-                &NormalizeOptions {
-                    hints: vec![Hint::new(range, HintKind::Digits)],
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_hints(vec![Hint::new(range, HintKind::Digits)]),
             )
             .unwrap();
         assert!(result.complete());
@@ -374,10 +353,7 @@ fn digits_hints_consume_all_promised_separators_at_original_ranges() {
         assert_eq!(
             normalizer.normalize(
                 input,
-                &NormalizeOptions {
-                    hints: vec![Hint::new(range, HintKind::Digits)],
-                    ..Default::default()
-                }
+                &NormalizeOptions::default().with_hints(vec![Hint::new(range, HintKind::Digits)])
             ),
             Err(NormalizeError::InvalidHint)
         );
@@ -422,10 +398,7 @@ fn allowed_ascii_controls_preserve_graphemes_in_all_policies() {
             let result = normalizer
                 .normalize(
                     input,
-                    &NormalizeOptions {
-                        ambiguity_policy: policy,
-                        ..Default::default()
-                    },
+                    &NormalizeOptions::default().with_ambiguity_policy(policy),
                 )
                 .unwrap();
             assert_eq!(result.normalized_text(), input);
@@ -466,10 +439,9 @@ fn original_hints_do_not_split_crlf_or_weaken_whole_owner_validation() {
             assert_eq!(
                 normalizer.normalize(
                     input,
-                    &NormalizeOptions {
-                        ambiguity_policy: policy,
-                        hints,
-                    },
+                    &NormalizeOptions::default()
+                        .with_ambiguity_policy(policy)
+                        .with_hints(hints),
                 ),
                 Err(NormalizeError::InvalidHint),
                 "{input:?} {policy:?}"
@@ -479,10 +451,9 @@ fn original_hints_do_not_split_crlf_or_weaken_whole_owner_validation() {
         let result = normalizer
             .normalize(
                 input,
-                &NormalizeOptions {
-                    ambiguity_policy: policy,
-                    hints: vec![hint(7, 8), hint(0, 1), hint(4, 5)],
-                },
+                &NormalizeOptions::default()
+                    .with_ambiguity_policy(policy)
+                    .with_hints(vec![hint(7, 8), hint(0, 1), hint(4, 5)]),
             )
             .unwrap();
         assert_eq!(result.normalized_text(), "bir;\r\niki;\tüç");
@@ -523,20 +494,14 @@ fn decomposed_prefix_and_crlf_keep_original_policy_diagnostics() {
     assert_eq!(
         normalizer.normalize(
             &input,
-            &NormalizeOptions {
-                ambiguity_policy: AmbiguityPolicy::Reject,
-                ..Default::default()
-            },
+            &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Reject),
         ),
         Err(NormalizeError::Unresolved(preserved.issues().to_vec()))
     );
     let fallback = normalizer
         .normalize(
             &input,
-            &NormalizeOptions {
-                ambiguity_policy: AmbiguityPolicy::Fallback,
-                ..Default::default()
-            },
+            &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Fallback),
         )
         .unwrap();
     assert_eq!(

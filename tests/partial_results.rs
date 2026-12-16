@@ -12,10 +12,7 @@ fn partial_and_strict_share_diagnostics() {
     assert_eq!(
         n.normalize(
             "25 TL; 1.234",
-            &NormalizeOptions {
-                ambiguity_policy: AmbiguityPolicy::Reject,
-                ..Default::default()
-            }
+            &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Reject)
         ),
         Err(NormalizeError::Unresolved(r.issues().to_vec()))
     );

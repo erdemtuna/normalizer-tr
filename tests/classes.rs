@@ -172,10 +172,8 @@ fn hinted_and_cued_temporal_values() {
         let result = normalizer
             .normalize(
                 input,
-                &NormalizeOptions {
-                    hints: vec![Hint::new(SourceRange::new(0, input.len()), kind)],
-                    ..Default::default()
-                },
+                &NormalizeOptions::default()
+                    .with_hints(vec![Hint::new(SourceRange::new(0, input.len()), kind)]),
             )
             .unwrap();
         assert_eq!(result.normalized_text(), expected);

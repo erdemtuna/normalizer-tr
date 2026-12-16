@@ -24,14 +24,15 @@ struct WireOptions {
 
 impl From<WireOptions> for NormalizeOptions {
     fn from(options: WireOptions) -> Self {
-        Self {
-            ambiguity_policy: options.policy,
-            hints: options
-                .hints
-                .into_iter()
-                .map(|hint| Hint::new(SourceRange::new(hint.start, hint.end), hint.kind))
-                .collect(),
-        }
+        Self::default()
+            .with_ambiguity_policy(options.policy)
+            .with_hints(
+                options
+                    .hints
+                    .into_iter()
+                    .map(|hint| Hint::new(SourceRange::new(hint.start, hint.end), hint.kind))
+                    .collect::<Vec<_>>(),
+            )
     }
 }
 

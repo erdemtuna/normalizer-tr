@@ -14,10 +14,7 @@ fn product_components_do_not_evade_work_limits_or_cancellation() {
         AmbiguityPolicy::Reject,
         AmbiguityPolicy::Fallback,
     ] {
-        let options = NormalizeOptions {
-            ambiguity_policy: policy,
-            ..Default::default()
-        };
+        let options = NormalizeOptions::default().with_ambiguity_policy(policy);
         assert_eq!(
             n.normalize(&source, &options),
             Err(NormalizeError::LimitExceeded(LimitKind::Candidates)),
@@ -48,10 +45,7 @@ fn constituent_ranges_project_to_original_decomposed_graphemes() {
         let r = normalizer
             .normalize(
                 source,
-                &NormalizeOptions {
-                    ambiguity_policy: policy,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(policy),
             )
             .unwrap();
         assert_eq!(

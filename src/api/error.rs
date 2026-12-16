@@ -15,6 +15,13 @@ pub enum LimitKind {
     Result,
 }
 
+labels!(LimitKind {
+    Input => "input",
+    Hints => "hints",
+    Candidates => "candidates",
+    Result => "result",
+});
+
 impl LimitKind {
     const fn resource(self) -> &'static str {
         match self {
@@ -29,8 +36,8 @@ impl LimitKind {
 /// Explicit input, policy, resource, control, or engine failure.
 ///
 /// [`Display`](fmt::Display) messages are human-readable, not a stable contract,
-/// and may change in any release. Match on the error variant and [`LimitKind`]
-/// instead of parsing the message.
+/// and may change in any release. Match on the error variant and [`LimitKind`],
+/// or use the stable [`code`](Self::code), instead of parsing the message.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum NormalizeError {
     /// Empty/all-whitespace input or unsupported control/Bidi_Control characters.
@@ -47,6 +54,25 @@ pub enum NormalizeError {
     Unresolved(Vec<Issue>),
     /// Unexpected violated internal invariant.
     Internal,
+}
+
+impl NormalizeError {
+    /// Stable snake_case error code, such as `"limit_exceeded"`; the Python
+    /// binding reports it as `code`.
+    ///
+    /// The code identifies the variant only; read [`LimitKind`] or the
+    /// unresolved issues from the variant itself.
+    pub const fn code(&self) -> &'static str {
+        match self {
+            Self::InvalidInput => "invalid_input",
+            Self::InvalidHint => "invalid_hint",
+            Self::InvalidConfiguration => "invalid_configuration",
+            Self::LimitExceeded(_) => "limit_exceeded",
+            Self::Cancelled => "cancelled",
+            Self::Unresolved(_) => "unresolved",
+            Self::Internal => "internal",
+        }
+    }
 }
 
 impl fmt::Display for NormalizeError {
@@ -71,6 +97,34 @@ impl fmt::Display for NormalizeError {
 }
 
 impl std::error::Error for NormalizeError {}
+
+/// One value of every error variant, for label tests.
+#[cfg(test)]
+pub(crate) fn every_error() -> [NormalizeError; 7] {
+    let errors = [
+        NormalizeError::InvalidInput,
+        NormalizeError::InvalidHint,
+        NormalizeError::InvalidConfiguration,
+        NormalizeError::LimitExceeded(LimitKind::Input),
+        NormalizeError::Cancelled,
+        NormalizeError::Unresolved(Vec::new()),
+        NormalizeError::Internal,
+    ];
+    for error in &errors {
+        // No wildcard: a new variant fails to compile here. Add it to this match
+        // and to the array above, so its code is tested.
+        match error {
+            NormalizeError::InvalidInput
+            | NormalizeError::InvalidHint
+            | NormalizeError::InvalidConfiguration
+            | NormalizeError::LimitExceeded(_)
+            | NormalizeError::Cancelled
+            | NormalizeError::Unresolved(_)
+            | NormalizeError::Internal => {}
+        }
+    }
+    errors
+}
 
 #[cfg(test)]
 mod tests {

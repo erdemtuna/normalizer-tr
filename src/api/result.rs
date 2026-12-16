@@ -48,6 +48,29 @@ pub enum SegmentKind {
     Pronunciation,
 }
 
+labels!(SegmentKind {
+    Verbatim => "verbatim",
+    Unresolved => "unresolved",
+    Cardinal => "cardinal",
+    Ordinal => "ordinal",
+    Decimal => "decimal",
+    Digits => "digits",
+    Percent => "percent",
+    Money => "money",
+    Unit => "unit",
+    Date => "date",
+    Time => "time",
+    Abbreviation => "abbreviation",
+    Range => "range",
+    Telephone => "telephone",
+    Iban => "iban",
+    Roman => "roman",
+    Electronic => "electronic",
+    Symbol => "symbol",
+    Fallback => "fallback",
+    Pronunciation => "pronunciation",
+});
+
 /// One member of an ordered, contiguous original-source partition.
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]

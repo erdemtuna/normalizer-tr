@@ -1,9 +1,8 @@
 use std::time::{Duration, Instant};
 
 use normalizer_tr::{
-    AmbiguityPolicy, FallbackClass, FallbackDiagnostic, FallbackReason, FallbackStrategy, Hint,
-    HintKind, Issue, IssueCategory, LimitKind, NormalizeError, NormalizeOptions, NormalizeResult,
-    Normalizer, SegmentKind, SourceRange, WorkControl,
+    AmbiguityPolicy, FallbackDiagnostic, Hint, HintKind, Issue, IssueCategory, NormalizeError,
+    NormalizeOptions, NormalizeResult, Normalizer, SourceRange, WorkControl,
 };
 use pyo3::{
     create_exception,
@@ -24,16 +23,6 @@ type FallbackRecord = (
     &'static str,
 );
 
-fn issue_category(category: IssueCategory) -> &'static str {
-    match category {
-        IssueCategory::Ambiguous => "ambiguous",
-        IssueCategory::InvalidExpression => "invalid_expression",
-        IssueCategory::ProtectedIdentifier => "protected_identifier",
-        IssueCategory::Unsupported => "unsupported",
-        IssueCategory::UnknownAbbreviation => "unknown_abbreviation",
-    }
-}
-
 fn issues(records: &[Issue]) -> Vec<IssueRecord> {
     records
         .iter()
@@ -41,7 +30,7 @@ fn issues(records: &[Issue]) -> Vec<IssueRecord> {
             (
                 issue.range().start(),
                 issue.range().end(),
-                issue_category(issue.category()),
+                issue.category().as_str(),
                 issue.explanation(),
             )
         })
@@ -49,92 +38,23 @@ fn issues(records: &[Issue]) -> Vec<IssueRecord> {
 }
 
 fn fallback_record(record: &FallbackDiagnostic) -> FallbackRecord {
-    let class = match record.attempted_class() {
-        FallbackClass::Number => "number",
-        FallbackClass::Date => "date",
-        FallbackClass::Time => "time",
-        FallbackClass::Percent => "percent",
-        FallbackClass::Quantity => "quantity",
-        FallbackClass::Abbreviation => "abbreviation",
-        FallbackClass::Pronunciation => "pronunciation",
-        FallbackClass::Identifier => "identifier",
-        FallbackClass::Roman => "roman",
-        FallbackClass::Electronic => "electronic",
-        FallbackClass::Expression => "expression",
-        FallbackClass::Symbol => "symbol",
-    };
-    let reason = match record.reason() {
-        FallbackReason::MissingIntent => "missing_intent",
-        FallbackReason::LeadingZeroes => "leading_zeroes",
-        FallbackReason::InvalidForm => "invalid_form",
-        FallbackReason::ProtectedIdentifier => "protected_identifier",
-        FallbackReason::UnsupportedForm => "unsupported_form",
-        FallbackReason::UnapprovedAbbreviation => "unapproved_abbreviation",
-        FallbackReason::UnhandledSymbol => "unhandled_symbol",
-    };
-    let strategy = match record.strategy() {
-        FallbackStrategy::PreferredNumber => "preferred_number",
-        FallbackStrategy::PreferredDate => "preferred_date",
-        FallbackStrategy::PreferredTime => "preferred_time",
-        FallbackStrategy::SurfaceDate => "surface_date",
-        FallbackStrategy::SurfaceTime => "surface_time",
-        FallbackStrategy::Literal => "literal",
-        FallbackStrategy::UnicodeCodePoint => "unicode_code_point",
-    };
     (
         record.range().start(),
         record.range().end(),
-        class,
-        reason,
-        record.original_category().map(issue_category),
-        strategy,
+        record.attempted_class().as_str(),
+        record.reason().as_str(),
+        record.original_category().map(IssueCategory::as_str),
+        record.strategy().as_str(),
     )
 }
 
 fn error(error: NormalizeError) -> PyErr {
-    let (code, limit, diagnostics) = match &error {
-        NormalizeError::InvalidInput => ("invalid_input", None, Vec::new()),
-        NormalizeError::InvalidHint => ("invalid_hint", None, Vec::new()),
-        NormalizeError::InvalidConfiguration => ("invalid_configuration", None, Vec::new()),
-        NormalizeError::Cancelled => ("cancelled", None, Vec::new()),
-        NormalizeError::Internal => ("internal", None, Vec::new()),
-        NormalizeError::Unresolved(records) => ("unresolved", None, issues(records)),
-        NormalizeError::LimitExceeded(kind) => {
-            let limit = match kind {
-                LimitKind::Input => "input",
-                LimitKind::Hints => "hints",
-                LimitKind::Candidates => "candidates",
-                LimitKind::Result => "result",
-            };
-            ("limit_exceeded", Some(limit), Vec::new())
-        }
+    let (limit, diagnostics) = match &error {
+        NormalizeError::Unresolved(records) => (None, issues(records)),
+        NormalizeError::LimitExceeded(kind) => (Some(kind.as_str()), Vec::new()),
+        _ => (None, Vec::new()),
     };
-    NativeNormalizationError::new_err((code, error.to_string(), limit, diagnostics))
-}
-
-fn segment_kind(kind: SegmentKind) -> &'static str {
-    match kind {
-        SegmentKind::Verbatim => "verbatim",
-        SegmentKind::Unresolved => "unresolved",
-        SegmentKind::Cardinal => "cardinal",
-        SegmentKind::Ordinal => "ordinal",
-        SegmentKind::Decimal => "decimal",
-        SegmentKind::Digits => "digits",
-        SegmentKind::Percent => "percent",
-        SegmentKind::Money => "money",
-        SegmentKind::Unit => "unit",
-        SegmentKind::Date => "date",
-        SegmentKind::Time => "time",
-        SegmentKind::Abbreviation => "abbreviation",
-        SegmentKind::Pronunciation => "pronunciation",
-        SegmentKind::Range => "range",
-        SegmentKind::Telephone => "telephone",
-        SegmentKind::Iban => "iban",
-        SegmentKind::Roman => "roman",
-        SegmentKind::Electronic => "electronic",
-        SegmentKind::Symbol => "symbol",
-        SegmentKind::Fallback => "fallback",
-    }
+    NativeNormalizationError::new_err((error.code(), error.to_string(), limit, diagnostics))
 }
 
 fn result_record<'py>(py: Python<'py>, result: &NormalizeResult) -> PyResult<Bound<'py, PyTuple>> {
@@ -144,7 +64,7 @@ fn result_record<'py>(py: Python<'py>, result: &NormalizeResult) -> PyResult<Bou
             (
                 segment.range().start(),
                 segment.range().end(),
-                segment_kind(segment.kind()),
+                segment.kind().as_str(),
                 segment.text(),
                 segment.rule_id(),
             )
@@ -256,10 +176,9 @@ impl NativeNormalizer {
             |token| token.signal.with_deadline(deadline),
         );
         let inner = self.inner.clone();
-        let options = NormalizeOptions {
-            ambiguity_policy: policy,
-            hints,
-        };
+        let options = NormalizeOptions::default()
+            .with_ambiguity_policy(policy)
+            .with_hints(hints);
         let result = py.detach(move || inner.normalize_controlled(&text, &options, &control));
         let result = result.map_err(error)?;
         result_record(py, &result)

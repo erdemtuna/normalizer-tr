@@ -14,10 +14,7 @@ fn sentence_period_does_not_release_account_groups_or_certify_invalid_prefixes()
         AmbiguityPolicy::Reject,
         AmbiguityPolicy::Fallback,
     ] {
-        let options = NormalizeOptions {
-            ambiguity_policy: policy,
-            ..Default::default()
-        };
+        let options = NormalizeOptions::default().with_ambiguity_policy(policy);
         let r = n.normalize(&format!("{account}."), &options).unwrap();
         assert_eq!(r.normalized_text(), format!("{expected}."));
         assert_eq!(r.segments()[0].kind(), SegmentKind::Iban);
@@ -25,10 +22,9 @@ fn sentence_period_does_not_release_account_groups_or_certify_invalid_prefixes()
         assert_eq!(
             n.normalize(
                 &format!("{account}."),
-                &NormalizeOptions {
-                    ambiguity_policy: policy,
-                    hints: vec![Hint::new(SourceRange::new(30, 33), HintKind::Ordinal)],
-                }
+                &NormalizeOptions::default()
+                    .with_ambiguity_policy(policy)
+                    .with_hints(vec![Hint::new(SourceRange::new(30, 33), HintKind::Ordinal)])
             ),
             Err(NormalizeError::InvalidHint)
         );
@@ -54,20 +50,14 @@ fn sentence_period_does_not_release_account_groups_or_certify_invalid_prefixes()
         assert_eq!(
             n.normalize(
                 &source,
-                &NormalizeOptions {
-                    ambiguity_policy: AmbiguityPolicy::Reject,
-                    ..Default::default()
-                }
+                &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Reject)
             ),
             Err(NormalizeError::Unresolved(r.issues().to_vec()))
         );
         let fallback = n
             .normalize(
                 &source,
-                &NormalizeOptions {
-                    ambiguity_policy: AmbiguityPolicy::Fallback,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Fallback),
             )
             .unwrap();
         assert_eq!(fallback.fallbacks().len(), 1);
@@ -105,10 +95,7 @@ fn sentence_period_does_not_release_account_groups_or_certify_invalid_prefixes()
     let r = n
         .normalize(
             invalid,
-            &NormalizeOptions {
-                ambiguity_policy: AmbiguityPolicy::Fallback,
-                ..Default::default()
-            },
+            &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Fallback),
         )
         .unwrap();
     assert!(!r.segments().iter().any(|s| s.kind() == SegmentKind::Iban));

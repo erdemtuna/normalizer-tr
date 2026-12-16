@@ -235,7 +235,7 @@ fn validate_input(input: &str, options: &NormalizeOptions) -> Result<(), Normali
     if input.len() > MAX_INPUT_BYTES {
         return Err(NormalizeError::LimitExceeded(LimitKind::Input));
     }
-    if options.hints.len() > MAX_HINTS {
+    if options.hints().len() > MAX_HINTS {
         return Err(NormalizeError::LimitExceeded(LimitKind::Hints));
     }
     if input.trim().is_empty()
@@ -278,9 +278,9 @@ pub(crate) fn run(
     control.check()?;
     validate_input(input, options)?;
     let source = SourceMap::new(input, control)?;
-    let hints = source.hints(&options.hints)?;
+    let hints = source.hints(options.hints())?;
     let mut candidates = classify::collect(&source, &hints, rules, control)?;
-    if options.ambiguity_policy == AmbiguityPolicy::Fallback {
+    if options.ambiguity_policy() == AmbiguityPolicy::Fallback {
         classify::supplement(&source, &mut candidates, control)?;
     }
     check_work(&candidates)?;
@@ -296,7 +296,7 @@ pub(crate) fn run(
         }
         result.verbatim(cursor, range.start)?;
         cursor = range.end;
-        let rendered = match resolution::select(&candidate.reading, options.ambiguity_policy) {
+        let rendered = match resolution::select(&candidate.reading, options.ambiguity_policy()) {
             resolution::Selected::Primary(Value::Composite(value)) => {
                 result.composite(value, candidate.range, &source, control)?;
                 continue;
@@ -316,7 +316,7 @@ pub(crate) fn run(
         result.push(range, rendered)?;
     }
     result.verbatim(cursor, input.len())?;
-    result.finish(options.ambiguity_policy, control)
+    result.finish(options.ambiguity_policy(), control)
 }
 
 #[cfg(test)]

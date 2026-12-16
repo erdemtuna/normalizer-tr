@@ -37,13 +37,13 @@ pub(super) fn policy_name(policy: AmbiguityPolicy) -> &'static str {
 
 pub(super) fn input_fingerprint(text: &str, options: &NormalizeOptions) -> Value {
     let hints: Vec<_> = options
-        .hints
+        .hints()
         .iter()
         .map(|hint| json!({"range": hint.range(), "kind": hint.kind()}))
         .collect();
     json!({
         "text": text,
-        "options": {"ambiguity_policy": options.ambiguity_policy, "hints": hints},
+        "options": {"ambiguity_policy": options.ambiguity_policy(), "hints": hints},
     })
 }
 
@@ -80,7 +80,7 @@ pub(super) fn scaling_row(
 ) -> Value {
     json!({
         "suite": suite, "id": id, "bytes": text.len(),
-        "policy": policy_name(options.ambiguity_policy),
+        "policy": policy_name(options.ambiguity_policy()),
         "method": LONG_METHOD, "input_fingerprint": input_fingerprint(text, options),
         "timing": timing, "outcome": expected,
     })
@@ -130,20 +130,18 @@ pub(super) fn resource_cases() -> Vec<ScalingCase> {
         cases.push(ScalingCase {
             id: "input-over-limit",
             text: "a".repeat(MAX_INPUT_BYTES + 1),
-            options: NormalizeOptions {
-                ambiguity_policy,
-                ..Default::default()
-            },
+            options: NormalizeOptions::default().with_ambiguity_policy(ambiguity_policy),
         });
         cases.push(ScalingCase {
             id: "hints-over-limit",
             text: "1;".repeat(MAX_HINTS + 1),
-            options: NormalizeOptions {
-                ambiguity_policy,
-                hints: (0..=MAX_HINTS)
-                    .map(|i| Hint::new(SourceRange::new(i * 2, i * 2 + 1), HintKind::Cardinal))
-                    .collect(),
-            },
+            options: NormalizeOptions::default()
+                .with_ambiguity_policy(ambiguity_policy)
+                .with_hints(
+                    (0..=MAX_HINTS)
+                        .map(|i| Hint::new(SourceRange::new(i * 2, i * 2 + 1), HintKind::Cardinal))
+                        .collect::<Vec<_>>(),
+                ),
         });
     }
     cases
@@ -187,7 +185,7 @@ pub(super) fn validate_prepared(inventory: &Value, suites: &[(&str, &[ScalingCas
                 (*suite).to_owned(),
                 case.id.to_owned(),
                 case.text.len(),
-                policy_name(case.options.ambiguity_policy).to_owned(),
+                policy_name(case.options.ambiguity_policy()).to_owned(),
             );
             assert!(actual.insert(key), "duplicate prepared workload");
         }

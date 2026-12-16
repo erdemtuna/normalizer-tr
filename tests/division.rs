@@ -5,10 +5,7 @@ use normalizer_tr::{
 };
 
 fn options(policy: AmbiguityPolicy) -> NormalizeOptions {
-    NormalizeOptions {
-        ambiguity_policy: policy,
-        ..Default::default()
-    }
+    NormalizeOptions::default().with_ambiguity_policy(policy)
 }
 
 #[test]
@@ -618,13 +615,12 @@ fn date_neighbors_keep_temporal_ownership() {
             let result = n
                 .normalize(
                     source,
-                    &NormalizeOptions {
-                        ambiguity_policy: policy,
-                        hints: vec![Hint::new(
+                    &NormalizeOptions::default()
+                        .with_ambiguity_policy(policy)
+                        .with_hints(vec![Hint::new(
                             SourceRange::new(hint_range.0, hint_range.1),
                             HintKind::Date,
-                        )],
-                    },
+                        )]),
                 )
                 .unwrap();
             assert!(
@@ -775,10 +771,8 @@ fn an_accepted_disjoint_hint_does_not_veto_the_pair_after_it() {
         AmbiguityPolicy::Reject,
         AmbiguityPolicy::Fallback,
     ] {
-        let mut options = options(policy);
-        options
-            .hints
-            .push(Hint::new(SourceRange::new(0, 3), HintKind::Digits));
+        let options =
+            options(policy).with_hints([Hint::new(SourceRange::new(0, 3), HintKind::Digits)]);
         let r = n.normalize(source, &options).unwrap();
         assert_eq!(r.normalized_text(), "bir iki üç bölü dört", "{policy:?}");
         assert!(
@@ -807,10 +801,9 @@ fn accepted_following_digits_hints_bound_only_their_own_source() {
             let r = n
                 .normalize(
                     source,
-                    &NormalizeOptions {
-                        ambiguity_policy: policy,
-                        hints: vec![Hint::new(hint_range, HintKind::Digits)],
-                    },
+                    &NormalizeOptions::default()
+                        .with_ambiguity_policy(policy)
+                        .with_hints(vec![Hint::new(hint_range, HintKind::Digits)]),
                 )
                 .unwrap();
             assert_eq!(
@@ -881,10 +874,9 @@ fn following_hint_does_not_hide_cancellation_or_expired_deadlines() {
             assert_eq!(
                 n.normalize_controlled(
                     "3/4 /12",
-                    &NormalizeOptions {
-                        ambiguity_policy: policy,
-                        hints: vec![Hint::new(SourceRange::new(4, 7), HintKind::Digits)],
-                    },
+                    &NormalizeOptions::default()
+                        .with_ambiguity_policy(policy)
+                        .with_hints(vec![Hint::new(SourceRange::new(4, 7), HintKind::Digits)]),
                     &control
                 ),
                 Err(NormalizeError::Cancelled)
@@ -912,10 +904,9 @@ fn following_hints_do_not_bypass_admission_or_the_original_left_boundary() {
             assert_eq!(
                 n.normalize(
                     source,
-                    &NormalizeOptions {
-                        ambiguity_policy: policy,
-                        hints: vec![Hint::new(SourceRange::new(start, end), kind)],
-                    }
+                    &NormalizeOptions::default()
+                        .with_ambiguity_policy(policy)
+                        .with_hints(vec![Hint::new(SourceRange::new(start, end), kind)])
                 ),
                 Err(NormalizeError::InvalidHint),
                 "{source} {policy:?}"
@@ -924,10 +915,9 @@ fn following_hints_do_not_bypass_admission_or_the_original_left_boundary() {
         let source = "1/ 3/4 /12";
         let result = n.normalize(
             source,
-            &NormalizeOptions {
-                ambiguity_policy: policy,
-                hints: vec![Hint::new(SourceRange::new(7, 10), HintKind::Digits)],
-            },
+            &NormalizeOptions::default()
+                .with_ambiguity_policy(policy)
+                .with_hints(vec![Hint::new(SourceRange::new(7, 10), HintKind::Digits)]),
         );
         if policy == AmbiguityPolicy::Reject {
             let Err(NormalizeError::Unresolved(issues)) = result else {

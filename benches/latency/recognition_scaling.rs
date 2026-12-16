@@ -104,10 +104,7 @@ pub(super) fn cases() -> Vec<ScalingCase> {
                 cases.push(ScalingCase {
                     id: path,
                     text: input.clone(),
-                    options: NormalizeOptions {
-                        ambiguity_policy,
-                        ..Default::default()
-                    },
+                    options: NormalizeOptions::default().with_ambiguity_policy(ambiguity_policy),
                 });
             }
         }
@@ -128,7 +125,7 @@ pub(super) fn measure(normalizer: &Normalizer, cases: Vec<ScalingCase>) -> Value
             check_phone(
                 &expected,
                 input.len() / PHONE_PATTERN.len(),
-                options.ambiguity_policy,
+                options.ambiguity_policy(),
             );
         } else {
             check_url(&expected, &input);

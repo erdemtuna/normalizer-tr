@@ -47,11 +47,11 @@ fn scanner_workload_inventory_is_exact_and_unique() {
     let actual: BTreeSet<_> = cases
         .iter()
         .map(|case| {
-            assert!(case.options.hints.is_empty());
+            assert!(case.options.hints().is_empty());
             (
                 case.id,
                 case.text.len(),
-                format!("{:?}", case.options.ambiguity_policy),
+                format!("{:?}", case.options.ambiguity_policy()),
             )
         })
         .collect();
@@ -64,7 +64,7 @@ fn unchanged_core_satisfies_every_scanner_oracle() {
     let normalizer = Normalizer::new().unwrap();
     for case in scanner_scaling::cases() {
         assert!(matches!(
-            case.options.ambiguity_policy,
+            case.options.ambiguity_policy(),
             AmbiguityPolicy::Preserve | AmbiguityPolicy::Reject | AmbiguityPolicy::Fallback
         ));
         scanner_scaling::check(&case, &normalizer.normalize(&case.text, &case.options));

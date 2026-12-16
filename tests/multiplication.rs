@@ -42,10 +42,7 @@ fn flat_products_keep_quantity_readings_and_original_components() {
             let r = n
                 .normalize(
                     source,
-                    &NormalizeOptions {
-                        ambiguity_policy: policy,
-                        ..Default::default()
-                    },
+                    &NormalizeOptions::default().with_ambiguity_policy(policy),
                 )
                 .unwrap();
             assert_eq!(r.normalized_text(), expected, "{source} {policy:?}");
@@ -154,10 +151,7 @@ fn operator_padding_preserves_exact_component_ownership() {
                 let result = n
                     .normalize(
                         &input,
-                        &NormalizeOptions {
-                            ambiguity_policy: policy,
-                            ..Default::default()
-                        },
+                        &NormalizeOptions::default().with_ambiguity_policy(policy),
                     )
                     .unwrap();
                 assert_eq!(
@@ -212,10 +206,7 @@ fn invalid_products_are_atomic_and_do_not_evaluate_or_swallow_values() {
         assert_eq!(
             n.normalize(
                 source,
-                &NormalizeOptions {
-                    ambiguity_policy: AmbiguityPolicy::Reject,
-                    ..Default::default()
-                }
+                &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Reject)
             ),
             Err(NormalizeError::Unresolved(r.issues().to_vec())),
         );
@@ -229,10 +220,9 @@ fn invalid_products_are_atomic_and_do_not_evaluate_or_swallow_values() {
         assert_eq!(
             n.normalize(
                 source,
-                &NormalizeOptions {
-                    ambiguity_policy: policy,
-                    hints: vec![Hint::new(SourceRange::new(0, 2), HintKind::Cardinal)],
-                }
+                &NormalizeOptions::default()
+                    .with_ambiguity_policy(policy)
+                    .with_hints(vec![Hint::new(SourceRange::new(0, 2), HintKind::Cardinal)])
             ),
             Err(NormalizeError::InvalidHint)
         );

@@ -70,10 +70,8 @@ fn buffered_report_propagates_write_and_flush_errors() {
 
 #[test]
 fn snapshots_preserve_exact_options_and_structured_failures() {
-    let options = NormalizeOptions {
-        hints: vec![Hint::new(SourceRange::new(1, 3), HintKind::Cardinal)],
-        ..Default::default()
-    };
+    let options = NormalizeOptions::default()
+        .with_hints(vec![Hint::new(SourceRange::new(1, 3), HintKind::Cardinal)]);
     let fingerprint = support::input_fingerprint("ö1", &options);
     assert_eq!(fingerprint["text"], "ö1");
     assert_eq!(fingerprint["options"]["ambiguity_policy"], "Preserve");

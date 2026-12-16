@@ -111,10 +111,7 @@ fn primary(n: &Normalizer, source: &str, expected: &str) {
         let result = n
             .normalize(
                 source,
-                &NormalizeOptions {
-                    ambiguity_policy: policy,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(policy),
             )
             .unwrap();
         assert_eq!(result.normalized_text(), expected, "{source} {policy:?}");
@@ -181,10 +178,7 @@ fn approved_punctuation_keeps_source_partitions_and_spacing() {
             let result = n
                 .normalize(
                     source,
-                    &NormalizeOptions {
-                        ambiguity_policy: policy,
-                        ..Default::default()
-                    },
+                    &NormalizeOptions::default().with_ambiguity_policy(policy),
                 )
                 .unwrap();
             assert_eq!(result.normalized_text(), expected, "{source}");
@@ -231,10 +225,7 @@ fn unknown_prose_and_ambiguous_lists_are_not_inferred() {
             let result = n
                 .normalize(
                     source,
-                    &NormalizeOptions {
-                        ambiguity_policy: policy,
-                        ..Default::default()
-                    },
+                    &NormalizeOptions::default().with_ambiguity_policy(policy),
                 )
                 .unwrap();
             assert_eq!(result.normalized_text(), source, "{source}");
@@ -273,20 +264,14 @@ fn unmatched_suffixes_are_whole_findings_not_silent_repairs() {
         assert_eq!(
             n.normalize(
                 source,
-                &NormalizeOptions {
-                    ambiguity_policy: AmbiguityPolicy::Reject,
-                    ..Default::default()
-                }
+                &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Reject)
             ),
             Err(NormalizeError::Unresolved(preserve.issues().to_vec()))
         );
         let fallback = n
             .normalize(
                 source,
-                &NormalizeOptions {
-                    ambiguity_policy: AmbiguityPolicy::Fallback,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Fallback),
             )
             .unwrap();
         assert!(fallback.complete() && fallback.fallback_used());
@@ -316,20 +301,14 @@ fn invalid_list_members_keep_scoped_issues_and_complete_reject_collection() {
     assert_eq!(
         n.normalize(
             source,
-            &NormalizeOptions {
-                ambiguity_policy: AmbiguityPolicy::Reject,
-                ..Default::default()
-            }
+            &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Reject)
         ),
         Err(NormalizeError::Unresolved(preserve.issues().to_vec()))
     );
     let fallback = n
         .normalize(
             source,
-            &NormalizeOptions {
-                ambiguity_policy: AmbiguityPolicy::Fallback,
-                ..Default::default()
-            },
+            &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Fallback),
         )
         .unwrap();
     assert!(fallback.complete() && fallback.issues().is_empty());
@@ -367,13 +346,10 @@ fn protected_contexts_and_roman_intent_keep_priority() {
         let result = n
             .normalize(
                 source,
-                &NormalizeOptions {
-                    hints: vec![Hint::new(
-                        SourceRange::new(0, source.len()),
-                        HintKind::Roman,
-                    )],
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_hints(vec![Hint::new(
+                    SourceRange::new(0, source.len()),
+                    HintKind::Roman,
+                )]),
             )
             .unwrap();
         assert_eq!(result.segments()[0].kind(), SegmentKind::Roman);
@@ -382,13 +358,10 @@ fn protected_contexts_and_roman_intent_keep_priority() {
         assert_eq!(
             n.normalize(
                 source,
-                &NormalizeOptions {
-                    hints: vec![Hint::new(
-                        SourceRange::new(0, source.len()),
-                        HintKind::Roman
-                    )],
-                    ..Default::default()
-                }
+                &NormalizeOptions::default().with_hints(vec![Hint::new(
+                    SourceRange::new(0, source.len()),
+                    HintKind::Roman
+                )])
             ),
             Err(NormalizeError::InvalidHint)
         );
@@ -403,10 +376,7 @@ fn abbreviation_lists_obey_existing_candidate_limits() {
         assert_eq!(
             n.normalize(
                 &source,
-                &NormalizeOptions {
-                    ambiguity_policy: policy,
-                    ..Default::default()
-                }
+                &NormalizeOptions::default().with_ambiguity_policy(policy)
             ),
             Err(NormalizeError::LimitExceeded(LimitKind::Candidates))
         );
@@ -421,10 +391,7 @@ fn long_mixed_unknown_lists_remain_verbatim() {
         let result = n
             .normalize(
                 &source,
-                &NormalizeOptions {
-                    ambiguity_policy: policy,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(policy),
             )
             .unwrap();
         assert_eq!(result.normalized_text(), source);

@@ -35,10 +35,7 @@ fn products_stop_before_independently_owned_address_fields() {
             let result = n
                 .normalize(
                     source,
-                    &NormalizeOptions {
-                        ambiguity_policy,
-                        ..Default::default()
-                    },
+                    &NormalizeOptions::default().with_ambiguity_policy(ambiguity_policy),
                 )
                 .unwrap();
             assert_eq!(result.normalized_text(), expected);
@@ -55,13 +52,12 @@ fn products_stop_before_independently_owned_address_fields() {
             assert_eq!(
                 n.normalize(
                     source,
-                    &NormalizeOptions {
-                        ambiguity_policy,
-                        hints: vec![Hint::new(
+                    &NormalizeOptions::default()
+                        .with_ambiguity_policy(ambiguity_policy)
+                        .with_hints(vec![Hint::new(
                             SourceRange::new(product_start, product_start + 1),
                             HintKind::Cardinal
-                        )],
-                    }
+                        )])
                 ),
                 Err(NormalizeError::InvalidHint)
             );
@@ -87,10 +83,7 @@ fn clock_range_admission_does_not_claim_grouped_numbers_or_date_prose() {
             let result = n
                 .normalize(
                     source,
-                    &NormalizeOptions {
-                        ambiguity_policy,
-                        ..Default::default()
-                    },
+                    &NormalizeOptions::default().with_ambiguity_policy(ambiguity_policy),
                 )
                 .unwrap();
             assert_eq!(result.normalized_text(), expected);
@@ -134,20 +127,14 @@ fn mixed_arithmetic_never_certifies_a_product_prefix() {
         assert_eq!(
             n.normalize(
                 source,
-                &NormalizeOptions {
-                    ambiguity_policy: AmbiguityPolicy::Reject,
-                    ..Default::default()
-                }
+                &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Reject)
             ),
             Err(NormalizeError::Unresolved(preserved.issues().to_vec()))
         );
         let fallback = n
             .normalize(
                 source,
-                &NormalizeOptions {
-                    ambiguity_policy: AmbiguityPolicy::Fallback,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Fallback),
             )
             .unwrap();
         assert_eq!(fallback.fallbacks().len(), 1);
@@ -190,20 +177,14 @@ fn protected_phone_operands_are_not_signed_cardinals() {
         assert_eq!(
             n.normalize(
                 source,
-                &NormalizeOptions {
-                    ambiguity_policy: AmbiguityPolicy::Reject,
-                    ..Default::default()
-                }
+                &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Reject)
             ),
             Err(NormalizeError::Unresolved(preserved.issues().to_vec()))
         );
         let fallback = n
             .normalize(
                 source,
-                &NormalizeOptions {
-                    ambiguity_policy: AmbiguityPolicy::Fallback,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Fallback),
             )
             .unwrap();
         assert!(

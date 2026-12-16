@@ -61,10 +61,7 @@ pub(super) fn expanded() -> Vec<ScalingCase> {
                 cases.push(ScalingCase {
                     id,
                     text: text.clone(),
-                    options: NormalizeOptions {
-                        ambiguity_policy,
-                        ..Default::default()
-                    },
+                    options: NormalizeOptions::default().with_ambiguity_policy(ambiguity_policy),
                 });
             }
         }
@@ -97,12 +94,11 @@ pub(super) fn limits() -> Vec<ScalingCase> {
         (
             "maximum-hints",
             "1;".repeat(256),
-            NormalizeOptions {
-                hints: (0..256)
+            NormalizeOptions::default().with_hints(
+                (0..256)
                     .map(|i| Hint::new(SourceRange::new(i * 2, i * 2 + 1), HintKind::Cardinal))
-                    .collect(),
-                ..Default::default()
-            },
+                    .collect::<Vec<_>>(),
+            ),
         ),
         (
             "candidate-limit",

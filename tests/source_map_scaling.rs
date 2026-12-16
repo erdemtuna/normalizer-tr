@@ -18,7 +18,7 @@ fn inventory_has_exact_main_hint_and_error_controls() {
         assert!(actual.insert((
             case.id,
             case.text.len(),
-            support::policy_name(case.options.ambiguity_policy),
+            support::policy_name(case.options.ambiguity_policy()),
         )));
     }
     let mut expected = BTreeSet::new();
@@ -69,11 +69,11 @@ fn inventory_has_exact_main_hint_and_error_controls() {
             "hints-255" => 255,
             _ => 256,
         };
-        assert_eq!(case.options.hints.len(), count);
+        assert_eq!(case.options.hints().len(), count);
         if case.id == "hints-reversed-valid" {
             assert!(
                 case.options
-                    .hints
+                    .hints()
                     .windows(2)
                     .all(|pair| pair[0].range().start() > pair[1].range().start())
             );
@@ -94,7 +94,7 @@ fn every_workload_has_independently_checked_repeatable_public_outcomes() {
         assert_eq!(fingerprint["text"], case.text);
         assert_eq!(
             fingerprint["options"]["hints"].as_array().unwrap().len(),
-            case.options.hints.len()
+            case.options.hints().len()
         );
         let outcome = support::outcome(before);
         if case.id.starts_with("hints-invalid-") {

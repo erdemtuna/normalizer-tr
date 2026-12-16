@@ -17,10 +17,7 @@ fn complete_notation_sentences_have_independent_primary_goldens_in_every_policy(
             let r = n
                 .normalize(
                     source,
-                    &NormalizeOptions {
-                        ambiguity_policy: policy,
-                        ..Default::default()
-                    },
+                    &NormalizeOptions::default().with_ambiguity_policy(policy),
                 )
                 .unwrap();
             assert_eq!(

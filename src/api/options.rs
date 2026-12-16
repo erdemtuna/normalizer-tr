@@ -61,10 +61,76 @@ impl Hint {
 }
 
 /// Per-call options. Source-faithful fallback is opt-in.
+///
+/// Start from [`Default`] (Preserve, no hints) and chain `with_*` methods.
+///
+/// ```
+/// use normalizer_tr::{AmbiguityPolicy, Hint, HintKind, NormalizeOptions, SourceRange};
+///
+/// let options = NormalizeOptions::default()
+///     .with_ambiguity_policy(AmbiguityPolicy::Fallback)
+///     .with_hints([Hint::new(SourceRange::new(0, 2), HintKind::Roman)]);
+/// assert_eq!(options.ambiguity_policy(), AmbiguityPolicy::Fallback);
+/// assert_eq!(options.hints().len(), 1);
+/// ```
 #[derive(Clone, Debug, Default)]
 pub struct NormalizeOptions {
     /// Preserve by default; explicitly reject or apply source-faithful fallback.
     pub ambiguity_policy: AmbiguityPolicy,
     /// Non-overlapping, whole-expression hints in original-source coordinates.
     pub hints: Vec<Hint>,
+}
+
+impl NormalizeOptions {
+    /// Replace the ambiguity policy.
+    #[must_use]
+    pub const fn with_ambiguity_policy(mut self, policy: AmbiguityPolicy) -> Self {
+        self.ambiguity_policy = policy;
+        self
+    }
+    /// Replace all hints. A `Vec` is moved without copying.
+    ///
+    /// Hints are not validated here; normalization validates their coordinates,
+    /// overlap and content against the input.
+    #[must_use]
+    pub fn with_hints(mut self, hints: impl Into<Vec<Hint>>) -> Self {
+        self.hints = hints.into();
+        self
+    }
+    /// Selected ambiguity policy.
+    pub const fn ambiguity_policy(&self) -> AmbiguityPolicy {
+        self.ambiguity_policy
+    }
+    /// Hints in caller order.
+    pub fn hints(&self) -> &[Hint] {
+        &self.hints
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{AmbiguityPolicy, Hint, HintKind, NormalizeOptions};
+    use crate::SourceRange;
+
+    #[test]
+    fn defaults_preserve_without_hints() {
+        let options = NormalizeOptions::default();
+        assert_eq!(options.ambiguity_policy(), AmbiguityPolicy::Preserve);
+        assert!(options.hints().is_empty());
+    }
+
+    #[test]
+    fn builders_replace_values_without_validating_hints() {
+        let reversed = Hint::new(SourceRange::new(9, 2), HintKind::Cardinal);
+        let roman = Hint::new(SourceRange::new(0, 2), HintKind::Roman);
+        let options = NormalizeOptions::default()
+            .with_ambiguity_policy(AmbiguityPolicy::Reject)
+            .with_hints(vec![reversed, reversed])
+            .with_ambiguity_policy(AmbiguityPolicy::Fallback)
+            .with_hints([roman]);
+        assert_eq!(options.ambiguity_policy(), AmbiguityPolicy::Fallback);
+        assert_eq!(options.hints(), [roman]);
+        let unchecked = NormalizeOptions::default().with_hints(vec![reversed]);
+        assert_eq!(unchecked.hints(), [reversed]);
+    }
 }

@@ -164,10 +164,7 @@ pub(super) fn cases() -> Vec<ScalingCase> {
                 cases.push(ScalingCase {
                     id: family.id(),
                     text: text.clone(),
-                    options: NormalizeOptions {
-                        ambiguity_policy,
-                        ..Default::default()
-                    },
+                    options: NormalizeOptions::default().with_ambiguity_policy(ambiguity_policy),
                 });
             }
         }
@@ -395,7 +392,7 @@ fn check_result(
     segments: &[ExpectedSegment],
     findings: &[ExpectedFinding],
 ) {
-    let fallback = case.options.ambiguity_policy == AmbiguityPolicy::Fallback;
+    let fallback = case.options.ambiguity_policy() == AmbiguityPolicy::Fallback;
     assert_eq!(result.normalized_text(), text, "{}", case.id);
     assert_eq!(result.locale(), "tr-TR");
     assert_eq!(result.complete(), findings.is_empty() || fallback);
@@ -455,7 +452,7 @@ pub(super) fn check(case: &ScalingCase, result: &Result<NormalizeResult, Normali
         .into_iter()
         .find(|family| family.id() == case.id)
         .expect("registered scanner family");
-    assert!(case.options.hints.is_empty());
+    assert!(case.options.hints().is_empty());
     assert_eq!(case.text, family.input(case.text.len()));
     if family.is_limit() {
         let blocks = case.text.len() / family.pattern().len();
@@ -468,7 +465,7 @@ pub(super) fn check(case: &ScalingCase, result: &Result<NormalizeResult, Normali
         );
         return;
     }
-    let policy = case.options.ambiguity_policy;
+    let policy = case.options.ambiguity_policy();
     let mut segments = Vec::new();
     let mut findings = Vec::new();
     let text = if matches!(family, Family::SingleIdentifier) {
