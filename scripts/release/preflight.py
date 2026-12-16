@@ -3,19 +3,24 @@ import os
 import subprocess
 import tomllib
 
-from scripts.common import ROOT, JsonMapping, version
+from scripts.common import (
+    ROOT,
+    JsonMapping,
+    StableVersion,
+    parse_stable_version,
+    version,
+)
 from scripts.verification.changelog import (
     BEHAVIOR_CHANGES,
     BREAKING_CHANGES,
     entries,
-    parse_version,
     read,
 )
 
 FIRST_STABLE_MAJOR = 1
 
 
-def release_level(previous: tuple[int, int, int], current: tuple[int, int, int]) -> str:
+def release_level(previous: StableVersion, current: StableVersion) -> str:
     if current <= previous:
         raise RuntimeError(f"release version must increase from {previous}")
     if current[0] != previous[0]:
@@ -25,7 +30,7 @@ def release_level(previous: tuple[int, int, int], current: tuple[int, int, int])
 
 def check_release_level(changelog: str, release: str) -> None:
     """Reject a release whose changelog sections need a higher version level."""
-    current = parse_version(release)
+    current = parse_stable_version(release)
     if current is None:
         raise RuntimeError(f"release version is not X.Y.Z: {release}")
     found = entries(changelog)
@@ -35,18 +40,23 @@ def check_release_level(changelog: str, release: str) -> None:
     )
     if index is None:
         raise RuntimeError(f"CHANGELOG.md has no finalized entry for {release}")
+    notes = found[index]
+    if misspelled := notes.misspelled_reserved_headings():
+        written, reserved = misspelled[0]
+        raise RuntimeError(
+            f"{release} has '### {written}'; write the reserved '### {reserved}'"
+        )
     previous = next(
         (
             parsed
             for item in found[index + 1 :]
-            if (parsed := parse_version(item.title)) is not None
+            if (parsed := parse_stable_version(item.title)) is not None
         ),
         None,
     )
     if previous is None:
         return
     level = release_level(previous, current)
-    notes = found[index]
     if level == "patch":
         for heading in (BREAKING_CHANGES, BEHAVIOR_CHANGES):
             if notes.has_content(heading):

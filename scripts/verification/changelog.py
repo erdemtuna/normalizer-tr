@@ -8,12 +8,21 @@ from pathlib import Path
 UNRELEASED = "Unreleased"
 BREAKING_CHANGES = "Breaking changes"
 BEHAVIOR_CHANGES = "Behavior changes"
+RESERVED_HEADINGS = (BREAKING_CHANGES, BEHAVIOR_CHANGES)
 
 ENTRY_PREFIX = "## "
 SECTION_PREFIX = "### "
 FENCE = "```"
 ENTRY_TITLE = re.compile(r"(?P<title>[^\s]+)(?: - \d{4}-\d{2}-\d{2})?")
-VERSION = re.compile(r"(?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)")
+
+
+def _spelling_key(heading: str) -> str:
+    """Fold case, British spelling and plurality so near-misses compare equal."""
+    words = heading.casefold().replace("behaviour", "behavior").rstrip(" :").split()
+    return " ".join(word.removesuffix("s") for word in words)
+
+
+_RESERVED_KEYS = {_spelling_key(heading): heading for heading in RESERVED_HEADINGS}
 
 
 @dataclass(frozen=True)
@@ -22,6 +31,12 @@ class Entry:
 
     title: str
     lines: tuple[str, ...]
+
+    def headings(self) -> Iterator[str]:
+        """Yield `###` section headings outside fenced blocks, in order."""
+        for line, fenced in _structural_lines(self.lines):
+            if not fenced and line.startswith(SECTION_PREFIX):
+                yield line[len(SECTION_PREFIX) :].strip()
 
     def section(self, heading: str) -> str | None:
         """Return the stripped text under `### heading`, or None when absent."""
@@ -39,6 +54,15 @@ class Entry:
 
     def has_content(self, heading: str) -> bool:
         return bool(self.section(heading))
+
+    def misspelled_reserved_headings(self) -> list[tuple[str, str]]:
+        """Return `(written, reserved)` pairs for headings a check would miss."""
+        return [
+            (heading, reserved)
+            for heading in self.headings()
+            if (reserved := _RESERVED_KEYS.get(_spelling_key(heading))) is not None
+            and heading != reserved
+        ]
 
 
 def _structural_lines(lines: tuple[str, ...]) -> Iterator[tuple[str, bool]]:
@@ -78,10 +102,3 @@ def entry(text: str, title: str) -> Entry | None:
 
 def read(root: Path) -> str:
     return (root / "CHANGELOG.md").read_text(encoding="utf-8")
-
-
-def parse_version(value: str) -> tuple[int, int, int] | None:
-    match = VERSION.fullmatch(value)
-    if match is None:
-        return None
-    return int(match["major"]), int(match["minor"]), int(match["patch"])

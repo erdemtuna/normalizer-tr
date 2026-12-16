@@ -1,4 +1,9 @@
-"""Compare public outcomes; golden tests, not this report, approve behavior."""
+"""Compare public outcomes of a base and head across the shared fixtures.
+
+The report is review evidence; golden tests approve behavior. With
+`--require-changelog`, versioned outcome changes also need a new Unreleased
+`Behavior changes` entry (docs/compatibility.md).
+"""
 
 import argparse
 import json
@@ -22,6 +27,10 @@ from scripts.common import (
 from scripts.verification.changelog import BEHAVIOR_CHANGES, UNRELEASED, entry, read
 
 POLICIES = {"preserve", "reject", "fallback"}
+UNVERSIONED_RESULT_FIELDS = ("normalizer_id",)
+"""Result provenance that changes every release; never compared."""
+UNVERSIONED_ISSUE_FIELDS = ("explanation",)
+"""Human-readable issue text: reported, but not a versioned change."""
 
 ProbeKey: TypeAlias = tuple[str, str]
 
@@ -41,17 +50,18 @@ class ContractChange(TypedDict):
 
 def semantic_outcome(outcome: JsonObject) -> JsonObject:
     value: JsonObject = json.loads(json.dumps(outcome))
-    if "result" in value:
-        value["result"].pop("normalizer_id", None)
+    for field in UNVERSIONED_RESULT_FIELDS:
+        value.get("result", {}).pop(field, None)
     return value
 
 
 def versioned_outcome(outcome: JsonObject) -> JsonObject:
-    """Drop issue explanation text, which is human-readable and not versioned."""
+    """Return the outcome without fields that are not part of the contract."""
     value = semantic_outcome(outcome)
     for issues in (value.get("result", {}).get("issues", []), value.get("issues", [])):
         for issue in issues:
-            issue.pop("explanation", None)
+            for field in UNVERSIONED_ISSUE_FIELDS:
+                issue.pop(field, None)
     return value
 
 
@@ -229,13 +239,21 @@ def run_comparison(base: Path, head: Path, output: Path) -> list[ContractChange]
             "changes": changes,
         },
     )
+    versioned = {
+        (change["id"], change["policy"]) for change in behavior_changes(changes)
+    }
     summary = (
         f"## Public behavior comparison\n\n{len(changes)} changed case/policy outcomes "
-        f"across {len(cases)} inputs. Full before/after records: `comparison.json`.\n"
-        "\nIntentional changes belong in reviewed golden fixtures and migration notes.\n"
+        f"across {len(cases)} inputs; {len(versioned)} change versioned fields. "
+        "Full before/after records: `comparison.json`.\n"
+        "\nIntentional changes belong in reviewed golden fixtures and migration notes. "
+        "Versioned changes also need a new Unreleased `Behavior changes` changelog "
+        "entry (docs/compatibility.md).\n"
     )
     if changes:
-        summary += "\n| Case | Policy | Changed fields |\n|---|---|---|\n"
+        summary += (
+            "\n| Case | Policy | Versioned | Changed fields |\n|---|---|---|---|\n"
+        )
         for row in changes:
             old, new = row["before"], row["after"]
             fields = [
@@ -249,7 +267,10 @@ def run_comparison(base: Path, head: Path, output: Path) -> list[ContractChange]
                     for key in sorted(old["result"].keys() | new["result"].keys())
                     if old["result"].get(key) != new["result"].get(key)
                 ]
-            summary += f"| {row['id']} | {row['policy']} | {', '.join(fields)} |\n"
+            marker = "yes" if (row["id"], row["policy"]) in versioned else "no"
+            summary += (
+                f"| {row['id']} | {row['policy']} | {marker} | {', '.join(fields)} |\n"
+            )
     (output / "summary.md").write_text(summary, encoding="utf-8")
     append_step_summary(summary)
     print(summary)

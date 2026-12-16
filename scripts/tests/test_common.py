@@ -9,10 +9,20 @@ from unittest.mock import patch
 
 from scripts.common import (
     check_source_revisions,
+    parse_stable_version,
     policy_contract_fixture,
     source_revisions,
     write,
 )
+
+
+class StableVersionTests(unittest.TestCase):
+    def test_versions_are_exact_numeric_triples(self) -> None:
+        self.assertEqual(parse_stable_version("0.10.2"), (0, 10, 2))
+        self.assertEqual(parse_stable_version("10.0.0"), (10, 0, 0))
+        for value in ("Unreleased", "1.0", "1.0.0-rc.1", "v1.0.0", "01.0.0", "1.0.0 "):
+            with self.subTest(value=value):
+                self.assertIsNone(parse_stable_version(value))
 
 
 class CommonTests(unittest.TestCase):

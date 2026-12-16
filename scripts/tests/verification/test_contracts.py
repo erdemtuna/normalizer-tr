@@ -143,6 +143,26 @@ class RecordedBehaviorTests(unittest.TestCase):
         changes = compare(before, after)
         self.assertEqual(len(changes), 2)
         require_recorded_behavior_changes(changelog(None), changelog(None), changes)
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "report"
+            with (
+                patch(
+                    "scripts.verification.contracts.source_revisions",
+                    return_value={Path("base"): "b", Path("head"): "h", ROOT: "t"},
+                ),
+                patch(
+                    "scripts.verification.contracts.inputs",
+                    return_value=[{"id": "quantity"}],
+                ),
+                patch(
+                    "scripts.verification.contracts.probe", side_effect=[before, after]
+                ),
+                patch("scripts.verification.contracts.check_source_revisions"),
+            ):
+                run_comparison(Path("base"), Path("head"), output)
+            summary = (output / "summary.md").read_text(encoding="utf-8")
+        self.assertIn("0 change versioned fields", summary)
+        self.assertIn("| quantity | preserve | no | result.issues |", summary)
         after[0]["outcome"]["result"]["issues"][0]["category"] = "Unsupported"
         with self.assertRaisesRegex(RuntimeError, "quantity: preserve"):
             require_recorded_behavior_changes(

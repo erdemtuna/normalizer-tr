@@ -139,3 +139,6 @@ class WasmPackageTests(unittest.TestCase):
                 self.assertRaisesRegex(RuntimeError, "stable"),
             ):
                 require_newer_than_latest("0.10.0")
+        metadata.return_value = "0.9.9"
+        with self.assertRaisesRegex(RuntimeError, "0.10.0-rc.1 must be a stable"):
+            require_newer_than_latest("0.10.0-rc.1")

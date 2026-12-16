@@ -51,6 +51,12 @@ class ReleaseLevelTests(unittest.TestCase):
             check_release_level(changelog("0.11.0", "0.10.0"), "0.11")
         check_release_level("## 0.3.0\n\n### Behavior changes\n\n- First.\n", "0.3.0")
 
+    def test_misspelled_reserved_headings_cannot_bypass_the_level_check(self) -> None:
+        with self.assertRaisesRegex(RuntimeError, "reserved '### Behavior changes'"):
+            check_release_level(
+                changelog("0.10.1", "0.10.0", "Behaviour changes"), "0.10.1"
+            )
+
     def test_repository_history_is_classified(self) -> None:
         text = read(ROOT)
         check_release_level(text, VERSION)

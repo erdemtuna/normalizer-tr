@@ -75,8 +75,8 @@ impl Segment {
     /// `date.gregorian`.
     ///
     /// Dot-separated lowercase ASCII alphanumeric words; the first names the
-    /// reading family. Renaming an identifier is a behavior change listed in the
-    /// changelog.
+    /// reading family. Renaming, splitting or merging an identifier is a
+    /// behavior change listed in the changelog.
     pub const fn rule_id(&self) -> &'static str {
         self.rule_id
     }

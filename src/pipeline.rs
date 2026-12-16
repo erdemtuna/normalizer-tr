@@ -1,4 +1,4 @@
-use crate::verbalize::Rendered;
+use crate::verbalize::{Rendered, rule};
 use std::mem::size_of;
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -85,7 +85,7 @@ impl<'a> ResultBuilder<'a> {
             range,
             kind: rendered.kind,
             text: rendered.text,
-            rule_id: rendered.rule_id,
+            rule_id: rendered.rule_id.as_str(),
         });
         Ok(())
     }
@@ -141,11 +141,7 @@ impl<'a> ResultBuilder<'a> {
             original_category: request.category(),
             strategy,
         });
-        Ok(Rendered::new(
-            SegmentKind::Fallback,
-            "source.fallback",
-            text,
-        ))
+        Ok(Rendered::new(SegmentKind::Fallback, rule::FALLBACK, text))
     }
 
     fn preserve(
@@ -161,7 +157,7 @@ impl<'a> ResultBuilder<'a> {
         });
         Ok(Rendered::new(
             SegmentKind::Unresolved,
-            "source.unresolved",
+            rule::UNRESOLVED,
             self.input[range.start..range.end].to_owned(),
         ))
     }

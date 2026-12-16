@@ -9,6 +9,9 @@ use crate::{
     numerals,
 };
 
+pub(crate) mod rule;
+use rule::RuleId;
+
 pub(crate) fn date_spoken(date: Date) -> Spoken {
     let mut year = numerals::cardinal(u64::from(date.year()));
     let prefix = format!(
@@ -37,12 +40,12 @@ pub(crate) fn time_spoken(time: Clock) -> Spoken {
 
 pub(crate) struct Rendered {
     pub(crate) kind: SegmentKind,
-    pub(crate) rule_id: &'static str,
+    pub(crate) rule_id: RuleId,
     pub(crate) text: String,
 }
 
 impl Rendered {
-    pub(crate) fn new(kind: SegmentKind, rule_id: &'static str, text: String) -> Self {
+    pub(crate) fn new(kind: SegmentKind, rule_id: RuleId, text: String) -> Self {
         Self {
             kind,
             rule_id,
@@ -52,7 +55,7 @@ impl Rendered {
 }
 
 fn numeric(number: &Numeric) -> Rendered {
-    Rendered::new(number.kind(), "number", number.render().into_text())
+    Rendered::new(number.kind(), rule::NUMBER, number.render().into_text())
 }
 
 fn quantity(value: &Quantity) -> Rendered {
@@ -61,32 +64,34 @@ fn quantity(value: &Quantity) -> Rendered {
     } else {
         SegmentKind::Unit
     };
-    Rendered::new(kind, "quantity", value.render().into_text())
+    Rendered::new(kind, rule::QUANTITY, value.render().into_text())
 }
 
 pub(crate) fn render(value: &Value) -> Result<Rendered, NormalizeError> {
     Ok(match value {
         Value::Composite(_) => return Err(NormalizeError::Internal),
         Value::Numeric(number) => numeric(number),
-        Value::Digits(text) => {
-            Rendered::new(SegmentKind::Digits, "digits.hint", numerals::digits(text))
-        }
+        Value::Digits(text) => Rendered::new(
+            SegmentKind::Digits,
+            rule::DIGITS_HINT,
+            numerals::digits(text),
+        ),
         Value::IdentifierDigits(text) => Rendered::new(
             SegmentKind::Digits,
-            "digits.identifier",
+            rule::DIGITS_IDENTIFIER,
             numerals::digits(text),
         ),
         Value::Date(date, tail) => {
             let mut spoken = date_spoken(*date);
             tail.apply(&mut spoken);
-            Rendered::new(SegmentKind::Date, "date.gregorian", spoken.into_text())
+            Rendered::new(SegmentKind::Date, rule::DATE, spoken.into_text())
         }
         Value::Time(time, locative) => {
             let mut spoken = time_spoken(*time);
             if *locative {
                 spoken.inflect(Inflection::Locative);
             }
-            Rendered::new(SegmentKind::Time, "time.digital", spoken.into_text())
+            Rendered::new(SegmentKind::Time, rule::TIME, spoken.into_text())
         }
         Value::Percent(number, case) => {
             let mut spoken = numerals::number(number);
@@ -94,26 +99,26 @@ pub(crate) fn render(value: &Value) -> Result<Rendered, NormalizeError> {
                 case.apply(&mut spoken);
             }
             spoken.prefix("yüzde ");
-            Rendered::new(SegmentKind::Percent, "percent", spoken.into_text())
+            Rendered::new(SegmentKind::Percent, rule::PERCENT, spoken.into_text())
         }
         Value::Quantity(value) => quantity(value),
         Value::Lexical(entry, case) => Rendered::new(
             SegmentKind::Abbreviation,
-            "abbreviation",
+            rule::ABBREVIATION,
             lexical(*entry, *case),
         ),
         Value::Pronunciation(entry, inflection) => Rendered::new(
             SegmentKind::Pronunciation,
-            "pronunciation.name",
+            rule::PRONUNCIATION,
             inflection.map_or_else(
                 || entry.output.to_owned(),
                 |inflection| inflection.render(entry.output, entry.target),
             ),
         ),
-        Value::Range(range) => Rendered::new(SegmentKind::Range, "range.context", range.render()),
+        Value::Range(range) => Rendered::new(SegmentKind::Range, rule::RANGE, range.render()),
         Value::ClockRange(range) => Rendered::new(
             SegmentKind::Range,
-            "range.clock",
+            rule::CLOCK_RANGE,
             format!(
                 "{} {} {}",
                 time_spoken(range.start()).into_text(),
@@ -122,22 +127,20 @@ pub(crate) fn render(value: &Value) -> Result<Rendered, NormalizeError> {
             ),
         ),
         Value::Telephone(phone) => {
-            Rendered::new(SegmentKind::Telephone, "telephone.tr", phone.render())
+            Rendered::new(SegmentKind::Telephone, rule::TELEPHONE, phone.render())
         }
-        Value::Iban(iban) => Rendered::new(SegmentKind::Iban, "iban.tr.mod97", iban.render()),
-        Value::Roman(number) => Rendered::new(
-            SegmentKind::Roman,
-            "roman.canonical",
-            number.render().into_text(),
-        ),
+        Value::Iban(iban) => Rendered::new(SegmentKind::Iban, rule::IBAN, iban.render()),
+        Value::Roman(number) => {
+            Rendered::new(SegmentKind::Roman, rule::ROMAN, number.render().into_text())
+        }
         Value::Electronic(address) => Rendered::new(
             SegmentKind::Electronic,
-            "electronic.ascii",
+            rule::ELECTRONIC,
             address.render().to_owned(),
         ),
-        Value::Symbol(text) => Rendered::new(SegmentKind::Symbol, "symbol.prose", text.clone()),
+        Value::Symbol(text) => Rendered::new(SegmentKind::Symbol, rule::SYMBOL, text.clone()),
         Value::Letter(letter) => {
-            Rendered::new(SegmentKind::Symbol, "letter.name", letter.text().to_owned())
+            Rendered::new(SegmentKind::Symbol, rule::LETTER, letter.text().to_owned())
         }
     })
 }
@@ -148,16 +151,12 @@ pub(crate) fn render_component(
 ) -> Rendered {
     use crate::domain::composite::ComponentValue;
     match value {
-        ComponentValue::Verbatim => Rendered::new(
-            SegmentKind::Verbatim,
-            "source.verbatim",
-            original.to_owned(),
-        ),
-        ComponentValue::Divide => Rendered::new(
-            SegmentKind::Symbol,
-            "expression.division",
-            " bölü ".to_owned(),
-        ),
+        ComponentValue::Verbatim => {
+            Rendered::new(SegmentKind::Verbatim, rule::VERBATIM, original.to_owned())
+        }
+        ComponentValue::Divide => {
+            Rendered::new(SegmentKind::Symbol, rule::DIVISION, " bölü ".to_owned())
+        }
         ComponentValue::Multiply {
             leading_space,
             trailing_space,
@@ -168,11 +167,7 @@ pub(crate) fn render_component(
                 (false, true) => "çarpı ",
                 (false, false) => "çarpı",
             };
-            Rendered::new(
-                SegmentKind::Symbol,
-                "expression.multiplication",
-                text.to_owned(),
-            )
+            Rendered::new(SegmentKind::Symbol, rule::MULTIPLICATION, text.to_owned())
         }
         ComponentValue::Numeric(number) => numeric(number),
         ComponentValue::Quantity(value) => quantity(value),
@@ -200,10 +195,10 @@ fn address(part: AddressPart, original: &str) -> Rendered {
             if implicit_label {
                 digits.insert_str(0, POSTCODE);
             }
-            return Rendered::new(Digits, "address.field", digits);
+            return Rendered::new(Digits, rule::ADDRESS, digits);
         }
     };
-    Rendered::new(kind, "address.field", text.to_owned())
+    Rendered::new(kind, rule::ADDRESS, text.to_owned())
 }
 
 fn lexical(entry: Lexeme, case: Option<Inflection>) -> String {

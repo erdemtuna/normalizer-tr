@@ -383,6 +383,8 @@ Open the entry with whether normalized text and diagnostics changed, and keep
 `### Breaking changes` and `### Behavior changes` first. Publishing preflight
 rejects a version without a finalized entry, a patch release that lists either
 section and, from 1.0, a non-major release with breaking changes.
+Releases use stable `MAJOR.MINOR.PATCH` versions; npm and PyPI preflight reject
+pre-release versions.
 Mark preparation-only entries clearly, then finalize release wording before
 tagging. Versioned source and build artifacts do not imply registry availability;
 confirm each registry's publication independently.

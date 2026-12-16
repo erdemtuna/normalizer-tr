@@ -9,16 +9,6 @@ use unicode_segmentation::UnicodeSegmentation;
 #[path = "support/policy_contract.rs"]
 mod policy_fixtures;
 
-/// The `rule_id` format promised in docs/compatibility.md.
-fn documented_rule_id(id: &str) -> bool {
-    id.split('.').all(|word| {
-        !word.is_empty()
-            && word
-                .bytes()
-                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
-    })
-}
-
 #[test]
 fn readme_showcase_matches_policy_fixtures() {
     let readme = include_str!("../README.md");
@@ -142,12 +132,6 @@ fn normalization_cases_have_exact_policy_outcomes_and_source_partitions() {
             boundaries.push(input.len());
             let mut cursor = 0;
             for segment in result.segments() {
-                assert!(
-                    documented_rule_id(segment.rule_id()),
-                    "{}: rule_id {:?}",
-                    case["id"],
-                    segment.rule_id()
-                );
                 assert_eq!(segment.range().start(), cursor);
                 cursor = segment.range().end();
                 assert!(boundaries.contains(&cursor));

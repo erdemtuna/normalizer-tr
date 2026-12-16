@@ -4,19 +4,17 @@ import base64
 import hashlib
 import json
 import os
-import re
 import subprocess
 import tempfile
 from pathlib import Path
 
-from scripts.common import ROOT, command, version
+from scripts.common import ROOT, command, parse_stable_version, version
 from scripts.release.preflight import check_versions, preflight
 
 NAME = "normalizer-tr"
 REGISTRY = "https://registry.npmjs.org/"
 REPOSITORY = "erdemtuna/normalizer-tr"
 MANIFEST = "npm-release.json"
-STABLE_VERSION = re.compile(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}")
 
 
 def npm(
@@ -75,8 +73,8 @@ def check_dispatch(
     if ref.startswith("refs/tags/"):
         if repository != REPOSITORY:
             raise RuntimeError("npm releases require the upstream repository")
-        if not ref.startswith("refs/tags/v") or not STABLE_VERSION.fullmatch(
-            ref.removeprefix("refs/tags/v")
+        if not ref.startswith("refs/tags/v") or (
+            parse_stable_version(ref.removeprefix("refs/tags/v")) is None
         ):
             raise RuntimeError("npm releases require a stable vMAJOR.MINOR.PATCH tag")
         preflight(ref.removeprefix("refs/tags/"), repository)
@@ -110,11 +108,15 @@ def npm_metadata(package: str, field: str) -> object:
 
 def require_newer_than_latest(release: str) -> None:
     latest = npm_metadata(NAME, "dist-tags.latest")
-    if not isinstance(latest, str) or not STABLE_VERSION.fullmatch(latest):
+    current = parse_stable_version(release)
+    published = parse_stable_version(latest) if isinstance(latest, str) else None
+    if current is None:
+        raise RuntimeError(f"npm release {release} must be a stable version")
+    if published is None:
         raise RuntimeError(
             "npm latest must be an existing stable version before OIDC publication"
         )
-    if tuple(map(int, release.split("."))) <= tuple(map(int, latest.split("."))):
+    if current <= published:
         raise RuntimeError(
             f"npm release {release} must be newer than latest ({latest})"
         )

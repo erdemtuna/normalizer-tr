@@ -5,10 +5,10 @@ import unittest
 from scripts.common import ROOT
 from scripts.verification.changelog import (
     BEHAVIOR_CHANGES,
+    BREAKING_CHANGES,
     UNRELEASED,
     entries,
     entry,
-    parse_version,
     read,
 )
 
@@ -80,10 +80,20 @@ class ChangelogTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "unrecognized"):
             entries("## 1.0.0 released on Monday\n")
 
-    def test_versions_are_exact_triples(self) -> None:
-        self.assertEqual(parse_version("0.10.2"), (0, 10, 2))
-        for value in (UNRELEASED, "1.0", "1.0.0-rc.1", "v1.0.0"):
-            self.assertIsNone(parse_version(value))
+    def test_reserved_heading_variants_are_reported(self) -> None:
+        notes = entry(
+            "## 0.10.1\n\n### Behaviour Changes\n\n- A.\n\n### Breaking change:\n\n"
+            "### Behavior changes\n\n### Behavior and migration\n",
+            "0.10.1",
+        )
+        assert notes is not None
+        self.assertEqual(
+            notes.misspelled_reserved_headings(),
+            [
+                ("Behaviour Changes", BEHAVIOR_CHANGES),
+                ("Breaking change:", BREAKING_CHANGES),
+            ],
+        )
 
     def test_repository_changelog_parses(self) -> None:
         titles = [item.title for item in entries(read(ROOT))]
