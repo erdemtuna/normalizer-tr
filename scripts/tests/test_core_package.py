@@ -8,11 +8,11 @@ import subprocess
 import unittest
 
 from scripts.common import ROOT
-from scripts.release.inspection import TOOLCHAIN_FILES
+from scripts.release.inspection import check_members
 
 
 class CorePackageTests(unittest.TestCase):
-    def test_core_package_leaves_the_toolchain_to_source_consumers(self) -> None:
+    def test_core_package_passes_release_member_checks(self) -> None:
         # The sdist copies the core crate from this list, so it covers both archives.
         files = subprocess.check_output(
             [
@@ -28,7 +28,8 @@ class CorePackageTests(unittest.TestCase):
             text=True,
         ).splitlines()
         self.assertIn("Cargo.toml", files)
-        self.assertFalse(TOOLCHAIN_FILES.intersection(files))
+        # Cargo prints native separators; release archives use `/`.
+        check_members(name.replace("\\", "/") for name in files)
 
 
 if __name__ == "__main__":

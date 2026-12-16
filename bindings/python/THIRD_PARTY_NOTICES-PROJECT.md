@@ -26,6 +26,8 @@ Release wheels also retain the Rust 1.99.0 standard-library MIT/Apache license
 texts and the toolchain's `COPYRIGHT-library.html` notices under
 `licenses/rust-std-1.99.0/`. Those upstream terms are separate from our owned
 Apache-2.0 source. These binary redistribution assets are not core dependencies.
+Wheels built from the sdist with another Rust still carry these 1.99.0 notices;
+redistributors should use their toolchain's standard-library notices.
 
 The npm WASM package includes the same Rust standard-library notices, plus
 license assets under `licenses/` for the locked WASM runtime graph, including

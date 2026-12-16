@@ -178,7 +178,7 @@ jobs:
           python -m twine check --strict dist/*
           uv pip install --no-deps dist/*.tar.gz
           python -m pytest bindings/python/tests -q
-      - name: Build sdist with the declared minimum Rust
+      - name: Build a wheel from the sdist with the declared minimum Rust
         env:
           RUSTUP_TOOLCHAIN: "1.94.0"
         run: |
