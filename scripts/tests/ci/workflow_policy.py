@@ -32,6 +32,16 @@ use only actions whose caching is classified, with every cache switch off.
 Reusable-workflow jobs (job-level `uses:`) are checked in the called workflow,
 where `inputs` are rejected. Out of scope: code executed by called scripts
 beyond the refs passed to them, and artifacts downloaded from other runs.
+
+Triggers outside `UNPRIVILEGED_TRIGGERS`, such as `workflow_run` and
+`pull_request_target`, may run the default branch's workflow with a
+write-capable token on behalf of untrusted events. Such workflows grant nothing
+at the top level (`permissions: {}`), declare a `permissions` mapping on every
+job, and interpolate no expression into a step's `run`, `shell` (including an
+inherited `defaults.run.shell`) or inline-script input: values reach scripts
+only through `env`, where the shell treats them as data. Expressions in other
+action inputs, and steps of composite actions or called workflows, are out of
+scope for this rule.
 """
 
 import re
@@ -71,6 +81,14 @@ CLASSIFIED_TRIGGERS = frozenset(
     {"pull_request", "push", "workflow_dispatch", "schedule"}
 )
 DISPATCH_TRIGGER = "workflow_dispatch"
+# Triggers whose token is read-only for untrusted events or that only writers
+# start; a called workflow's token is bounded by its caller's rules. Every other
+# trigger is treated as privileged.
+UNPRIVILEGED_TRIGGERS = CLASSIFIED_TRIGGERS | {"workflow_call"}
+# Action inputs that are evaluated as scripts, like `run`; the runner matches
+# input names case-insensitively.
+INLINE_SCRIPT_INPUTS = {"actions/github-script": "script"}
+INHERITED_SHELL = "defaults.run.shell"
 CHECKOUT_ACTION = "actions/checkout"
 CHECKOUT_ARGUMENTS = ("ref", "repository")
 # Git and gh verbs that fetch objects or rewrite HEAD, the index or the tree.
@@ -123,6 +141,8 @@ class Step:
     env: dict[str, Node]
     run: str
     id: str
+    shell: str = ""
+    shell_source: str = "shell"
 
 
 @dataclass(frozen=True)
@@ -130,6 +150,7 @@ class Job:
     label: str
     steps: tuple[Step, ...]
     reusable_workflow: str
+    permissions: Node = None
 
 
 @dataclass(frozen=True)
@@ -139,6 +160,7 @@ class Workflow:
     triggers: frozenset[str] | None
     jobs: tuple[Job, ...]
     dispatch_inputs: bool = False
+    permissions: Node = None
 
 
 class UntrustedSourceError(ValueError):
@@ -155,7 +177,12 @@ def repository_files(root: Path) -> list[Path]:
 def violations(label: str, text: str) -> list[str]:
     workflow = workflow_model(label, text)
     return [
-        problem for job in workflow.jobs for problem in job_violations(job, workflow)
+        *(
+            problem
+            for job in workflow.jobs
+            for problem in job_violations(job, workflow)
+        ),
+        *privileged_violations(label, workflow),
     ]
 
 
@@ -164,15 +191,24 @@ def workflow_model(label: str, text: str) -> Workflow:
     if "runs" in document:
         runs = mapping(document["runs"], f"{label}: runs")
         steps = sequence(runs.get("steps"), f"{label}: runs: steps")
-        return Workflow(None, (job_model(label, {}, steps, ""),))
+        return Workflow(None, (Job(label, step_models(label, {}, steps, ""), ""),))
     workflow_env = mapping(document.get("env"), f"{label}: env")
+    workflow_shell = default_shell(document, label)
     jobs = []
     for name, value in mapping(document.get("jobs"), f"{label}: jobs").items():
         context = f"{label}: {name}"
         job = mapping(value, context)
         env = {**workflow_env, **mapping(job.get("env"), f"{context}: env")}
         steps = sequence(job.get("steps"), f"{context}: steps")
-        jobs.append(job_model(context, env, steps, scalar(job.get("uses"), context)))
+        shell = default_shell(job, context) or workflow_shell
+        jobs.append(
+            Job(
+                context,
+                step_models(context, env, steps, shell),
+                scalar(job.get("uses"), context),
+                job.get("permissions"),
+            )
+        )
     on = document.get("on")
     dispatch = (
         mapping(on, f"{label}: on").get(DISPATCH_TRIGGER)
@@ -183,6 +219,15 @@ def workflow_model(label: str, text: str) -> Workflow:
         trigger_names(on, label),
         tuple(jobs),
         bool(mapping(dispatch, f"{label}: {DISPATCH_TRIGGER}").get("inputs")),
+        document.get("permissions"),
+    )
+
+
+def default_shell(owner: dict[str, Node], label: str) -> str:
+    """Return the `defaults.run.shell` that steps without their own `shell` use."""
+    defaults = mapping(owner.get("defaults"), f"{label}: defaults")
+    return scalar(
+        mapping(defaults.get("run"), f"{label}: defaults: run").get("shell"), label
     )
 
 
@@ -194,26 +239,32 @@ def trigger_names(node: Node, label: str) -> frozenset[str]:
     return frozenset(mapping(node, f"{label}: on"))
 
 
-def job_model(
-    label: str, env: dict[str, Node], steps: list[Node], reusable_workflow: str
-) -> Job:
+def step_models(
+    label: str, env: dict[str, Node], steps: list[Node], shell: str
+) -> tuple[Step, ...]:
+    """Model `steps` with their inherited `env` and, for `run` steps, `shell`."""
     models = []
     for number, node in enumerate(steps, 1):
         context = f"{label}: step {number}"
         step = mapping(node, context)
         uses = scalar(step.get("uses"), context)
         name = scalar(step.get("id") or step.get("name") or uses or "run", context)
+        run = scalar(step.get("run"), context)
+        own_shell = scalar(step.get("shell"), context)
+        inherited = shell if run else ""
         models.append(
             Step(
                 label=f"{context} ({name})",
                 uses=uses.split("@", 1)[0].lower(),
                 with_=mapping(step.get("with"), context),
                 env={**env, **mapping(step.get("env"), context)},
-                run=scalar(step.get("run"), context),
+                run=run,
                 id=scalar(step.get("id"), context),
+                shell=own_shell or inherited,
+                shell_source="shell" if own_shell else INHERITED_SHELL,
             )
         )
-    return Job(label, tuple(models), reusable_workflow)
+    return tuple(models)
 
 
 def job_violations(job: Job, workflow: Workflow) -> Iterator[str]:
@@ -234,6 +285,36 @@ def job_violations(job: Job, workflow: Workflow) -> Iterator[str]:
         for step in job.steps:
             if step.uses and (problem := cache_problem(step)):
                 yield f"{step.label}: {problem} beside PR or step-derived checkouts"
+
+
+def privileged_violations(label: str, workflow: Workflow) -> Iterator[str]:
+    """Require explicit grants and env-only script values for privileged triggers."""
+    privileged = (workflow.triggers or UNPRIVILEGED_TRIGGERS) - UNPRIVILEGED_TRIGGERS
+    if not privileged:
+        return
+    kind = ", ".join(sorted(privileged))
+    if workflow.permissions != {}:
+        yield f"{label}: {kind} workflow must set top-level `permissions: {{}}`"
+    for job in workflow.jobs:
+        if not isinstance(job.permissions, dict):
+            yield f"{job.label}: {kind} job must declare a `permissions` mapping"
+        for step in job.steps:
+            for source, script in inline_scripts(step):
+                for expression in EXPRESSION.findall(script):
+                    yield (
+                        f"{step.label}: {kind} {source} interpolates "
+                        f"`{expression.strip()}`; pass it through `env`"
+                    )
+
+
+def inline_scripts(step: Step) -> Iterator[tuple[str, str]]:
+    """Yield each script-evaluated text of `step` with the key it comes from."""
+    yield "run", step.run
+    yield step.shell_source, step.shell
+    script_input = INLINE_SCRIPT_INPUTS.get(step.uses)
+    for name, value in step.with_.items():
+        if name.lower() == script_input:
+            yield f"`{name}` input", scalar(value, step.label)
 
 
 def trigger_problems(

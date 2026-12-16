@@ -29,6 +29,22 @@ class GateTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             require_ci({})
 
+    def test_gate_error_explains_abandoned_jobs_without_accepting_them(self) -> None:
+        jobs: dict[str, dict[str, Any]] = {
+            job: {"result": "success"} for job in (SCOPE_JOB, AUDIT_JOB, *SCOPED_JOBS)
+        }
+        jobs[SCOPE_JOB]["outputs"] = dict.fromkeys(SCOPED_JOBS, "true")
+        for result, hinted in (("abandoned", True), ("cancelled", False)):
+            jobs["portable-binding"]["result"] = result
+            with (
+                self.subTest(result=result),
+                self.assertRaisesRegex(
+                    RuntimeError, f"portable-binding: {result}"
+                ) as error,
+            ):
+                require_ci(jobs)
+            self.assertEqual("CI retry run summary" in str(error.exception), hinted)
+
     def test_gate_accepts_only_jobs_the_successful_scope_deselected(self) -> None:
         def needs(
             selected: set[str],

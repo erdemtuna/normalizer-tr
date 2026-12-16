@@ -1,0 +1,40 @@
+name: CI retry
+
+# Rerun CI jobs that GitHub abandoned without a hosted runner, once per run.
+# `scripts/ci/retry.py` documents which runs qualify.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: ci-retry-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    name: Rerun jobs abandoned without a runner
+    # `ineligible` in scripts/ci/retry.py also bounds the attempt, so later
+    # attempts still record why they were not rerun; a test ties both together.
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      # Check out the default-branch scripts.
+      contents: read
+      # Read runs and jobs, and rerun failed jobs.
+      actions: write
+      # Read job annotations.
+      checks: read
+    steps:
+      # The default-branch commit; the CI run's code is never checked out.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rerun abandoned jobs once
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: python -m scripts.ci.checks retry-abandoned
