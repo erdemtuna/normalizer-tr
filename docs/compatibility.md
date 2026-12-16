@@ -6,10 +6,12 @@ It applies from 0.11.0; see [history](#history) for earlier releases.
 
 ## Versioned surfaces
 
-**API.** Public Rust items and signatures, enum variants, Serde field names and
-labels, Python names, records, labels and error codes, the npm ESM API,
-declarations and labels, policy defaults, limit values, error variants and
-limit kinds, and the `normalizer-tr/<version>` format of `NORMALIZER_ID`.
+**API.** Public Rust items and signatures, enum variants, the labels returned by
+Rust `as_str()` and `NormalizeError::code()`, Serde field names and labels,
+Python names, records, labels and error codes (the same strings as the Rust
+labels and codes), the npm ESM API, declarations and labels, policy defaults,
+limit values, error variants and limit kinds, and the `normalizer-tr/<version>`
+format of `NORMALIZER_ID`.
 
 **Behavior.** For a given input, hints and policy:
 

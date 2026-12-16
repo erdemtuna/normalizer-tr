@@ -111,7 +111,8 @@ pub(crate) fn every_error() -> [NormalizeError; 7] {
         NormalizeError::Internal,
     ];
     for error in &errors {
-        // No wildcard: a new variant fails to compile here until it is listed above.
+        // No wildcard: a new variant fails to compile here. Add it to this match
+        // and to the array above, so its code is tested.
         match error {
             NormalizeError::InvalidInput
             | NormalizeError::InvalidHint
