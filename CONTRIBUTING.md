@@ -156,7 +156,10 @@ When adding a variant, update the core label (`labels!` or
 `bindings/wasm/js/index.d.mts`, the admitted outcomes in
 `scripts/performance/outcomes.py`, and the code lists in the binding READMEs
 and `docs/normalization.md`. Add a fixture or test that produces the variant
-through each binding; otherwise WASM reports a new error as `Internal`.
+through each binding that can report it; otherwise WASM reports a new error as
+`Internal`. A new `HintKind` also needs the Python hint parser
+(`bindings/python/src/lib.rs`), the facade's `HintKind` literal and the
+longest-label assumption in the WASM options-size bound.
 
 Add positive, negative and mixed-sentence tests. Assert completeness, issue
 scope and byte ranges as well as text. Preserve matched-invalid compounds
