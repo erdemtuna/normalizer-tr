@@ -45,6 +45,18 @@ version and widen in a minor release, so an `assert_never` or `never`
 exhaustiveness check can stop type-checking after an upgrade. The TypeScript
 result-label aliases also accept any string, so later labels type-check.
 
+### Output records
+
+A minor release can add a field to an output record: the Rust result and
+diagnostic structs, whose fields are private behind accessors, their Serde
+objects, the Python records and the npm result objects. Removing or renaming a
+field, or changing its type, is a breaking change.
+
+Python appends a new field with a default, so construct Python records by
+keyword. Serde and JavaScript consumers should ignore unknown fields.
+TypeScript code that builds result objects itself, such as a test double, may
+need to add the new property.
+
 ### Rule identifiers
 
 A `rule_id` is dot-separated lowercase ASCII alphanumeric words. The first word
@@ -58,6 +70,7 @@ change, and the changelog lists the old and new values.
 |---|---|---|
 | Breaking API change, such as a new variant in an exhaustive enum, a renamed label, a changed default or a lowered limit | minor | major |
 | New variant in a `#[non_exhaustive]` enum, with its label, error code or limit kind | minor | minor |
+| New field in an [output record](#output-records) | minor | minor |
 | Intentional behavior change | minor | minor |
 | Higher minimum Rust, Python or Node.js version | minor | minor |
 | Backward-compatible API addition | minor or patch | minor |

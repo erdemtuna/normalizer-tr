@@ -72,6 +72,12 @@ deadline expiry is a separate error, Rust enums gain `#[non_exhaustive]` and
   minor before 1.0 and major afterward. Issue `explanation` text is not a stable
   contract; `rule_id` values are, and the guide documents their format. It also
   gives cache-key and version-pinning guidance for consumers that store audio.
+- A minor release can add a field to Rust result and diagnostic structs, their
+  Serde objects, Python records and npm result objects; removing, renaming or
+  retyping a field is breaking. New Python fields are appended with a default,
+  so construct records by keyword, and Serde and JavaScript consumers should
+  ignore unknown fields. See
+  [output records](docs/compatibility.md#output-records).
 - The public behavior comparison in CI now fails when fixture outcomes change
   without an edit to the Unreleased `Behavior changes` section, or when the head
   panics on a fixture. A fixed panic or internal error is exempt, as the patch
