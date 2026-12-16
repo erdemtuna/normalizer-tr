@@ -265,7 +265,7 @@ mod tests {
         let mut output = Output::new(0, &expired);
         assert_eq!(
             code_point('\u{10FFFF}', &mut output),
-            Err(NormalizeError::Cancelled)
+            Err(NormalizeError::DeadlineExceeded)
         );
         assert_eq!(output.finish(), "");
     }

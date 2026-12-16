@@ -94,14 +94,18 @@ PYTHON_LABELS: dict[tuple[str, ...], tuple[str, ...]] = {
 }
 NATIVE_POLICY_LABELS = ("Preserve", "Reject", "Fallback")
 NATIVE_LIMITS = ("Input", "Hints", "Candidates", "Result")
-NATIVE_PLAIN_ERRORS = ("InvalidInput", "InvalidHint", "Cancelled")
+# Before 0.11.0 an expired deadline reported Cancelled; base runs still emit it.
+NATIVE_DEADLINE_ERRORS = ("DeadlineExceeded", "Cancelled")
+NATIVE_PLAIN_ERRORS = ("InvalidInput", "InvalidHint", *NATIVE_DEADLINE_ERRORS)
 PYTHON_ERRORS = (
     "invalid_input",
     "invalid_hint",
     "unresolved",
     "limit_exceeded",
     "cancelled",
+    "deadline_exceeded",
 )
+PYTHON_DEADLINE_ERRORS = ("deadline_exceeded", "cancelled")
 PYTHON_LIMITS = ("input", "hints", "candidates", "result")
 
 
@@ -263,7 +267,7 @@ def validate_python_error(
     diagnostics(value["issues"], source_bytes, f"{path}.issues", python=True)
     if (code == "unresolved") != bool(value["issues"]):
         fail(path, "error issues disagree with code")
-    if code == "cancelled" and not deadline:
+    if code in PYTHON_DEADLINE_ERRORS and not deadline:
         fail(path, "unexpected cancellation in deterministic measurement")
 
 
@@ -282,7 +286,7 @@ def validate_native_error(
     else:
         object_value(value, path, ("error",))
         label(code, NATIVE_PLAIN_ERRORS, path)
-        if code == "Cancelled" and not deadline:
+        if code in NATIVE_DEADLINE_ERRORS and not deadline:
             fail(path, "unexpected cancellation in deterministic measurement")
 
 

@@ -12,7 +12,45 @@ Platform requirements are in the [README](README.md) and
 ## Unreleased
 
 Normalized text and diagnostics change for the inputs listed under Behavior
-changes; regenerate cached audio keyed by input text and golden outputs.
+changes; regenerate cached audio keyed by input text and golden outputs. Rust,
+Python and JavaScript callers need the migrations under Breaking changes:
+deadline expiry is a separate error, Rust enums gain `#[non_exhaustive]` and
+`NormalizeOptions` fields become private. Package and build identity becomes
+`0.11.0`, including `normalizer-tr/0.11.0`.
+
+### Breaking changes
+
+- **Deadline expiry is a separate error.** `NormalizeError::DeadlineExceeded`
+  (Python `code="deadline_exceeded"`, JavaScript `code: "DeadlineExceeded"`) now
+  reports an expired monotonic deadline. `Cancelled` (`"cancelled"`) means
+  explicit cancellation only; when a call is cancelled and its deadline has also
+  expired, `Cancelled` wins. Code that treated `Cancelled` as "cancelled or timed
+  out" must also handle the new error. The npm API has no deadline and never
+  reports this code, but its declared `code` union gains `"DeadlineExceeded"` to
+  match the core, so a TypeScript `never` exhaustiveness check over `code` needs
+  a new branch.
+- **Rust enums are open.** `SegmentKind`, `IssueCategory`, `FallbackClass`,
+  `FallbackReason`, `FallbackStrategy`, `LimitKind`, `NormalizeError` and
+  `HintKind` are `#[non_exhaustive]`, so later minor releases can add variants.
+  Add a wildcard arm to `match` expressions on them. `AmbiguityPolicy` stays
+  exhaustive. Serde labels, Python strings and JavaScript codes are unchanged.
+- **Python and JavaScript labels are open sets.** New segment kinds, issue
+  categories, fallback labels, error codes and limits can appear in minor
+  releases. Keep a default branch when matching them. The TypeScript error-code
+  and limit unions stay closed per release, so a `never` exhaustiveness check may
+  need a new branch after an upgrade.
+- **`NormalizeOptions` fields are private.** Replace struct literals and field
+  access with the builder and accessors added in this release:
+
+  ```rust
+  // Before
+  let options = NormalizeOptions { ambiguity_policy: AmbiguityPolicy::Reject, ..Default::default() };
+  // After
+  let options = NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Reject);
+  ```
+
+  Use `with_hints(vec)` instead of assigning or pushing to `hints`, and
+  `ambiguity_policy()` and `hints()` to read them. Defaults are unchanged.
 
 ### Behavior changes
 
@@ -58,19 +96,21 @@ changes; regenerate cached audio keyed by input text and golden outputs.
   and normalization still validates hints. No migration is needed.
 - Add `NormalizeOptions::with_ambiguity_policy`, `with_hints`, and the
   `ambiguity_policy()` and `hints()` accessors. `with_hints` replaces the hints and
-  accepts a `Vec` without copying it; it does not validate them. Struct literals
-  still compile, but the builder is the supported way to construct options.
+  accepts a `Vec` without copying it; it does not validate them.
 - Add `as_str()` on `SegmentKind`, `IssueCategory`, `FallbackClass`,
   `FallbackReason`, `FallbackStrategy` and `LimitKind`, and
   `NormalizeError::code()`. They return the lowercase labels and codes the Python
   binding already reports, such as `"unknown_abbreviation"` and `"limit_exceeded"`.
   The Python binding now maps through them; its labels are unchanged.
+- With the `serde` feature, `LimitKind` now implements `Serialize` as its variant
+  name, such as `"Input"`, the label the npm package already reports. The WASM
+  binding serializes limits through it instead of a hand-written table.
 
 ### Cancellation state
 
 - Add `WorkControl::is_cancelled()` in Rust and `CancellationToken.is_cancelled()`
   in Python as read-only snapshots of explicit cancellation, excluding deadline
-  expiry. Existing cancellation errors and codes are unchanged.
+  expiry. Deadline expiry now has its own error (see Breaking changes above).
 - Add `WorkControl::with_deadline()` to share a cancellation signal with an
   independent deadline. Python uses this instead of tracking active calls in a
   separate registry.

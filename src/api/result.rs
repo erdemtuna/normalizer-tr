@@ -4,6 +4,7 @@ use super::{FallbackDiagnostic, Issue, SourceRange};
 /// Semantic kind of a result segment.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[non_exhaustive]
 pub enum SegmentKind {
     /// Unchanged ordinary words, whitespace, or punctuation.
     Verbatim,

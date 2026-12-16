@@ -25,13 +25,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             ("reject", AmbiguityPolicy::Reject),
             ("fallback", AmbiguityPolicy::Fallback),
         ] {
-            let mut options = NormalizeOptions {
-                ambiguity_policy: policy,
-                ..Default::default()
-            };
-            if let Some(hint) = policy_fixtures::hint(&case) {
-                options.hints.push(hint);
-            }
+            let options = NormalizeOptions::default()
+                .with_ambiguity_policy(policy)
+                .with_hints(Vec::from_iter(policy_fixtures::hint(&case)));
             // A panic is recorded, not fatal: a fixed base panic is the documented
             // patch exception, and the comparison fails on any head panic.
             let outcome = match panic::catch_unwind(AssertUnwindSafe(|| {

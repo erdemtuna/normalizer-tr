@@ -136,8 +136,9 @@ when applied: byte 1 is inside `ü`.
 
 `NormalizationError` exposes `code`, immutable `issues` and `limit_kind`.
 Other codes are `invalid_configuration`, `limit_exceeded`, `cancelled`,
-`unresolved` and `internal`. An `unresolved` error carries issues but no
-normalized result.
+`deadline_exceeded`, `unresolved` and `internal`. An `unresolved` error carries
+issues but no normalized result. Codes and result labels are open sets: a minor
+release can add values, so keep a default branch when matching them.
 
 `str(error)` and issue `explanation` text are human-readable, not a stable
 contract, and may change in any release. Match on `code`, `limit_kind` and issue
@@ -146,8 +147,9 @@ follow the [compatibility policy](../../docs/compatibility.md).
 
 `CancellationToken.cancel()` signals associated ongoing and later calls.
 `token.is_cancelled()` returns a read-only snapshot of that explicit signal, shared
-across threads; it does not replace cooperative checks. Deadline expiry can raise
-`code="cancelled"` while the token still reports `False`.
+across threads; it does not replace cooperative checks. Deadline expiry raises
+`code="deadline_exceeded"` while the token still reports `False`; when the token
+is cancelled and the deadline has also expired, `code="cancelled"` wins.
 Native work executes pure Rust detached from the interpreter after copying/validating
 arguments; records marshal afterward.
 

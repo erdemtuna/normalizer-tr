@@ -156,7 +156,7 @@ pub(super) fn measure(normalizer: &Normalizer, cases: Vec<ScalingCase>) -> Value
         let control = WorkControl::new(Some(start + Duration::from_millis(10)));
         let result = normalizer.normalize_controlled(&input, &options, &control);
         let elapsed = start.elapsed().as_nanos() as u64;
-        if !matches!(result, Err(NormalizeError::Cancelled)) {
+        if !matches!(result, Err(NormalizeError::DeadlineExceeded)) {
             check_url(&result, &input);
         }
         deadlines.push(json!({"elapsed_ns":elapsed,"outcome":super::outcome(result)}));

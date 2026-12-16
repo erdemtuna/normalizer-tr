@@ -815,7 +815,7 @@ fn fallback_limits_deadlines_and_concurrency_are_real_controls() {
             &options(),
             &WorkControl::new(Some(Instant::now()))
         ),
-        Err(NormalizeError::Cancelled)
+        Err(NormalizeError::DeadlineExceeded)
     );
     let expected = normalizer
         .normalize("AB0012; 🫠; 40.03.2026", &options())

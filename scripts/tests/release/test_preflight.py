@@ -3,14 +3,14 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-from scripts.common import ROOT, version
+from scripts.common import ROOT, parse_stable_version, version
 from scripts.release.preflight import (
     check_ci_run,
     check_release_level,
     check_versions,
     preflight,
 )
-from scripts.verification.changelog import read
+from scripts.verification.changelog import entries, read
 
 VERSION = version()
 
@@ -22,6 +22,11 @@ def changelog(release: str, previous: str, *headings: str) -> str:
         f"## {release} - 2026-12-20\n\nSummary.\n\n{sections}### Added\n\n- New.\n\n"
         f"## {previous} - 2026-12-11\n\n### Breaking changes\n\n- Older.\n"
     )
+
+
+# The checked-out version is unreleased between its bump and its release, so the
+# preflight tests read a changelog in which it is finalized.
+RELEASED = changelog(VERSION, "0.0.0")
 
 
 class ReleaseLevelTests(unittest.TestCase):
@@ -59,7 +64,10 @@ class ReleaseLevelTests(unittest.TestCase):
 
     def test_repository_history_is_classified(self) -> None:
         text = read(ROOT)
-        check_release_level(text, VERSION)
+        latest = next(
+            item.title for item in entries(text) if parse_stable_version(item.title)
+        )
+        check_release_level(text, latest)
         check_release_level(text, "0.9.0")
         with self.assertRaisesRegex(RuntimeError, "0.8.2 is a patch release"):
             check_release_level(text, "0.8.2")
@@ -101,6 +109,7 @@ class PreflightTests(unittest.TestCase):
             preflight("v" + VERSION, "owner/repo")
         git.assert_not_called()
         with (
+            patch("scripts.release.preflight.read", return_value=RELEASED),
             patch(
                 "scripts.release.preflight.subprocess.check_output",
                 return_value="abc\n",
@@ -134,9 +143,12 @@ class PreflightTests(unittest.TestCase):
             "conclusion": "success",
             "html_url": "https://ci/run",
         }
-        with patch.dict(
-            "scripts.release.preflight.os.environ",
-            {"GITHUB_REF": "refs/tags/v" + VERSION},
+        with (
+            patch.dict(
+                "scripts.release.preflight.os.environ",
+                {"GITHUB_REF": "refs/tags/v" + VERSION},
+            ),
+            patch("scripts.release.preflight.read", return_value=RELEASED),
         ):
             for runs, error in (
                 ([], "no main CI"),

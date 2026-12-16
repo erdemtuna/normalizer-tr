@@ -348,7 +348,7 @@ fn amplification_and_controls_remain_engineering_errors() {
         let expired = WorkControl::new(Some(Instant::now() - Duration::from_secs(1)));
         assert_eq!(
             n.normalize_controlled("“S”", &options(policy), &expired),
-            Err(NormalizeError::Cancelled)
+            Err(NormalizeError::DeadlineExceeded)
         );
         for source in [
             "\"".repeat(16_000),

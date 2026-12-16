@@ -17,6 +17,7 @@ pub enum AmbiguityPolicy {
 /// Explicit interpretation of a whole original-source span.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[non_exhaustive]
 pub enum HintKind {
     /// An exact integer, including valid grouping and explicit zero-padding intent.
     Cardinal,
@@ -75,10 +76,8 @@ impl Hint {
 /// ```
 #[derive(Clone, Debug, Default)]
 pub struct NormalizeOptions {
-    /// Preserve by default; explicitly reject or apply source-faithful fallback.
-    pub ambiguity_policy: AmbiguityPolicy,
-    /// Non-overlapping, whole-expression hints in original-source coordinates.
-    pub hints: Vec<Hint>,
+    ambiguity_policy: AmbiguityPolicy,
+    hints: Vec<Hint>,
 }
 
 impl NormalizeOptions {
@@ -97,11 +96,12 @@ impl NormalizeOptions {
         self.hints = hints.into();
         self
     }
-    /// Selected ambiguity policy.
+    /// Preserve by default; explicitly reject or apply source-faithful fallback.
     pub const fn ambiguity_policy(&self) -> AmbiguityPolicy {
         self.ambiguity_policy
     }
-    /// Hints in caller order.
+    /// Non-overlapping, whole-expression hints in original-source coordinates,
+    /// in caller order.
     pub fn hints(&self) -> &[Hint] {
         &self.hints
     }

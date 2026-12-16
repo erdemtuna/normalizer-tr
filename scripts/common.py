@@ -89,6 +89,18 @@ def release_tag_name(release: str) -> str:
     return RELEASE_TAG_PREFIX + release
 
 
+FIRST_STABLE_MAJOR = 1
+
+
+def release_level(previous: StableVersion, current: StableVersion) -> str:
+    """Classify an increasing version change as major, minor or patch."""
+    if current <= previous:
+        raise RuntimeError(f"release version must increase from {previous}")
+    if current[0] != previous[0]:
+        return "major"
+    return "minor" if current[1] != previous[1] else "patch"
+
+
 def parse_release_tag(tag: str) -> StableVersion | None:
     """Parse a `vMAJOR.MINOR.PATCH` release tag name, or return None."""
     if not tag.startswith(RELEASE_TAG_PREFIX):

@@ -4,10 +4,11 @@ import subprocess
 import tomllib
 
 from scripts.common import (
+    FIRST_STABLE_MAJOR,
     ROOT,
     JsonMapping,
-    StableVersion,
     parse_stable_version,
+    release_level,
     version,
 )
 from scripts.verification.changelog import (
@@ -16,16 +17,6 @@ from scripts.verification.changelog import (
     entries,
     read,
 )
-
-FIRST_STABLE_MAJOR = 1
-
-
-def release_level(previous: StableVersion, current: StableVersion) -> str:
-    if current <= previous:
-        raise RuntimeError(f"release version must increase from {previous}")
-    if current[0] != previous[0]:
-        return "major"
-    return "minor" if current[1] != previous[1] else "patch"
 
 
 def check_release_level(changelog: str, release: str) -> None:
