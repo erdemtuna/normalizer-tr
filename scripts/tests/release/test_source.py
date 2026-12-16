@@ -266,7 +266,8 @@ class ResolveSourceRunTests(unittest.TestCase):
         )
 
     def test_unstable_branches_are_rejected_before_any_tag_lookup(self) -> None:
-        for tag in UNSTABLE_TAGS:
+        # GitHub reports no head branch for some runs.
+        for tag in (*UNSTABLE_TAGS, None):
             with self.subTest(tag=tag):
                 with self.assertRaisesRegex(RuntimeError, "stable release tag"):
                     self.resolve(self.responses({"": source_run(head_branch=tag)}))
