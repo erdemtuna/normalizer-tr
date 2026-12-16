@@ -23,8 +23,8 @@ in scripts are rejected, and command substitution or positional parameters are
 reported as `shell.dynamic`.
 
 PR-confined and step-derived checkouts are allowed only under classified
-triggers, and step-derived ones never beside declared dispatch inputs, because
-a producing script can read the event payload. Composite actions cannot know
+triggers, and checkouts that read a step output never beside declared dispatch
+inputs, because a producing script can read the event payload. Composite actions cannot know
 their caller's trigger and may use neither. As defense in depth, matching the
 rule that jobs checking out untrusted refs configure no caches, such jobs may
 use only actions whose caching is classified, with every cache switch off.
@@ -227,14 +227,18 @@ def job_violations(job: Job, workflow: Workflow) -> Iterator[str]:
             continue
         least_trusted = max(least_trusted, trust)
         if trust >= Trust.STEP_DERIVED:
-            yield from trigger_problems(step, trust, workflow)
+            yield from trigger_problems(
+                step, trust, workflow, reads_output=bool(STEP_OUTPUT.search(sink))
+            )
     if least_trusted >= Trust.STEP_DERIVED:
         for step in job.steps:
             if step.uses and (problem := cache_problem(step)):
                 yield f"{step.label}: {problem} beside PR or step-derived checkouts"
 
 
-def trigger_problems(step: Step, trust: Trust, workflow: Workflow) -> Iterator[str]:
+def trigger_problems(
+    step: Step, trust: Trust, workflow: Workflow, *, reads_output: bool
+) -> Iterator[str]:
     """Reject triggers whose payload could choose a derived checkout's code."""
     kind = "PR-derived" if trust is Trust.PR_CONFINED else "step-derived"
     if workflow.triggers is None:
@@ -245,8 +249,8 @@ def trigger_problems(step: Step, trust: Trust, workflow: Workflow) -> Iterator[s
             f"{step.label}: {kind} checkout with unclassified trigger(s) "
             f"{', '.join(sorted(unclassified))}"
         )
-    if workflow.dispatch_inputs:
-        yield f"{step.label}: {kind} checkout beside declared dispatch inputs"
+    if reads_output and workflow.dispatch_inputs:
+        yield f"{step.label}: step-output checkout beside declared dispatch inputs"
 
 
 def checkout_sinks(job: Job) -> Iterator[tuple[Step, str]]:

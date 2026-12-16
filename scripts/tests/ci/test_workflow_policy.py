@@ -168,13 +168,16 @@ class WorkflowPolicyTests(unittest.TestCase):
             ("issue_comment:", unclassified),
             (
                 "workflow_dispatch:\n  inputs:\n    base:\n      type: string",
-                "step-derived checkout beside declared dispatch inputs",
+                "step-output checkout beside declared dispatch inputs",
             ),
         ):
             with self.subTest(trigger=trigger):
                 problems = violations("derived", workflow(trigger, TRUSTED_BASELINE))
                 self.assertEqual(len(problems), 1, problems)
                 self.assertIn(message, problems[0])
+        # Plain PR-head expressions are empty on dispatch, whatever its inputs.
+        dispatch = "workflow_dispatch:\n  inputs:\n    base:\n      type: string"
+        self.assertEqual(violations("inputs", workflow(dispatch, PR_HEAD)), [])
         composite = "runs:\n  using: composite\n  steps:\n" + indent(
             TRUSTED_BASELINE, "    "
         )
