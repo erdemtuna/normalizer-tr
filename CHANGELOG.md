@@ -83,6 +83,11 @@ Platform requirements are in the [README](README.md) and
   and Fallback readings and diagnostics can change: `Dr.` followed by U+094D U+0915
   is now one verbatim segment under every policy instead of a Fallback code-point
   reading. Public signatures, policy defaults and other readings are unchanged.
+- The crate and Python sdist no longer include `rust-toolchain.toml`, so source
+  builds use the installed Rust (1.94 or newer) instead of switching to the
+  repository's 1.99.0 pin. CI now builds the Python binding with Rust 1.94.0, and
+  each release builds the sdist with it. The release level of a future minimum
+  Rust increase is tracked in [#136](https://github.com/erdemtuna/normalizer-tr/issues/136).
 
 ## 0.10.0 - 2026-12-11
 

@@ -6,8 +6,11 @@ Do not include credentials, real account identifiers or private customer text.
 
 ## Set up
 
-The release toolchain is Rust 1.99.0; the declared minimum is 1.94 and is tested
-separately. The toolchain file includes rustfmt/Clippy. Python release tests
+The release toolchain is Rust 1.99.0. The declared minimum is 1.94: CI tests the
+core and builds the Python and WASM bindings with 1.94.0, and each release
+builds the published sdist with it. `rust-toolchain.toml` pins repository and
+release builds only; the crate and sdist omit it, so source builds use the
+consumer's Rust. The toolchain file includes rustfmt/Clippy. Python release tests
 cover ordinary CPython 3.11–3.14 on the selected Windows/Linux/macOS platforms.
 On Windows, install the MSVC C++ build tools.
 
@@ -368,7 +371,8 @@ Platform requirements are in the
 
 [release.yml](https://github.com/erdemtuna/normalizer-tr/blob/main/.github/workflows/release.yml)
 is manually dispatched. Its default is build/test only: 16 wheels,
-a tested source distribution, the core archive and
+a tested source distribution (also built with the declared minimum Rust), the
+core archive and
 an exact checksum manifest. No PR or ordinary push publishes packages.
 
 For verification-only recovery, set `verify_run` to the numeric run ID that

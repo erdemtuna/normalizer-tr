@@ -4,7 +4,12 @@ import tomllib
 import unittest
 
 from scripts.common import ROOT, version
-from scripts.release.inspection import check_members, check_metadata, wheel_platform
+from scripts.release.inspection import (
+    TOOLCHAIN_FILES,
+    check_members,
+    check_metadata,
+    wheel_platform,
+)
 
 VERSION = version()
 
@@ -116,9 +121,28 @@ class InspectionTests(unittest.TestCase):
             "integrations/example.py",
             "decoder.pt",
             ".git/config",
+            *(f"normalizer_tr-{VERSION}/{name}" for name in TOOLCHAIN_FILES),
         ):
             with self.subTest(name=name), self.assertRaises(RuntimeError):
                 check_members([name])
+
+    def test_core_package_leaves_the_toolchain_to_source_consumers(self) -> None:
+        # The sdist copies the core crate from this list, so it covers both archives.
+        files = subprocess.check_output(
+            [
+                "cargo",
+                "package",
+                "-p",
+                "normalizer-tr",
+                "--locked",
+                "--list",
+                "--allow-dirty",
+            ],
+            cwd=ROOT,
+            text=True,
+        ).splitlines()
+        self.assertIn("Cargo.toml", files)
+        self.assertFalse(TOOLCHAIN_FILES.intersection(files))
 
     def test_platform_matrix_does_not_claim_other_architectures(self) -> None:
         for tag, expected in (

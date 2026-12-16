@@ -102,7 +102,16 @@ jobs:
         with:
           toolchain: "1.94.0"
           targets: wasm32-unknown-unknown
+      - name: Set up the oldest supported CPython
+        id: python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.11"
       - run: cargo +1.94.0 test --locked --all-features
+      - name: Build the Python binding
+        env:
+          PYO3_PYTHON: ${{ steps.python.outputs.python-path }}
+        run: cargo +1.94.0 build --locked -p normalizer-tr-python
       - run: cargo +1.94.0 check --locked -p normalizer-tr-wasm --target wasm32-unknown-unknown
 
   portable-binding:

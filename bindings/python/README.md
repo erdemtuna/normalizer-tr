@@ -20,7 +20,8 @@ normalization subprocess.
 
 ## Build from source
 
-Source builds require Rust. On Windows, also install the MSVC C++ build tools.
+Source builds require Rust 1.94 or newer. On Windows, also install the MSVC C++
+build tools.
 From a repository checkout on Windows, in PowerShell:
 
 ```powershell
