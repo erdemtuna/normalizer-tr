@@ -37,9 +37,9 @@ Triggers outside `UNPRIVILEGED_TRIGGERS`, such as `workflow_run` and
 `pull_request_target`, may run the default branch's workflow with a
 write-capable token on behalf of untrusted events. Such workflows grant nothing
 at the top level (`permissions: {}`), declare a `permissions` mapping on every
-job, and interpolate no expression into a step's `run`, `shell` (including the
-inherited `defaults.run.shell`) or inline-script input: values reach scripts only through `env`, where the shell
-treats them as data. Expressions in other action inputs, and steps of composite
+job, and interpolate no expression into a step's `run`, `shell` (including an
+inherited `defaults.run.shell`) or inline-script input: values reach scripts
+only through `env`, where the shell treats them as data. Expressions in other action inputs, and steps of composite
 actions or called workflows, are out of scope for this rule.
 """
 
@@ -84,8 +84,10 @@ DISPATCH_TRIGGER = "workflow_dispatch"
 # start; a called workflow's token is bounded by its caller's rules. Every other
 # trigger is treated as privileged.
 UNPRIVILEGED_TRIGGERS = CLASSIFIED_TRIGGERS | {"workflow_call"}
-# Action inputs that are evaluated as scripts, like `run`.
+# Action inputs that are evaluated as scripts, like `run`; the runner matches
+# input names case-insensitively.
 INLINE_SCRIPT_INPUTS = {"actions/github-script": "script"}
+INHERITED_SHELL = "defaults.run.shell"
 CHECKOUT_ACTION = "actions/checkout"
 CHECKOUT_ARGUMENTS = ("ref", "repository")
 # Git and gh verbs that fetch objects or rewrite HEAD, the index or the tree.
@@ -139,6 +141,7 @@ class Step:
     run: str
     id: str
     shell: str = ""
+    shell_source: str = "shell"
 
 
 @dataclass(frozen=True)
@@ -238,22 +241,26 @@ def trigger_names(node: Node, label: str) -> frozenset[str]:
 def step_models(
     label: str, env: dict[str, Node], steps: list[Node], shell: str
 ) -> tuple[Step, ...]:
-    """Model `steps` with their inherited `env` and default `shell`."""
+    """Model `steps` with their inherited `env` and, for `run` steps, default `shell`."""
     models = []
     for number, node in enumerate(steps, 1):
         context = f"{label}: step {number}"
         step = mapping(node, context)
         uses = scalar(step.get("uses"), context)
         name = scalar(step.get("id") or step.get("name") or uses or "run", context)
+        run = scalar(step.get("run"), context)
+        own_shell = scalar(step.get("shell"), context)
+        inherited = shell if run else ""
         models.append(
             Step(
                 label=f"{context} ({name})",
                 uses=uses.split("@", 1)[0].lower(),
                 with_=mapping(step.get("with"), context),
                 env={**env, **mapping(step.get("env"), context)},
-                run=scalar(step.get("run"), context),
+                run=run,
                 id=scalar(step.get("id"), context),
-                shell=scalar(step.get("shell"), context) or shell,
+                shell=own_shell or inherited,
+                shell_source="shell" if own_shell else INHERITED_SHELL,
             )
         )
     return tuple(models)
@@ -280,7 +287,7 @@ def job_violations(job: Job, workflow: Workflow) -> Iterator[str]:
 
 
 def privileged_violations(label: str, workflow: Workflow) -> Iterator[str]:
-    """Require minimal token grants and env-only script values under privileged triggers."""
+    """Require explicit token grants and env-only script values under privileged triggers."""
     privileged = (workflow.triggers or UNPRIVILEGED_TRIGGERS) - UNPRIVILEGED_TRIGGERS
     if not privileged:
         return
@@ -291,19 +298,22 @@ def privileged_violations(label: str, workflow: Workflow) -> Iterator[str]:
         if not isinstance(job.permissions, dict):
             yield f"{job.label}: {kind} job must declare a `permissions` mapping"
         for step in job.steps:
-            for script in inline_scripts(step):
+            for source, script in inline_scripts(step):
                 for expression in EXPRESSION.findall(script):
                     yield (
-                        f"{step.label}: {kind} script interpolates "
+                        f"{step.label}: {kind} {source} interpolates "
                         f"`{expression.strip()}`; pass it through `env`"
                     )
 
 
-def inline_scripts(step: Step) -> Iterator[str]:
-    yield step.run
-    yield step.shell
-    if script_input := INLINE_SCRIPT_INPUTS.get(step.uses):
-        yield scalar(step.with_.get(script_input), step.label)
+def inline_scripts(step: Step) -> Iterator[tuple[str, str]]:
+    """Yield each script-evaluated text of `step` with the key it comes from."""
+    yield "run", step.run
+    yield step.shell_source, step.shell
+    script_input = INLINE_SCRIPT_INPUTS.get(step.uses)
+    for name, value in step.with_.items():
+        if name.lower() == script_input:
+            yield f"`{name}` input", scalar(value, step.label)
 
 
 def trigger_problems(

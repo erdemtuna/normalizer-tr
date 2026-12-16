@@ -15,7 +15,6 @@ from scripts.ci.retry import (
     CI_WORKFLOW_PATH,
     FAILED,
     GATE_JOB_NAME,
-    RETRIED_ATTEMPT,
     Annotations,
     GitHub,
     Job,
@@ -178,9 +177,19 @@ class RunEligibilityTests(unittest.TestCase):
             with self.subTest(changes=changes):
                 self.assertIsNotNone(ineligible(run(**changes)))
 
-    def test_a_later_run_for_the_same_branch_event_and_head_supersedes(self) -> None:
+    def test_a_later_run_in_the_same_concurrency_group_supersedes(self) -> None:
+        # Push and manual runs share `ci-refs/heads/<branch>`, in both directions.
+        for event, later in (
+            ("push", "push"),
+            ("push", "workflow_dispatch"),
+            ("workflow_dispatch", "push"),
+            ("pull_request", "pull_request"),
+        ):
+            with self.subTest(event=event, later=later):
+                current = run(event=event)
+                newer = run(id=RUN_ID + 1, event=later)
+                self.assertTrue(superseded(current, [current, newer]))
         current = run()
-        self.assertTrue(superseded(current, [current, run(id=RUN_ID + 1)]))
         for other in (
             run(id=RUN_ID - 1),
             run(id=RUN_ID + 1, head_repository_id=REPOSITORY_ID + 1),
@@ -265,7 +274,6 @@ class GitHubTests(unittest.TestCase):
                 "GET",
                 f"{repo}/actions/workflows/373201706/runs",
                 "branch=fork; $(touch x)",
-                "event=pull_request",
                 "created=>=2026-12-16T14:40:05Z",
                 "per_page=20",
             ),
@@ -337,10 +345,10 @@ class WorkflowWiringTests(unittest.TestCase):
             ],
             "retry",
         )
+        # The attempt bound stays in `ineligible`, so later attempts log their decision.
         self.assertEqual(
             scalar(retry["if"], "if"),
-            f"github.event.workflow_run.conclusion == '{FAILED}' && "
-            f"github.event.workflow_run.run_attempt == {RETRIED_ATTEMPT}",
+            f"github.event.workflow_run.conclusion == '{FAILED}'",
         )
 
 

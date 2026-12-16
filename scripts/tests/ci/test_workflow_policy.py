@@ -347,6 +347,8 @@ class WorkflowPolicyTests(unittest.TestCase):
                     "- shell: bash ${{ github.event.workflow_run.head_branch }} {0}\n"
                     "  run: echo ok\n"
                 ),
+                "- uses: actions/github-script@v7\n  with:\n    Script: core.info('${{ github.sha }}')\n",
+                "- uses: Actions/GitHub-Script@v7\n  with:\n    SCRIPT: core.info('${{ github.sha }}')\n",
                 (
                     "- uses: actions/github-script@v7\n  with:\n"
                     "    script: core.info('${{ github.event.workflow_run.head_branch }}')\n"
@@ -364,11 +366,11 @@ class WorkflowPolicyTests(unittest.TestCase):
             "    runs-on: ubuntu-24.04\n    permissions: {}\n    defaults:\n"
             "      run:\n        shell: bash ${{ github.event.workflow_run.head_branch }} {0}\n"
             "    steps:\n      - run: echo inherited\n      - shell: bash\n        run: echo own\n"
+            "      - uses: actions/checkout@v4\n"
         )
-        self.assertEqual(
-            [row.split(": ", 3)[2] for row in violations("defaults", defaults)],
-            ["step 1 (run)"],
-        )
+        problems = violations("defaults", defaults)
+        self.assertEqual([row.split(": ", 3)[2] for row in problems], ["step 1 (run)"])
+        self.assertIn("defaults.run.shell interpolates", problems[0])
         # Unprivileged runs hold only their own event's token, so the rule is scoped.
         unprivileged = workflow(
             "pull_request:",

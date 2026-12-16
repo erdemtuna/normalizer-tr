@@ -28,6 +28,7 @@ CI_WORKFLOW_PATH = ".github/workflows/ci.yml"
 GATE_JOB_NAME = "CI gate"
 RETRIED_ATTEMPT = 1
 FAILED = "failure"
+PULL_REQUEST = "pull_request"
 CANCELLED = "cancelled"
 PASSING_CONCLUSIONS = frozenset({"success", "skipped"})
 FAILURE_ANNOTATION = "failure"
@@ -36,7 +37,7 @@ NOT_ACQUIRED = "was not acquired by Runner"
 PAGE_SIZE = 100
 RECENT_RUNS = 20
 RUN_ID = re.compile(r"[1-9][0-9]*")
-# Job names come from the CI run's workflow file, which a fork PR controls.
+# Job names and workflow paths come from the CI run, which a fork PR controls.
 CONTROL_CHARACTERS = re.compile(r"[\x00-\x1f\x7f-\x9f]+")
 MARKDOWN_SPECIAL = re.compile(r"([\\`*_{}\[\]()#+\-.!|<>~&])")
 
@@ -89,10 +90,19 @@ class Run:
             event=str(payload["event"]),
             head_branch=str(payload.get("head_branch") or ""),
             head_repository_id=head_repository.get("id"),
-            path=str(payload["path"]),
+            path=CONTROL_CHARACTERS.sub(" ", str(payload["path"])),
             workflow_id=int(payload["workflow_id"]),
             created_at=str(payload["created_at"]),
         )
+
+    @property
+    def concurrency_key(self) -> tuple[bool, int | None, str]:
+        """Identify the run's `ci-${{ github.ref }}` concurrency group.
+
+        PR runs use `refs/pull/N/merge`, which their head repository and branch
+        stand for; push and manual runs share `refs/heads/<branch>`.
+        """
+        return (self.event == PULL_REQUEST, self.head_repository_id, self.head_branch)
 
 
 @dataclass(frozen=True)
@@ -156,13 +166,11 @@ def abandoned_jobs(jobs: Sequence[Job], annotations: Annotations) -> Decision:
 
 
 def superseded(run: Run, recent: Iterable[Run]) -> bool:
-    """Whether a later run of the same workflow, branch, event and head repository exists."""
+    """Whether a later run of the workflow shares the run's concurrency group."""
     return any(
         other.id > run.id
         and other.workflow_id == run.workflow_id
-        and other.head_branch == run.head_branch
-        and other.event == run.event
-        and other.head_repository_id == run.head_repository_id
+        and other.concurrency_key == run.concurrency_key
         for other in recent
     )
 
@@ -206,7 +214,6 @@ class GitHub:
             "GET",
             f"actions/workflows/{run.workflow_id}/runs",
             branch=run.head_branch,
-            event=run.event,
             # Keeps other forks' same-named branches from crowding out newer runs.
             created=f">={run.created_at}",
             per_page=RECENT_RUNS,
