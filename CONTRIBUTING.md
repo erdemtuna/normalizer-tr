@@ -382,10 +382,11 @@ Workflow checkouts may read only the contexts classified in
 `scripts/tests/ci/workflow_policy.py`, never dispatch inputs. Jobs that check out
 PR-head or step-derived code may use only actions whose caching is classified
 there, with caching off. Classify a new context, trigger or action there with its
-trust argument instead of loosening the rule. Workflows with privileged triggers
-(`workflow_run`, `pull_request_target`) must set top-level `permissions: {}`,
-grant permissions per job and pass event payload values to `run` scripts only
-through `env`.
+trust argument instead of loosening the rule. Workflows with any other trigger
+than `pull_request`, `push`, `schedule`, `workflow_dispatch` or `workflow_call`,
+such as `workflow_run` or `pull_request_target`, must set top-level
+`permissions: {}`, grant permissions per job and interpolate no expression into
+a step's `run`, `shell` or inline script; values reach scripts only through `env`.
 
 ## Full verification
 

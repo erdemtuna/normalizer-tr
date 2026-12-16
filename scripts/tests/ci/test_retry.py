@@ -5,6 +5,7 @@ import os
 import tempfile
 import unittest
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -12,7 +13,9 @@ from unittest.mock import patch
 from scripts.ci.checks import main
 from scripts.ci.retry import (
     CI_WORKFLOW_PATH,
+    FAILED,
     GATE_JOB_NAME,
+    RETRIED_ATTEMPT,
     Annotations,
     GitHub,
     Job,
@@ -79,6 +82,7 @@ def run(**changes: Any) -> Run:
         "head_repository_id": REPOSITORY_ID,
         "path": CI_WORKFLOW_PATH,
         "workflow_id": 373201706,
+        "created_at": "2026-12-16T14:40:05Z",
     }
     return Run(**(fields | changes))
 
@@ -188,26 +192,29 @@ class RunEligibilityTests(unittest.TestCase):
                 self.assertFalse(superseded(current, [current, other]))
 
 
-class RetryTests(unittest.TestCase):
-    def retry(self, github: FakeGitHub) -> tuple[bool, str]:
-        with tempfile.TemporaryDirectory() as directory:
-            summary = Path(directory) / "summary"
-            log = io.StringIO()
-            with (
-                patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(summary)}),
-                contextlib.redirect_stdout(log),
-            ):
-                decision = retry_abandoned(github, github.current.id)
-            self.assertIn(decision.reason, log.getvalue())
-            return decision.retry, summary.read_text(encoding="utf-8")
+def retry(github: FakeGitHub) -> tuple[bool, str]:
+    """Return whether `github`'s run was rerun and the summary, checking the log."""
+    with tempfile.TemporaryDirectory() as directory:
+        summary = Path(directory) / "summary"
+        log = io.StringIO()
+        with (
+            patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(summary)}),
+            contextlib.redirect_stdout(log),
+        ):
+            decision = retry_abandoned(github, github.current.id)
+        if decision.reason not in log.getvalue():
+            raise AssertionError(f"the log omits {decision.reason!r}")
+        return decision.retry, summary.read_text(encoding="utf-8")
 
+
+class RetryTests(unittest.TestCase):
     def test_reruns_an_abandoned_first_attempt_once_and_reports_it(self) -> None:
         github = FakeGitHub(run(), [*PASSING, abandoned()], [run()])
-        retried, summary = self.retry(github)
+        retried, summary = retry(github)
         self.assertTrue(retried)
         self.assertEqual(github.reruns, [RUN_ID])
-        self.assertIn("rerun, because 1 job(s) never acquired", summary)
-        self.assertIn("- Installed binding (macos-15)\n", summary)
+        self.assertIn("rerun, because 1 job\\(s\\) never acquired", summary)
+        self.assertIn("- Installed binding \\(macos\\-15\\)\n", summary)
 
     def test_skipped_runs_are_reported_without_a_rerun(self) -> None:
         for github in (
@@ -216,10 +223,23 @@ class RetryTests(unittest.TestCase):
             FakeGitHub(run(), [*PASSING, abandoned()], [run(id=RUN_ID + 1)]),
         ):
             with self.subTest(run=github.current, jobs=github._jobs):
-                retried, summary = self.retry(github)
+                retried, summary = retry(github)
                 self.assertFalse(retried)
                 self.assertEqual(github.reruns, [])
                 self.assertIn("no rerun, because", summary)
+
+
+class UntrustedTextTests(unittest.TestCase):
+    def test_fork_controlled_job_names_cannot_start_lines_or_markup(self) -> None:
+        name = "macOS\n::warning::forged\r\x1b[31m [link](https://example.com)"
+        parsed = Job.from_api({"id": 1, "name": name, "steps": []})
+        self.assertNotRegex(parsed.name, r"[\x00-\x1f]")
+        github = FakeGitHub(
+            run(), [*PASSING, replace(abandoned(), name=parsed.name)], []
+        )
+        _, report = retry(github)
+        self.assertIn(r"\[link\]\(https://example\.com\)", report)
+        self.assertNotIn("\n::warning", report)
 
 
 class GitHubTests(unittest.TestCase):
@@ -246,6 +266,7 @@ class GitHubTests(unittest.TestCase):
                 f"{repo}/actions/workflows/373201706/runs",
                 "branch=fork; $(touch x)",
                 "event=pull_request",
+                "created=>=2026-12-16T14:40:05Z",
                 "per_page=20",
             ),
             ("POST", f"{repo}/actions/runs/{RUN_ID}/rerun-failed-jobs"),
@@ -310,6 +331,17 @@ class WorkflowWiringTests(unittest.TestCase):
         )
         self.assertEqual(sequence(listener["workflows"], "workflows"), [ci["name"]])
         self.assertEqual(sequence(listener["types"], "types"), ["completed"])
+        retry = mapping(
+            mapping(document(".github/workflows/ci-retry.yml")["jobs"], "jobs")[
+                "retry"
+            ],
+            "retry",
+        )
+        self.assertEqual(
+            scalar(retry["if"], "if"),
+            f"github.event.workflow_run.conclusion == '{FAILED}' && "
+            f"github.event.workflow_run.run_attempt == {RETRIED_ATTEMPT}",
+        )
 
 
 if __name__ == "__main__":

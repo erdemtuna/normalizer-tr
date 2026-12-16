@@ -33,12 +33,14 @@ Reusable-workflow jobs (job-level `uses:`) are checked in the called workflow,
 where `inputs` are rejected. Out of scope: code executed by called scripts
 beyond the refs passed to them, and artifacts downloaded from other runs.
 
-Privileged triggers (`workflow_run`, `pull_request_target`) run the default
-branch's workflow with a write-capable token on behalf of possibly untrusted
-events. Such workflows grant nothing at the top level (`permissions: {}`),
-declare a `permissions` mapping on every job, and never interpolate event
-payload values into `run` scripts or inline-script inputs: they pass them
-through `env`, where the shell treats them as data.
+Triggers outside `UNPRIVILEGED_TRIGGERS`, such as `workflow_run` and
+`pull_request_target`, may run the default branch's workflow with a
+write-capable token on behalf of untrusted events. Such workflows grant nothing
+at the top level (`permissions: {}`), declare a `permissions` mapping on every
+job, and interpolate no expression into a step's `run`, `shell` or
+inline-script input: values reach scripts only through `env`, where the shell
+treats them as data. Expressions in other action inputs, and steps of composite
+actions or called workflows, are out of scope for this rule.
 """
 
 import re
@@ -78,12 +80,10 @@ CLASSIFIED_TRIGGERS = frozenset(
     {"pull_request", "push", "workflow_dispatch", "schedule"}
 )
 DISPATCH_TRIGGER = "workflow_dispatch"
-# Triggers that run default-branch workflows with write tokens for any event.
-PRIVILEGED_TRIGGERS = frozenset({"workflow_run", "pull_request_target"})
-# Event payload contexts, which untrusted actors control, by property or index.
-PAYLOAD_CONTEXT = re.compile(
-    r"\bgithub\s*(?:\.\s*(?:event|head_ref)\b|\[\s*'(?:event|head_ref)'\s*\])"
-)
+# Triggers whose token is read-only for untrusted events or that only writers
+# start; a called workflow's token is bounded by its caller's rules. Every other
+# trigger is treated as privileged.
+UNPRIVILEGED_TRIGGERS = CLASSIFIED_TRIGGERS | {"workflow_call"}
 # Action inputs that are evaluated as scripts, like `run`.
 INLINE_SCRIPT_INPUTS = {"actions/github-script": "script"}
 CHECKOUT_ACTION = "actions/checkout"
@@ -138,6 +138,7 @@ class Step:
     env: dict[str, Node]
     run: str
     id: str
+    shell: str = ""
 
 
 @dataclass(frozen=True)
@@ -246,6 +247,7 @@ def job_model(
                 env={**env, **mapping(step.get("env"), context)},
                 run=scalar(step.get("run"), context),
                 id=scalar(step.get("id"), context),
+                shell=scalar(step.get("shell"), context),
             )
         )
     return Job(label, tuple(models), reusable_workflow, permissions)
@@ -272,8 +274,8 @@ def job_violations(job: Job, workflow: Workflow) -> Iterator[str]:
 
 
 def privileged_violations(label: str, workflow: Workflow) -> Iterator[str]:
-    """Require minimal token grants and env-only payload values under privileged triggers."""
-    privileged = (workflow.triggers or frozenset()) & PRIVILEGED_TRIGGERS
+    """Require minimal token grants and env-only script values under privileged triggers."""
+    privileged = (workflow.triggers or UNPRIVILEGED_TRIGGERS) - UNPRIVILEGED_TRIGGERS
     if not privileged:
         return
     kind = ", ".join(sorted(privileged))
@@ -285,16 +287,15 @@ def privileged_violations(label: str, workflow: Workflow) -> Iterator[str]:
         for step in job.steps:
             for script in inline_scripts(step):
                 for expression in EXPRESSION.findall(script):
-                    # Literals stay: index syntax names the context in one.
-                    if PAYLOAD_CONTEXT.search(expression):
-                        yield (
-                            f"{step.label}: {kind} script interpolates "
-                            f"`{expression.strip()}`; pass it through `env`"
-                        )
+                    yield (
+                        f"{step.label}: {kind} script interpolates "
+                        f"`{expression.strip()}`; pass it through `env`"
+                    )
 
 
 def inline_scripts(step: Step) -> Iterator[str]:
     yield step.run
+    yield step.shell
     if script_input := INLINE_SCRIPT_INPUTS.get(step.uses):
         yield scalar(step.with_.get(script_input), step.label)
 

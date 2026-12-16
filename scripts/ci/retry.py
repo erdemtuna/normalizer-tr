@@ -9,6 +9,10 @@ failed jobs, which include the gate, only for the first attempt of a failed
 run that no newer run has superseded, and only when every unsuccessful job
 other than the gate was abandoned. A run is therefore retried at most once,
 and real failures and concurrency or user cancellations are never rerun.
+
+Residual race: a push that lands between the supersession check and the rerun
+request can still be cancelled by the rerun, which joins its concurrency group;
+GitHub offers no atomic check-and-rerun.
 """
 
 import json
@@ -32,6 +36,9 @@ NOT_ACQUIRED = "was not acquired by Runner"
 PAGE_SIZE = 100
 RECENT_RUNS = 20
 RUN_ID = re.compile(r"[1-9][0-9]*")
+# Job names come from the CI run's workflow file, which a fork PR controls.
+CONTROL_CHARACTERS = re.compile(r"[\x00-\x1f\x7f-\x9f]+")
+MARKDOWN_SPECIAL = re.compile(r"([\\`*_{}\[\]()#+\-.!|<>~&])")
 
 Annotations = Callable[["Job"], Sequence[JsonMapping]]
 
@@ -48,7 +55,7 @@ class Job:
     def from_api(cls, payload: JsonMapping) -> "Job":
         return cls(
             id=int(payload["id"]),
-            name=str(payload["name"]),
+            name=CONTROL_CHARACTERS.sub(" ", str(payload["name"])),
             conclusion=payload.get("conclusion"),
             runner_id=payload.get("runner_id"),
             steps=len(payload.get("steps") or ()),
@@ -70,6 +77,7 @@ class Run:
     head_repository_id: int | None
     path: str
     workflow_id: int
+    created_at: str
 
     @classmethod
     def from_api(cls, payload: JsonMapping) -> "Run":
@@ -83,6 +91,7 @@ class Run:
             head_repository_id=head_repository.get("id"),
             path=str(payload["path"]),
             workflow_id=int(payload["workflow_id"]),
+            created_at=str(payload["created_at"]),
         )
 
 
@@ -177,7 +186,7 @@ class GitHub:
     def jobs(self, run: Run) -> list[Job]:
         payload = self._call(
             "GET",
-            f"actions/runs/{run.id}/attempts/{RETRIED_ATTEMPT}/jobs",
+            f"actions/runs/{run.id}/attempts/{run.attempt}/jobs",
             per_page=PAGE_SIZE,
         )
         jobs = [Job.from_api(job) for job in payload["jobs"]]
@@ -198,6 +207,8 @@ class GitHub:
             f"actions/workflows/{run.workflow_id}/runs",
             branch=run.head_branch,
             event=run.event,
+            # Keeps other forks' same-named branches from crowding out newer runs.
+            created=f">={run.created_at}",
             per_page=RECENT_RUNS,
         )
         return [Run.from_api(other) for other in payload["workflow_runs"]]
@@ -228,9 +239,13 @@ def summary_verdict(decision: Decision) -> str:
     return f"{'rerun' if decision.retry else 'no rerun'}, because {decision.reason}"
 
 
+def markdown_text(text: str) -> str:
+    return MARKDOWN_SPECIAL.sub(r"\\\1", text)
+
+
 def summary(run: Run, decision: Decision) -> str:
-    jobs = "".join(f"- {job.name}\n" for job in decision.jobs)
+    jobs = "".join(f"- {markdown_text(job.name)}\n" for job in decision.jobs)
     return (
         f"## CI retry\n\nCI run {run.id}, attempt {run.attempt}: "
-        f"{summary_verdict(decision)}.\n\n{jobs}"
+        f"{markdown_text(summary_verdict(decision))}.\n\n{jobs}"
     )

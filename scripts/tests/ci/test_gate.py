@@ -43,7 +43,7 @@ class GateTests(unittest.TestCase):
                 ) as error,
             ):
                 require_ci(jobs)
-            self.assertEqual("CI retry workflow" in str(error.exception), hinted)
+            self.assertEqual("CI retry run summary" in str(error.exception), hinted)
 
     def test_gate_accepts_only_jobs_the_successful_scope_deselected(self) -> None:
         def needs(

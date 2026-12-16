@@ -62,13 +62,14 @@ TRUSTED_BASELINE = """\
   with:
     ref: ${{ steps.baseline.outputs.revision }}
 """
-PRIVILEGED_TRIGGERS = ("workflow_run:", "pull_request_target:")
+# Named privileged triggers and an unclassified one, which fails closed.
+PRIVILEGED_TRIGGERS = ("workflow_run:", "pull_request_target:", "issue_comment:")
 RERUN_GRANT = "permissions:\n  actions: write\n"
 PAYLOAD_IN_ENV = """\
 - env:
     RUN_ID: ${{ github.event.workflow_run.id }}
     BRANCH: ${{ github.head_ref }}
-  run: echo "$RUN_ID $BRANCH ${{ github.event_name }}"
+  run: echo "$RUN_ID $BRANCH $GITHUB_EVENT_NAME"
 """
 PR_HEAD = """\
 - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -334,6 +335,18 @@ class WorkflowPolicyTests(unittest.TestCase):
                 "- run: git log -1 ${{ github.head_ref }}\n",
                 "- run: echo ${{ github['event'].pull_request.title }}\n",
                 "- run: |\n    echo start\n    echo '${{ toJSON(github.event) }}'\n",
+                (
+                    "- env:\n    B: ${{ github.event.workflow_run.head_branch }}\n"
+                    "  run: echo ${{ env.B }}\n"
+                ),
+                "- run: echo ${{ steps.branch.outputs.name }}\n",
+                "- run: echo ${{ GITHUB.EVENT.workflow_run.head_branch }}\n",
+                "- run: echo '${{ toJSON(github) }}'\n",
+                "- run: ls ${{ runner.temp }}\n",
+                (
+                    "- shell: bash ${{ github.event.workflow_run.head_branch }} {0}\n"
+                    "  run: echo ok\n"
+                ),
                 (
                     "- uses: actions/github-script@v7\n  with:\n"
                     "    script: core.info('${{ github.event.workflow_run.head_branch }}')\n"

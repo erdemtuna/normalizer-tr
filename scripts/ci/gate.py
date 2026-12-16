@@ -6,8 +6,8 @@ from .scope import AUDIT_JOB, SCOPE_JOB, SCOPED_JOBS
 # GitHub's undocumented result for a job that no hosted runner acquired.
 ABANDONED = "abandoned"
 ABANDONED_HINT = (
-    ". Abandoned jobs never acquired a hosted runner; the CI retry workflow"
-    " reruns the first attempt of such a run once"
+    ". Abandoned jobs never acquired a hosted runner; the CI retry run"
+    " summary says whether this run was rerun automatically"
 )
 
 
