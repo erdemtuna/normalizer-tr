@@ -3,6 +3,13 @@ from typing import Any
 
 from .scope import AUDIT_JOB, SCOPE_JOB, SCOPED_JOBS
 
+# GitHub's undocumented result for a job that no hosted runner acquired.
+ABANDONED = "abandoned"
+ABANDONED_HINT = (
+    ". Abandoned jobs never acquired a hosted runner; the CI retry workflow"
+    " reruns the first attempt of such a run once"
+)
+
 
 def require_ci(needs: Mapping[str, Mapping[str, Any]]) -> None:
     """Accept a skipped scoped job only when the successful scope job deselected it."""
@@ -21,6 +28,7 @@ def require_ci(needs: Mapping[str, Mapping[str, Any]]) -> None:
         if result != "success" and not (result == "skipped" and deselected):
             failures.append(f"{job}: {result}")
     if failures:
-        raise RuntimeError(
-            "required CI jobs did not all succeed: " + ", ".join(failures)
-        )
+        message = "required CI jobs did not all succeed: " + ", ".join(failures)
+        if any(state.get("result") == ABANDONED for state in needs.values()):
+            message += ABANDONED_HINT
+        raise RuntimeError(message)

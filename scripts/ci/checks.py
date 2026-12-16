@@ -8,11 +8,12 @@ from scripts.common import ROOT, append_step_summary, append_to_file_from_env
 from .dependencies import check_tool_pins, tool_version, write_locked_requirements
 from .gate import require_ci
 from .performance_scope import select_performance_changes
+from .retry import GitHub, parse_run_id, retry_abandoned
 from .scope import select_ci_scope
 from .semver import checkout_release_type
 
 
-def main() -> None:
+def main() -> None:  # noqa: PLR0912 - one branch per subcommand
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "action",
@@ -25,6 +26,7 @@ def main() -> None:
             "performance-reference",
             "performance-scope",
             "semver-release-type",
+            "retry-abandoned",
         ),
     )
     parser.add_argument("--base")
@@ -67,6 +69,12 @@ def main() -> None:
         if not args.base_checkout:
             parser.error("semver-release-type requires --base-checkout")
         print(checkout_release_type(args.base_checkout, ROOT))
+    elif args.action == "retry-abandoned":
+        try:
+            run_id = parse_run_id(os.environ.get("CI_RUN_ID", ""))
+        except ValueError as error:
+            parser.error(str(error))
+        retry_abandoned(GitHub(os.environ["GITHUB_REPOSITORY"]), run_id)
 
 
 if __name__ == "__main__":

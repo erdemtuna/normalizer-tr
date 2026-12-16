@@ -364,6 +364,16 @@ the changelog, runs everything. `CI gate` accepts a skipped job only when the
 successful scope job deselected it. Performance evidence instead considers the
 latest push.
 
+GitHub sometimes abandons a queued job when no hosted runner (usually macOS
+arm64) acquires it: the job ends cancelled after about 15 minutes with no runner,
+no steps and the annotation "The job was not acquired by Runner of type hosted".
+The `CI retry` workflow (`.github/workflows/ci-retry.yml`, logic in
+`scripts/ci/retry.py`) then reruns the failed jobs and the gate once, but only for
+the first attempt of a failed run that no newer run for the same branch and event
+has superseded, and only when every unsuccessful job besides the gate was
+abandoned. Real failures, concurrency and user cancellations, and later attempts
+are never rerun; rerun those by hand. Its run summary records each decision.
+
 Add a scope only after confirming that no other job reads its paths, and test
 it in `scripts/tests/ci/test_scope.py`. CodeQL runs on main, weekly and on PRs
 that change more than Markdown, `assets/` or issue templates.
@@ -372,7 +382,10 @@ Workflow checkouts may read only the contexts classified in
 `scripts/tests/ci/workflow_policy.py`, never dispatch inputs. Jobs that check out
 PR-head or step-derived code may use only actions whose caching is classified
 there, with caching off. Classify a new context, trigger or action there with its
-trust argument instead of loosening the rule.
+trust argument instead of loosening the rule. Workflows with privileged triggers
+(`workflow_run`, `pull_request_target`) must set top-level `permissions: {}`,
+grant permissions per job and pass event payload values to `run` scripts only
+through `env`.
 
 ## Full verification
 

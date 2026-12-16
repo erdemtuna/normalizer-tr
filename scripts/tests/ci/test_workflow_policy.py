@@ -16,14 +16,26 @@ from scripts.tests.ci.workflow_yaml import WorkflowSyntaxError, load
 CHECKOUT = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
 
 
-def workflow(on: str, steps: str) -> str:
-    """Wrap `steps` in a one-job workflow; `on` is a trigger block or a flow list."""
+def workflow(
+    on: str,
+    steps: str,
+    *,
+    permissions: str = "permissions: {}\n",
+    job_permissions: str = "permissions: {}\n",
+) -> str:
+    """Wrap `steps` in a one-job workflow; `on` is a trigger block or a flow list.
+
+    The workflow and its job grant nothing unless the permission blocks say otherwise.
+    """
     triggers = (
         f"on: {on}\n" if on.startswith("[") else "on:\n" + indent(f"{on}\n", "  ")
     )
     return (
         triggers
-        + "jobs:\n  measure:\n    runs-on: ubuntu-24.04\n    steps:\n"
+        + permissions
+        + "jobs:\n  measure:\n    runs-on: ubuntu-24.04\n"
+        + indent(job_permissions, "    ")
+        + "    steps:\n"
         + indent(steps, "      ")
     )
 
@@ -49,6 +61,14 @@ TRUSTED_BASELINE = """\
 - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
   with:
     ref: ${{ steps.baseline.outputs.revision }}
+"""
+PRIVILEGED_TRIGGERS = ("workflow_run:", "pull_request_target:")
+RERUN_GRANT = "permissions:\n  actions: write\n"
+PAYLOAD_IN_ENV = """\
+- env:
+    RUN_ID: ${{ github.event.workflow_run.id }}
+    BRANCH: ${{ github.head_ref }}
+  run: echo "$RUN_ID $BRANCH ${{ github.event_name }}"
 """
 PR_HEAD = """\
 - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -270,6 +290,70 @@ class WorkflowPolicyTests(unittest.TestCase):
             ],
             ["`env.BASE` is not a classified context"],
         )
+
+    def test_privileged_triggers_require_minimal_explicit_grants(self) -> None:
+        for trigger in PRIVILEGED_TRIGGERS:
+            for job_grant in (RERUN_GRANT, "permissions: {}\n"):
+                with self.subTest(trigger=trigger, job_grant=job_grant):
+                    text = workflow(trigger, PAYLOAD_IN_ENV, job_permissions=job_grant)
+                    self.assertEqual(violations("privileged", text), [])
+            for permissions, job_grant, message in (
+                ("", RERUN_GRANT, "top-level `permissions: {}`"),
+                ("permissions:\n  contents: read\n", RERUN_GRANT, "top-level"),
+                ("permissions: write-all\n", RERUN_GRANT, "top-level"),
+                ("permissions: {}\n", "", "job must declare a `permissions` mapping"),
+                ("permissions: {}\n", "permissions: write-all\n", "job must declare"),
+            ):
+                with self.subTest(
+                    trigger=trigger, permissions=permissions, job_grant=job_grant
+                ):
+                    problems = violations(
+                        "privileged",
+                        workflow(
+                            trigger,
+                            PAYLOAD_IN_ENV,
+                            permissions=permissions,
+                            job_permissions=job_grant,
+                        ),
+                    )
+                    self.assertEqual(len(problems), 1, problems)
+                    self.assertIn(message, problems[0])
+        reusable = (
+            "on:\n  workflow_run:\npermissions: {}\n"
+            "jobs:\n  call:\n    uses: ./.github/workflows/called.yml\n"
+        )
+        self.assertEqual(
+            [row.split(": ", 2)[-1] for row in violations("reusable", reusable)],
+            ["workflow_run job must declare a `permissions` mapping"],
+        )
+
+    def test_privileged_triggers_keep_payload_values_out_of_scripts(self) -> None:
+        for trigger in PRIVILEGED_TRIGGERS:
+            for steps in (
+                '- run: echo "${{ github.event.workflow_run.head_branch }}"\n',
+                "- run: git log -1 ${{ github.head_ref }}\n",
+                "- run: echo ${{ github['event'].pull_request.title }}\n",
+                "- run: |\n    echo start\n    echo '${{ toJSON(github.event) }}'\n",
+                (
+                    "- uses: actions/github-script@v7\n  with:\n"
+                    "    script: core.info('${{ github.event.workflow_run.head_branch }}')\n"
+                ),
+            ):
+                with self.subTest(trigger=trigger, steps=steps):
+                    problems = violations(
+                        "payload",
+                        workflow(trigger, steps, job_permissions=RERUN_GRANT),
+                    )
+                    self.assertEqual(len(problems), 1, problems)
+                    self.assertIn("pass it through `env`", problems[0])
+        # Unprivileged runs hold only their own event's token, so the rule is scoped.
+        unprivileged = workflow(
+            "pull_request:",
+            "- run: echo ${{ github.event.pull_request.title }}\n",
+            permissions="",
+            job_permissions="",
+        )
+        self.assertEqual(violations("unprivileged", unprivileged), [])
 
     def test_unsupported_yaml_fails_instead_of_hiding_keys(self) -> None:
         for text in (

@@ -32,6 +32,13 @@ use only actions whose caching is classified, with every cache switch off.
 Reusable-workflow jobs (job-level `uses:`) are checked in the called workflow,
 where `inputs` are rejected. Out of scope: code executed by called scripts
 beyond the refs passed to them, and artifacts downloaded from other runs.
+
+Privileged triggers (`workflow_run`, `pull_request_target`) run the default
+branch's workflow with a write-capable token on behalf of possibly untrusted
+events. Such workflows grant nothing at the top level (`permissions: {}`),
+declare a `permissions` mapping on every job, and never interpolate event
+payload values into `run` scripts or inline-script inputs: they pass them
+through `env`, where the shell treats them as data.
 """
 
 import re
@@ -71,6 +78,14 @@ CLASSIFIED_TRIGGERS = frozenset(
     {"pull_request", "push", "workflow_dispatch", "schedule"}
 )
 DISPATCH_TRIGGER = "workflow_dispatch"
+# Triggers that run default-branch workflows with write tokens for any event.
+PRIVILEGED_TRIGGERS = frozenset({"workflow_run", "pull_request_target"})
+# Event payload contexts, which untrusted actors control, by property or index.
+PAYLOAD_CONTEXT = re.compile(
+    r"\bgithub\s*(?:\.\s*(?:event|head_ref)\b|\[\s*'(?:event|head_ref)'\s*\])"
+)
+# Action inputs that are evaluated as scripts, like `run`.
+INLINE_SCRIPT_INPUTS = {"actions/github-script": "script"}
 CHECKOUT_ACTION = "actions/checkout"
 CHECKOUT_ARGUMENTS = ("ref", "repository")
 # Git and gh verbs that fetch objects or rewrite HEAD, the index or the tree.
@@ -130,6 +145,7 @@ class Job:
     label: str
     steps: tuple[Step, ...]
     reusable_workflow: str
+    permissions: Node = None
 
 
 @dataclass(frozen=True)
@@ -139,6 +155,7 @@ class Workflow:
     triggers: frozenset[str] | None
     jobs: tuple[Job, ...]
     dispatch_inputs: bool = False
+    permissions: Node = None
 
 
 class UntrustedSourceError(ValueError):
@@ -155,7 +172,12 @@ def repository_files(root: Path) -> list[Path]:
 def violations(label: str, text: str) -> list[str]:
     workflow = workflow_model(label, text)
     return [
-        problem for job in workflow.jobs for problem in job_violations(job, workflow)
+        *(
+            problem
+            for job in workflow.jobs
+            for problem in job_violations(job, workflow)
+        ),
+        *privileged_violations(label, workflow),
     ]
 
 
@@ -172,7 +194,15 @@ def workflow_model(label: str, text: str) -> Workflow:
         job = mapping(value, context)
         env = {**workflow_env, **mapping(job.get("env"), f"{context}: env")}
         steps = sequence(job.get("steps"), f"{context}: steps")
-        jobs.append(job_model(context, env, steps, scalar(job.get("uses"), context)))
+        jobs.append(
+            job_model(
+                context,
+                env,
+                steps,
+                scalar(job.get("uses"), context),
+                job.get("permissions"),
+            )
+        )
     on = document.get("on")
     dispatch = (
         mapping(on, f"{label}: on").get(DISPATCH_TRIGGER)
@@ -183,6 +213,7 @@ def workflow_model(label: str, text: str) -> Workflow:
         trigger_names(on, label),
         tuple(jobs),
         bool(mapping(dispatch, f"{label}: {DISPATCH_TRIGGER}").get("inputs")),
+        document.get("permissions"),
     )
 
 
@@ -195,7 +226,11 @@ def trigger_names(node: Node, label: str) -> frozenset[str]:
 
 
 def job_model(
-    label: str, env: dict[str, Node], steps: list[Node], reusable_workflow: str
+    label: str,
+    env: dict[str, Node],
+    steps: list[Node],
+    reusable_workflow: str,
+    permissions: Node = None,
 ) -> Job:
     models = []
     for number, node in enumerate(steps, 1):
@@ -213,7 +248,7 @@ def job_model(
                 id=scalar(step.get("id"), context),
             )
         )
-    return Job(label, tuple(models), reusable_workflow)
+    return Job(label, tuple(models), reusable_workflow, permissions)
 
 
 def job_violations(job: Job, workflow: Workflow) -> Iterator[str]:
@@ -234,6 +269,34 @@ def job_violations(job: Job, workflow: Workflow) -> Iterator[str]:
         for step in job.steps:
             if step.uses and (problem := cache_problem(step)):
                 yield f"{step.label}: {problem} beside PR or step-derived checkouts"
+
+
+def privileged_violations(label: str, workflow: Workflow) -> Iterator[str]:
+    """Require minimal token grants and env-only payload values under privileged triggers."""
+    privileged = (workflow.triggers or frozenset()) & PRIVILEGED_TRIGGERS
+    if not privileged:
+        return
+    kind = ", ".join(sorted(privileged))
+    if workflow.permissions != {}:
+        yield f"{label}: {kind} workflow must set top-level `permissions: {{}}`"
+    for job in workflow.jobs:
+        if not isinstance(job.permissions, dict):
+            yield f"{job.label}: {kind} job must declare a `permissions` mapping"
+        for step in job.steps:
+            for script in inline_scripts(step):
+                for expression in EXPRESSION.findall(script):
+                    # Literals stay: index syntax names the context in one.
+                    if PAYLOAD_CONTEXT.search(expression):
+                        yield (
+                            f"{step.label}: {kind} script interpolates "
+                            f"`{expression.strip()}`; pass it through `env`"
+                        )
+
+
+def inline_scripts(step: Step) -> Iterator[str]:
+    yield step.run
+    if script_input := INLINE_SCRIPT_INPUTS.get(step.uses):
+        yield scalar(step.with_.get(script_input), step.label)
 
 
 def trigger_problems(
