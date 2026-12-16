@@ -18,5 +18,5 @@
   or [npm tarball](bindings/wasm/README.md#test-the-installed-npm-package), not just the source tree.
 - Optimizing: read the [comparison procedure](PERFORMANCE.md#run-a-comparison)
   and [previous experiments](PERFORMANCE.md#historical-investigations).
-- Changing compatibility or publishing: see [migration notes](CHANGELOG.md)
-  and the [release procedure](CONTRIBUTING.md#releasing).
+- Changing compatibility or publishing: see the [compatibility policy](docs/compatibility.md),
+  [migration notes](CHANGELOG.md) and the [release procedure](CONTRIBUTING.md#releasing).

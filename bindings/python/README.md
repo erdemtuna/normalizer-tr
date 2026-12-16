@@ -139,8 +139,10 @@ Other codes are `invalid_configuration`, `limit_exceeded`, `cancelled`,
 `unresolved` and `internal`. An `unresolved` error carries issues but no
 normalized result.
 
-`str(error)` is human-readable, not a stable contract, and may change in any
-release. Match on `code` and `limit_kind` instead of parsing the message.
+`str(error)` and issue `explanation` text are human-readable, not a stable
+contract, and may change in any release. Match on `code`, `limit_kind` and issue
+`category` instead of parsing text. Readings, diagnostics and Python labels
+follow the [compatibility policy](../../docs/compatibility.md).
 
 `CancellationToken.cancel()` signals associated ongoing and later calls.
 `token.is_cancelled()` returns a read-only snapshot of that explicit signal, shared

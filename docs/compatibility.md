@@ -1,0 +1,83 @@
+# Compatibility and release levels
+
+The Rust crate, the Python package and the npm package share one version and
+follow the same rules. This page defines what each release level can change.
+It applies from 0.11.0; see [history](#history) for earlier releases.
+
+## Versioned surfaces
+
+**API.** Public Rust items and signatures, enum variants, Serde field names and
+labels, Python names, records, labels and error codes, the npm ESM API,
+declarations and labels, policy defaults, limit values, error variants and
+limit kinds, and the `normalizer-tr/<version>` format of `NORMALIZER_ID`.
+
+**Behavior.** For a given input, hints and policy:
+
+- `normalized_text` and `complete`;
+- the outcome: a result, Reject's `Unresolved` error, or another error code;
+- each segment's kind, original range, text and `rule_id`;
+- each issue's category and range, and the number of issues;
+- every field of each fallback diagnostic;
+- whether a hint is accepted.
+
+Behavior includes the effect of Unicode data and dependency updates.
+
+**Not a contract.** Error message text (Rust `Display`, Python `str(error)`,
+JavaScript `message`), issue `explanation` text, the `NORMALIZER_ID` value,
+which changes with every release, and performance. Match on error codes and
+issue categories instead of text.
+
+### Rule identifiers
+
+A `rule_id` is dot-separated lowercase ASCII alphanumeric words. The first word
+names the reading family: `number`, `date.gregorian`, `iban.tr.mod97`. New readings can
+add identifiers. Renaming, splitting or merging an identifier is a behavior
+change, and the changelog lists the old and new values.
+
+## Release levels
+
+| Change | Before 1.0 | From 1.0 |
+|---|---|---|
+| Breaking API change, such as a new variant in an exhaustive enum, a renamed label, a changed default or a lowered limit | minor | major |
+| Intentional behavior change | minor | minor |
+| Higher minimum Rust, Python or Node.js version | minor | minor |
+| Backward-compatible API addition | minor or patch | minor |
+| Change that leaves the behavior surface unchanged, such as performance, packaging, documentation or error message text | patch | patch |
+
+Patch releases never change behavior. The only exception is an input that
+previously panicked or returned an internal error and now returns a result.
+
+Recognition can widen. When a new reading claims a larger span, a hint that
+selected part of it starts returning `invalid_hint`. This is a behavior change,
+not an API break. Callers that pass hints should handle `invalid_hint`.
+
+## Changelog
+
+Each release entry opens with a sentence stating whether normalized text and
+diagnostics changed. `### Breaking changes` and `### Behavior changes` are
+reserved headings and come first, in that order. Behavior entries name the
+affected inputs, with the old and new outcome for each policy that differs.
+Higher minimum runtime versions are listed in the entry as well.
+
+CI fails a pull request whose shared fixture outcomes change without a new
+`Behavior changes` entry. Release preflight rejects a patch release that lists
+either reserved section and, from 1.0, a non-major release with breaking
+changes. The checks cover the shared fixtures only, so review still decides.
+
+## Upgrading and caching
+
+- Key cached audio on `normalized_text` together with your voice and model
+  settings. A behavior change then only causes cache misses.
+- If you key on input text, include the `major.minor` version. Readings change
+  only when it changes.
+- To hold readings fixed, accept patch releases only: Cargo `"~1.2"`, pip
+  `~=1.2.0`, npm `"~1.2.0"`. Before 1.0, Cargo `"0.11"` and npm `"^0.11.0"`
+  already stop at the next minor release; pip needs `~=0.11.0`.
+- Before moving to a new minor release, read its behavior changes and
+  regenerate golden or snapshot outputs.
+
+## History
+
+Releases before 0.11.0 predate this policy. Readings and diagnostics changed in
+most minor releases and in the 0.8.2 patch release; 0.8.1 and 0.10.0 left them
+unchanged. The [changelog](../CHANGELOG.md) describes each change.

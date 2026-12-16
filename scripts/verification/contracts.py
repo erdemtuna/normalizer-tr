@@ -19,6 +19,7 @@ from scripts.common import (
     source_revisions,
     write,
 )
+from scripts.verification.changelog import BEHAVIOR_CHANGES, UNRELEASED, entry, read
 
 POLICIES = {"preserve", "reject", "fallback"}
 
@@ -43,6 +44,49 @@ def semantic_outcome(outcome: JsonObject) -> JsonObject:
     if "result" in value:
         value["result"].pop("normalizer_id", None)
     return value
+
+
+def versioned_outcome(outcome: JsonObject) -> JsonObject:
+    """Drop issue explanation text, which is human-readable and not versioned."""
+    value = semantic_outcome(outcome)
+    for issues in (value.get("result", {}).get("issues", []), value.get("issues", [])):
+        for issue in issues:
+            issue.pop("explanation", None)
+    return value
+
+
+def behavior_changes(changes: Iterable[ContractChange]) -> list[ContractChange]:
+    return [
+        change
+        for change in changes
+        if versioned_outcome(change["before"]) != versioned_outcome(change["after"])
+    ]
+
+
+def require_recorded_behavior_changes(
+    base_changelog: str, head_changelog: str, changes: Sequence[ContractChange]
+) -> None:
+    """Versioned outcome changes need a new Unreleased `Behavior changes` entry."""
+    changed = behavior_changes(changes)
+    if not changed:
+        return
+    base = entry(base_changelog, UNRELEASED)
+    head = entry(head_changelog, UNRELEASED)
+    recorded = None if head is None else head.section(BEHAVIOR_CHANGES)
+    previous = None if base is None else base.section(BEHAVIOR_CHANGES)
+    if recorded and recorded != previous:
+        return
+    policies: dict[str, list[str]] = {}
+    for change in changed:
+        policies.setdefault(change["id"], []).append(change["policy"])
+    listed = "\n".join(
+        f"  {case}: {', '.join(sorted(names))}" for case, names in policies.items()
+    )
+    raise RuntimeError(
+        f"{len(changed)} public outcomes changed across {len(policies)} inputs, but "
+        f"the {UNRELEASED} '### {BEHAVIOR_CHANGES}' section of CHANGELOG.md did not. "
+        "Describe the affected inputs there (see docs/compatibility.md):\n" + listed
+    )
 
 
 def index_rows(
@@ -217,8 +261,16 @@ def main() -> None:
     parser.add_argument("--base", required=True, type=Path)
     parser.add_argument("--head", type=Path, default=ROOT)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument(
+        "--require-changelog",
+        action="store_true",
+        help="fail when versioned outcomes change without a new Behavior changes entry",
+    )
     args = parser.parse_args()
-    run_comparison(args.base.resolve(), args.head.resolve(), args.output.resolve())
+    base, head = args.base.resolve(), args.head.resolve()
+    changes = run_comparison(base, head, args.output.resolve())
+    if args.require_changelog:
+        require_recorded_behavior_changes(read(base), read(head), changes)
 
 
 if __name__ == "__main__":

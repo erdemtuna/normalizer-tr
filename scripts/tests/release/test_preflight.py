@@ -3,10 +3,60 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-from scripts.common import version
-from scripts.release.preflight import check_ci_run, check_versions, preflight
+from scripts.common import ROOT, version
+from scripts.release.preflight import (
+    check_ci_run,
+    check_release_level,
+    check_versions,
+    preflight,
+)
+from scripts.verification.changelog import read
 
 VERSION = version()
+
+
+def changelog(release: str, previous: str, *headings: str) -> str:
+    sections = "".join(f"### {heading}\n\n- Listed.\n\n" for heading in headings)
+    return (
+        "# Changelog\n\n## Unreleased\n\n### Behavior changes\n\n- Pending.\n\n"
+        f"## {release} - 2026-12-20\n\nSummary.\n\n{sections}### Added\n\n- New.\n\n"
+        f"## {previous} - 2026-12-11\n\n### Breaking changes\n\n- Older.\n"
+    )
+
+
+class ReleaseLevelTests(unittest.TestCase):
+    def test_patch_releases_cannot_list_behavior_or_breaking_changes(self) -> None:
+        check_release_level(changelog("0.10.1", "0.10.0"), "0.10.1")
+        for heading in ("Behavior changes", "Breaking changes"):
+            with (
+                self.subTest(heading=heading),
+                self.assertRaisesRegex(RuntimeError, "patch release"),
+            ):
+                check_release_level(changelog("0.10.1", "0.10.0", heading), "0.10.1")
+
+    def test_minor_releases_carry_behavior_and_only_pre_stable_breaks(self) -> None:
+        both = ("Breaking changes", "Behavior changes")
+        check_release_level(changelog("0.11.0", "0.10.2", *both), "0.11.0")
+        check_release_level(changelog("1.1.0", "1.0.0", "Behavior changes"), "1.1.0")
+        check_release_level(changelog("2.0.0", "1.4.1", *both), "2.0.0")
+        with self.assertRaisesRegex(RuntimeError, "not a major release"):
+            check_release_level(changelog("1.1.0", "1.0.0", *both), "1.1.0")
+
+    def test_release_needs_its_own_increasing_entry(self) -> None:
+        with self.assertRaisesRegex(RuntimeError, "no finalized entry"):
+            check_release_level(changelog("0.11.0", "0.10.0"), "0.12.0")
+        with self.assertRaisesRegex(RuntimeError, "must increase"):
+            check_release_level(changelog("0.10.0", "0.10.0"), "0.10.0")
+        with self.assertRaisesRegex(RuntimeError, "not X.Y.Z"):
+            check_release_level(changelog("0.11.0", "0.10.0"), "0.11")
+        check_release_level("## 0.3.0\n\n### Behavior changes\n\n- First.\n", "0.3.0")
+
+    def test_repository_history_is_classified(self) -> None:
+        text = read(ROOT)
+        check_release_level(text, VERSION)
+        check_release_level(text, "0.9.0")
+        with self.assertRaisesRegex(RuntimeError, "0.8.2 is a patch release"):
+            check_release_level(text, "0.8.2")
 
 
 class PreflightTests(unittest.TestCase):
@@ -34,6 +84,16 @@ class PreflightTests(unittest.TestCase):
                 check_ci_run({**run, **change}, "abc")
 
     def test_preflight_rejects_wrong_tag_and_unreviewed_history(self) -> None:
+        with (
+            patch(
+                "scripts.release.preflight.read",
+                return_value=changelog("99.0.1", "99.0.0"),
+            ),
+            patch("scripts.release.preflight.subprocess.check_output") as git,
+            self.assertRaisesRegex(RuntimeError, f"no finalized entry for {VERSION}"),
+        ):
+            preflight("v" + VERSION, "owner/repo")
+        git.assert_not_called()
         with (
             patch(
                 "scripts.release.preflight.subprocess.check_output",

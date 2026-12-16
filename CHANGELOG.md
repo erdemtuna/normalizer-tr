@@ -1,11 +1,42 @@
 # Changelog
 
 Entries describe versioned changes and migration requirements.
+Release levels follow the [compatibility policy](docs/compatibility.md). Each
+entry opens with whether normalized text and diagnostics changed; the reserved
+`### Breaking changes` and `### Behavior changes` sections come first. Entries
+before 0.11.0 predate the policy and use free-form headings.
 For publishing instructions, see [CONTRIBUTING](CONTRIBUTING.md#releasing).
 Platform requirements are in the [README](README.md) and
 [Python installation guide](https://github.com/erdemtuna/normalizer-tr/blob/main/bindings/python/README.md#install).
 
 ## Unreleased
+
+Normalized text and diagnostics change for the inputs listed under Behavior
+changes; regenerate cached audio keyed by input text and golden outputs.
+
+### Behavior changes
+
+- Update the Rust core's Unicode-segmentation dependency to 1.14.0, moving grapheme
+  segmentation from Unicode 17 to Unicode 18, the version the locked
+  Unicode-normalization 0.1.26 already uses. Under Unicode 18's relaxed GB9c rule, an
+  Indic conjunct linker such as U+094D joins a following consonant without a
+  preceding consonant, and newly assigned characters segment by their Unicode 18
+  properties. For such text only, grapheme source ranges, accepted hint boundaries,
+  and Fallback readings and diagnostics can change: `Dr.` followed by U+094D U+0915
+  is now one verbatim segment under every policy instead of a Fallback code-point
+  reading. Public signatures, policy defaults and other readings are unchanged.
+
+### Release levels
+
+- Document which release level each change needs in
+  [compatibility](docs/compatibility.md): patch releases never change readings or
+  diagnostics, intended behavior changes are minor releases, and API breaks are
+  minor before 1.0 and major afterward. Issue `explanation` text is not a stable
+  contract; `rule_id` values are, and the guide documents their format. It also
+  gives cache-key and version-pinning guidance for consumers that store audio.
+- The public behavior comparison in CI now fails when fixture outcomes change
+  without a new Unreleased `Behavior changes` entry, and publishing preflight
+  rejects a patch release that lists behavior or breaking changes.
 
 ### Error messages
 
@@ -78,22 +109,13 @@ Platform requirements are in the [README](README.md) and
 
 ### Compatibility and dependency maintenance
 
-- Update the Rust core's Unicode-segmentation dependency to 1.14.0, moving grapheme
-  segmentation from Unicode 17 to Unicode 18, the version the locked
-  Unicode-normalization 0.1.26 already uses. Under Unicode 18's relaxed GB9c rule, an
-  Indic conjunct linker such as U+094D joins a following consonant without a
-  preceding consonant, and newly assigned characters segment by their Unicode 18
-  properties. For such text only, grapheme source ranges, accepted hint boundaries,
-  and Fallback readings and diagnostics can change: `Dr.` followed by U+094D U+0915
-  is now one verbatim segment under every policy instead of a Fallback code-point
-  reading. Public signatures, policy defaults and other readings are unchanged.
 - The Python sdist no longer includes `rust-toolchain.toml`, so pip source builds
   use the installed Rust (1.94 or newer) instead of switching to the repository's
   1.99.0 pin. The crate archive omits it too, because the sdist copies the core
   crate's package list; Rust dependents are unaffected. CI now builds the Python
   binding with Rust 1.94.0, and each release compiles a wheel from the sdist with
-  it. The release level of a future minimum Rust increase is tracked in
-  [#136](https://github.com/erdemtuna/normalizer-tr/issues/136).
+  it. A future minimum Rust increase is a minor release under the
+  [compatibility policy](docs/compatibility.md).
 
 ## 0.10.0 - 2026-12-11
 

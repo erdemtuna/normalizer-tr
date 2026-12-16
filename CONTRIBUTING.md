@@ -135,7 +135,12 @@ CI checks public Rust compatibility against the PR base and freezes Python
 call defaults/records and Serde labels in tests. The public behavior artifact
 shows before/after outcomes from the same shared fixture inputs and all three
 policies. It is review evidence, not another expectation catalog: intentional
-changes still require reviewed goldens and migration notes. Rust breaking API
+changes still require reviewed goldens and migration notes. Classify each change
+with the [compatibility policy](docs/compatibility.md). When an outcome changes
+in anything but issue explanation text, the job fails unless the PR also changes
+the Unreleased `### Behavior changes` section of the changelog; the failure lists
+the changed inputs and policies. A new fixture input whose outcome is the same at
+the base does not trigger it. Rust breaking API
 changes fail the patch-level compatibility check even when a version is bumped;
 changing that policy requires an explicit breaking-change decision.
 
@@ -373,6 +378,11 @@ See [PERFORMANCE.md](PERFORMANCE.md) for host-specific timing limits.
 Maintain [CHANGELOG.md](CHANGELOG.md): leave changes under Unreleased until the
 next version and release date are agreed. Before publishing, update core/binding
 versions consistently and finalize that entry without rewriting past releases.
+Choose the version level from the [compatibility policy](docs/compatibility.md).
+Open the entry with whether normalized text and diagnostics changed, and keep
+`### Breaking changes` and `### Behavior changes` first. Publishing preflight
+rejects a version without a finalized entry, a patch release that lists either
+section and, from 1.0, a non-major release with breaking changes.
 Mark preparation-only entries clearly, then finalize release wording before
 tagging. Versioned source and build artifacts do not imply registry availability;
 confirm each registry's publication independently.
