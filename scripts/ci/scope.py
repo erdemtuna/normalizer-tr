@@ -1,11 +1,10 @@
 import os
-import re
 import subprocess
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from scripts.common import ROOT
+from scripts.common import COMMIT_SHA, ROOT
 
 from .dependencies import BINDING_PROJECT, DEVELOPMENT_LOCK, DEVELOPMENT_PROJECT
 
@@ -24,7 +23,6 @@ DEPENDENCY_FILES = {
 SCOPE_JOB = "scope"
 AUDIT_JOB = "advisories"
 SCOPED_JOBS = ("windows", "msrv", "portable-binding", "browser-wasm", "contracts")
-COMMIT_SHA = re.compile(r"[0-9a-f]{40}")
 
 
 @dataclass(frozen=True)

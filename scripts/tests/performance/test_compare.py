@@ -7,13 +7,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts.common import ROOT
-from scripts.performance.compare import (
-    PRE_V2_BASE_SHA,
-    V2_REFERENCE_SHA,
-    comparison_basis,
-    main,
-    preflight,
-)
+from scripts.performance.baseline import PRE_V2_BASE_SHA, V2_REFERENCE_SHA
+from scripts.performance.compare import comparison_basis, main, preflight
 from scripts.tests.performance.fixtures import ReportTestCase
 
 

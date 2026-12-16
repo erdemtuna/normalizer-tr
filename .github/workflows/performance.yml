@@ -4,11 +4,6 @@ on:
   pull_request:
     types: [opened, reopened, synchronize]
   workflow_dispatch:
-    inputs:
-      base:
-        description: Exact baseline commit or tag
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -60,25 +55,26 @@ jobs:
           path: head
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # Manual dispatch selects its release baseline from main's history.
+          fetch-depth: ${{ github.event_name == 'workflow_dispatch' && '0' || '1' }}
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.13"
-      - name: Select the declared measurement reference
-        id: reference
+      - name: Select the trusted measurement baseline
+        id: baseline
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          REQUESTED_BASE_REF: ${{ inputs.base }}
         run: python -m scripts.ci.checks performance-reference
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           path: base
-          ref: ${{ steps.reference.outputs.reference }}
+          ref: ${{ steps.baseline.outputs.revision }}
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           path: requested-base
-          ref: ${{ github.event.pull_request.base.sha || inputs.base }}
+          ref: ${{ steps.baseline.outputs.requested }}
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d
         with:

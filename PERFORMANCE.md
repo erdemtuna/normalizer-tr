@@ -61,16 +61,19 @@ Tests belong under `scripts/tests/`. For measurement tooling outside those
 packages, update `scripts/ci/performance_scope.py` and test a latest-push
 diff containing only the new module.
 
-Manual dispatch always requests measurement. Documentation-only updates do not
+Manual dispatch takes no inputs and always requests measurement.
+Documentation-only updates do not
 cancel a relevant comparison already running; a newer relevant update supersedes
 an older measurement. Retained artifacts identify the revisions actually
 measured, not a later documentation-only head.
 
 When selected, the workflow checks out the exact PR head and measures three
 fresh serial base/head pairs with alternating order.
-Ordinary PRs use their actual base; manual dispatch uses the requested commit
-or tag. Build, source, inventory and report failures fail the job. Slower valid
-timings alone do not.
+Ordinary PRs use their actual base. Manual dispatch uses the newest earlier
+`vX.Y.Z` release tag on `main`'s history, so a dispatch on `main` measures
+unreleased changes. Its Actions summary names that release. Compare any other
+base with the [local procedure](#run-a-comparison). Build, source, inventory
+and report failures fail the job. Slower valid timings alone do not.
 
 The only measurement exception is pre-v2 PR base `e82bb205c091ca65d97ea8d24a7dcdb6d4fb511b`.
 It uses `233c099cf25599ee13193d10e0a2260851f3eced` (same engine, v2 instrumentation)

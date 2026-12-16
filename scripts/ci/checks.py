@@ -3,6 +3,8 @@ import json
 import os
 from pathlib import Path
 
+from scripts.common import ROOT, append_step_summary
+
 from .dependencies import check_tool_pins, tool_version, write_locked_requirements
 from .gate import require_ci
 from .performance_scope import select_performance_changes
@@ -44,13 +46,19 @@ def main() -> None:
         write_locked_requirements(args.output)
     elif args.action == "performance-reference":
         # Lazy: keep the required scope and gate entry points free of the performance stack.
-        from scripts.performance.compare import select_reference  # noqa: PLC0415
+        from scripts.performance.baseline import trusted_baseline  # noqa: PLC0415
 
-        reference = select_reference(
+        baseline = trusted_baseline(
+            os.environ.get("GITHUB_EVENT_NAME", ""),
             os.environ.get("PR_BASE_SHA", ""),
-            os.environ.get("REQUESTED_BASE_REF", ""),
+            ROOT,
         )
-        append_to_file_from_env("GITHUB_OUTPUT", f"reference={reference}\n")
+        append_to_file_from_env(
+            "GITHUB_OUTPUT",
+            f"requested={baseline.requested}\nrevision={baseline.revision}\n",
+        )
+        if summary := baseline.summary():
+            append_step_summary(summary)
     elif args.action == "performance-scope":
         select_performance_changes(args.base_checkout)
 

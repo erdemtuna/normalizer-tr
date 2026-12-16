@@ -230,7 +230,8 @@ automation, see the [module migration table](CHANGELOG.md#python-typing-and-deve
 
 For native and installed-Python reports, follow the
 [comparison procedure](PERFORMANCE.md#run-a-comparison). In `scripts/performance/`,
-`compare.py` orchestrates builds and serial runs, `comparison.py` compares
+`baseline.py` selects the trusted PR or release baseline, `compare.py`
+orchestrates builds and serial runs, `comparison.py` compares
 validated evidence, and `summary.py` renders Markdown without invoking builds
 or samplers. Native workload registration lives
 in `benches/latency.rs` and `benches/latency/support.rs`. Disjoint workload
@@ -336,6 +337,12 @@ latest push.
 Add a scope only after confirming that no other job reads its paths, and test
 it in `scripts/tests/ci/test_scope.py`. CodeQL runs on main, weekly and on PRs
 that change more than Markdown, `assets/` or issue templates.
+
+Workflow checkouts may read only the contexts classified in
+`scripts/tests/ci/workflow_policy.py`, never dispatch inputs. Jobs that check out
+PR-head or step-derived code may use only actions whose caching is classified
+there, with caching off. Classify a new context, trigger or action there with its
+trust argument instead of loosening the rule.
 
 ## Full verification
 

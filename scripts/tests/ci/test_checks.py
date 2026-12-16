@@ -7,53 +7,77 @@ from unittest.mock import patch
 
 from scripts.ci.checks import main
 from scripts.common import ROOT
-from scripts.performance.compare import PRE_V2_BASE_SHA, V2_REFERENCE_SHA
+from scripts.performance.baseline import (
+    PRE_V2_BASE_SHA,
+    V2_REFERENCE_SHA,
+    Baseline,
+    Release,
+)
 
 
 class CiTests(unittest.TestCase):
-    def test_performance_reference_output_is_explicit(self) -> None:
-        for pr_base, requested, expected in (
-            (PRE_V2_BASE_SHA, "", V2_REFERENCE_SHA),
-            ("other-base", "ignored", "other-base"),
-            ("", PRE_V2_BASE_SHA, PRE_V2_BASE_SHA),
-            ("", "v0.7.0", "v0.7.0"),
+    def run_reference(self, environment: dict[str, str], root: Path) -> Path:
+        output = root / "outputs"
+        with (
+            patch("sys.argv", ["ci-checks", "performance-reference"]),
+            patch.dict(
+                "os.environ",
+                {
+                    "GITHUB_OUTPUT": str(output),
+                    "GITHUB_STEP_SUMMARY": str(root / "summary"),
+                    **environment,
+                },
+            ),
+        ):
+            main()
+        return output
+
+    def test_performance_reference_writes_both_revisions_and_the_release(
+        self,
+    ) -> None:
+        release = Release("v1.2.3", "d" * 40)
+        for event_name, pr_base, selected, summary in (
+            (
+                "pull_request",
+                PRE_V2_BASE_SHA,
+                Baseline(PRE_V2_BASE_SHA, V2_REFERENCE_SHA),
+                False,
+            ),
+            (
+                "workflow_dispatch",
+                "",
+                Baseline(release.sha, release.sha, release),
+                True,
+            ),
         ):
             with (
-                self.subTest(pr_base=pr_base, requested=requested),
+                self.subTest(event_name=event_name),
                 tempfile.TemporaryDirectory() as directory,
+                patch(
+                    "scripts.performance.baseline.trusted_baseline",
+                    return_value=selected,
+                ) as choose,
             ):
-                output = Path(directory) / "outputs"
-                with (
-                    patch("sys.argv", ["ci-checks", "performance-reference"]),
-                    patch.dict(
-                        "os.environ",
-                        {
-                            "PR_BASE_SHA": pr_base,
-                            "REQUESTED_BASE_REF": requested,
-                            "GITHUB_OUTPUT": str(output),
-                        },
-                    ),
-                ):
-                    main()
-                self.assertEqual(output.read_text(), f"reference={expected}\n")
+                root = Path(directory)
+                output = self.run_reference(
+                    {"PR_BASE_SHA": pr_base, "GITHUB_EVENT_NAME": event_name}, root
+                )
+                choose.assert_called_once_with(event_name, pr_base, ROOT)
+                self.assertEqual(
+                    output.read_text(),
+                    f"requested={selected.requested}\nrevision={selected.revision}\n",
+                )
+                self.assertEqual((root / "summary").exists(), summary)
 
-    def test_missing_performance_reference_cannot_emit_success(self) -> None:
+    def test_missing_performance_baseline_cannot_emit_success(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
-            output = Path(directory) / "outputs"
-            with (
-                patch("sys.argv", ["ci-checks", "performance-reference"]),
-                patch.dict(
-                    "os.environ",
-                    {
-                        "PR_BASE_SHA": "",
-                        "REQUESTED_BASE_REF": "",
-                        "GITHUB_OUTPUT": str(output),
-                    },
-                ),
-                self.assertRaisesRegex(RuntimeError, "exact base ref"),
-            ):
-                main()
-            self.assertFalse(output.exists())
+            root = Path(directory)
+            with self.assertRaisesRegex(RuntimeError, "exact base"):
+                self.run_reference(
+                    {"PR_BASE_SHA": "", "GITHUB_EVENT_NAME": "push"}, root
+                )
+            self.assertFalse((root / "outputs").exists())
+            self.assertFalse((root / "summary").exists())
 
     def test_required_entry_points_import_only_the_standard_library(self) -> None:
         # The required scope and gate jobs run on a bare runner Python.

@@ -5,9 +5,9 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from scripts.common import ROOT
+from scripts.common import COMMIT_SHA, ROOT
 
-from .scope import COMMIT_SHA, append_to_file_from_env, changed_paths
+from .scope import append_to_file_from_env, changed_paths
 
 PERFORMANCE_FILES = {
     "Cargo.toml",

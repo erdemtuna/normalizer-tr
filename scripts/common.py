@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import re
 import subprocess
 import tomllib
 from collections.abc import Mapping
@@ -10,6 +11,8 @@ from pathlib import Path
 from typing import Any, TypeAlias, TypedDict
 
 ROOT = Path(__file__).resolve().parents[1]
+COMMIT_SHA = re.compile(r"[0-9a-f]{40}")
+"""A full lowercase hexadecimal Git commit ID, as GitHub event payloads carry."""
 
 JsonObject: TypeAlias = dict[str, Any]
 """A decoded JSON object whose schema the caller validates before trusting it."""
