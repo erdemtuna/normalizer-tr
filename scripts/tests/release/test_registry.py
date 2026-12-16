@@ -1,7 +1,7 @@
+import contextlib
 import hashlib
 import io
 import json
-import os
 import subprocess
 import sys
 import tempfile
@@ -349,7 +349,9 @@ class ConsumerSourceTests(unittest.TestCase):
             ],
         }
         consumer = PythonConsumer("standalone", ("-I", "consumer.py"), self.tree)
-        relative = Path(os.path.relpath(self.directory))
+        # Relative to the temporary directory: CI checkouts and temp may differ in drive.
+        self.enterContext(contextlib.chdir(self.directory.parent))
+        relative = Path(self.directory.name)
         with (
             patch("scripts.release.registry.subprocess.run", self.run_command),
             patch("scripts.release.registry.platform.system", return_value="Linux"),

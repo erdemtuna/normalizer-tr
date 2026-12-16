@@ -28,6 +28,10 @@ PYTHON_LEGACY_CONSUMER = Path("scripts/verification.py")
 # Only the version source and the consumer tooling are extracted from a tag.
 TAG_TREE_PATHS = ("Cargo.toml", "scripts")
 CHECKOUT = "checkout"
+# Only a checkout can be fixed by checking out another revision.
+CHECKOUT_VERSION_HINT = (
+    "; check out the release version or pass the validated source run"
+)
 
 
 @dataclass(frozen=True)
@@ -112,7 +116,7 @@ def check_root_version(root: Path, release: str, origin: str) -> None:
     """Require the consumers' source tree to be at the release under verification."""
     found = version(root)
     if found != release:
+        hint = CHECKOUT_VERSION_HINT if origin == CHECKOUT else ""
         raise RuntimeError(
-            f"{origin} is at version {found}, not the manifest's {release}; check"
-            " out the release version or pass the validated source run"
+            f"{origin} is at version {found}, not the manifest's {release}{hint}"
         )

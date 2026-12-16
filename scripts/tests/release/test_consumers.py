@@ -94,8 +94,12 @@ class TagTreeTests(unittest.TestCase):
                 self.extract(tag, head)
 
     def test_tag_cargo_version_must_be_the_manifest_version(self) -> None:
-        with self.assertRaisesRegex(RuntimeError, f"{TAG} is at version {RELEASE}"):
+        with self.assertRaisesRegex(
+            RuntimeError, f"{TAG} is at version {RELEASE}"
+        ) as raised:
             check_root_version(self.extract(), "1.2.4", TAG)
+        # A tag that disagrees with itself is not fixed by another checkout.
+        self.assertNotIn("check out", str(raised.exception))
 
 
 class DetectionTests(unittest.TestCase):
