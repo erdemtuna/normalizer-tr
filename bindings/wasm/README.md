@@ -171,7 +171,9 @@ release and can widen in a minor release.
   recreate the worker, reload the page, or restart the Node.js process.
 - **Results:** Preserve is the default. Check `status` before reading `result`.
   Reject returns `Unresolved` with `issues`, never partial output. Fallback does
-  not hide resource errors. See the [TypeScript API](js/index.d.mts).
+  not hide resource errors. See the [TypeScript API](js/index.d.mts). A minor
+  release can add result fields; ignore unknown ones (see
+  [output records](../../docs/compatibility.md#output-records)).
 - **Offsets:** Hints and results use half-open UTF-8 byte ranges.
   `sourceRangeMapper(input)` converts scalar-aligned ranges to UTF-16 for JS
   slicing. Pass the original string; malformed UTF-16 is rejected.

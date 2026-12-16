@@ -64,6 +64,9 @@ it does not select behavior. Results expose `normalized_text`, `locale`,
 | `issues` | `start_byte`, `end_byte`, `category`, `explanation` |
 | `fallbacks` | `start_byte`, `end_byte`, `attempted_class`, `reason`, `original_category`, `strategy` |
 
+A minor release can append a defaulted field, so construct records by keyword
+(see [output records](../../docs/compatibility.md#output-records)).
+
 Labels are typed with exported `Literal` aliases: `SegmentKind`, `IssueCategory`,
 `FallbackClass`, `FallbackReason`, `FallbackStrategy`, `ErrorCode` and `LimitKind`.
 Each lists the installed version's labels; a minor release can add labels.
