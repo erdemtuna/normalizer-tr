@@ -1,6 +1,9 @@
 import {
   createNormalizer,
   type ErrorCode,
+  type FallbackClass,
+  type FallbackReason,
+  type FallbackStrategy,
   type IssueCategory,
   type LimitKind,
   type SegmentKind,
@@ -39,6 +42,15 @@ if (outcome.status === "ok") {
   const code: ErrorCode = outcome.code;
   code.toUpperCase();
 }
+// Every result label alias stays open, so a later label still type-checks.
+const laterLabels: [SegmentKind, IssueCategory, FallbackClass, FallbackReason, FallbackStrategy] = [
+  "LaterKind",
+  "LaterCategory",
+  "LaterClass",
+  "LaterReason",
+  "LaterStrategy",
+];
+void laterLabels;
 // @ts-expect-error a caller must narrow the outcome first
 outcome.result;
 // @ts-expect-error error codes are closed in each release

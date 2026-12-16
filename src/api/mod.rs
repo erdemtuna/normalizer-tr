@@ -123,17 +123,47 @@ mod tests {
                 errors.iter().map(NormalizeError::code).collect(),
             ),
         ];
-        let keys: Vec<_> = manifest
+        let mut keys: Vec<_> = manifest
             .as_object()
             .unwrap()
             .keys()
             .map(String::as_str)
             .collect();
+        keys.sort_unstable();
         let mut expected_keys: Vec<_> = expected.iter().map(|(key, _)| *key).collect();
         expected_keys.sort_unstable();
         assert_eq!(keys, expected_keys);
         for (key, labels) in expected {
             assert_eq!(manifest[key], serde_json::json!(labels), "{key}");
         }
+    }
+
+    /// Binding parity checks derive Serde names from the labels; pin that bridge.
+    #[cfg(feature = "serde")]
+    #[test]
+    fn serde_names_are_pascal_case_labels() {
+        fn pascal_case(label: &str) -> String {
+            label
+                .split('_')
+                .map(|word| {
+                    let mut chars = word.chars();
+                    chars.next().map_or_else(String::new, |first| {
+                        first.to_ascii_uppercase().to_string() + chars.as_str()
+                    })
+                })
+                .collect()
+        }
+        fn check<T: Copy + Debug + serde::Serialize>(all: &[T], as_str: fn(T) -> &'static str) {
+            for &value in all {
+                let serialized = serde_json::to_value(value).unwrap();
+                assert_eq!(serialized, pascal_case(as_str(value)), "{value:?}");
+            }
+        }
+        check(SegmentKind::ALL, SegmentKind::as_str);
+        check(IssueCategory::ALL, IssueCategory::as_str);
+        check(FallbackClass::ALL, FallbackClass::as_str);
+        check(FallbackReason::ALL, FallbackReason::as_str);
+        check(FallbackStrategy::ALL, FallbackStrategy::as_str);
+        check(LimitKind::ALL, LimitKind::as_str);
     }
 }
