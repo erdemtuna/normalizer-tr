@@ -4,7 +4,7 @@ from pathlib import Path
 from .inspection import PLATFORMS, PYTHONS, inspect
 from .manifest import manifest, verify
 from .preflight import check_versions, preflight
-from .registry import verify_registry
+from .registry import REGISTRIES, verify_registry
 from .source import SourceProvenance, resolve_source_run
 
 
@@ -30,7 +30,7 @@ def main() -> None:
     registry = commands.add_parser("registry")
     registry.add_argument("directory", type=Path)
     registry.add_argument(
-        "--registry", action="append", choices=("pypi", "crates"), required=True
+        "--registry", action="append", choices=REGISTRIES, required=True
     )
     registry.add_argument("--output", type=Path, required=True)
     registry.add_argument(

@@ -7,9 +7,7 @@ from unittest.mock import patch
 
 from scripts.common import version
 from scripts.release.source import (
-    INSPECT_JOB,
     MAX_TAG_DEPTH,
-    RELEASE_ARTIFACT,
     SOURCE_WORKFLOW,
     SourceProvenance,
     check_inspect_job,
@@ -26,6 +24,10 @@ COMMIT = "a" * 40
 RUN_ID = "40506752379"
 ARTIFACT_ID = 12735398728
 SOURCE = SourceProvenance(RUN_ID, COMMIT)
+# Names GitHub stored with archived release runs (v0.8.0 onward). They are
+# literals so that renaming the workflow and constants together still fails here.
+ARCHIVED_INSPECT_JOB = "Complete artifact set and provenance"
+ARCHIVED_ARTIFACT = "verified-release"
 
 
 def source_run(**changes: Any) -> dict[str, Any]:
@@ -44,7 +46,7 @@ def source_run(**changes: Any) -> dict[str, Any]:
 
 def inspect_job(**changes: Any) -> dict[str, Any]:
     return {
-        "name": INSPECT_JOB,
+        "name": ARCHIVED_INSPECT_JOB,
         "status": "completed",
         "conclusion": "success",
         **changes,
@@ -52,7 +54,7 @@ def inspect_job(**changes: Any) -> dict[str, Any]:
 
 
 def release_artifact(**changes: Any) -> dict[str, Any]:
-    return {"id": ARTIFACT_ID, "name": RELEASE_ARTIFACT, "expired": False, **changes}
+    return {"id": ARTIFACT_ID, "name": ARCHIVED_ARTIFACT, "expired": False, **changes}
 
 
 def annotated_tag(sha: str) -> dict[str, Any]:
@@ -189,7 +191,7 @@ class ResolveSourceRunTests(unittest.TestCase):
                 "total_count": 1,
                 "jobs": [inspect_job()],
             },
-            f"{runs}/artifacts?name={RELEASE_ARTIFACT}": {
+            f"{runs}/artifacts?name={ARCHIVED_ARTIFACT}": {
                 "total_count": 1,
                 "artifacts": [release_artifact()],
             },
@@ -234,7 +236,7 @@ class ResolveSourceRunTests(unittest.TestCase):
             (
                 RUN_ID,
                 {
-                    f"/artifacts?name={RELEASE_ARTIFACT}": {
+                    f"/artifacts?name={ARCHIVED_ARTIFACT}": {
                         "total_count": 1,
                         "artifacts": [release_artifact(expired=True)],
                     }

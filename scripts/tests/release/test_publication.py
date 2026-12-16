@@ -275,6 +275,14 @@ class PublicationTests(unittest.TestCase):
                 self.fetch.assert_not_called()
                 self.assertFalse(self.output.exists())
 
+    def test_unsupported_registry_fails_before_any_network_or_output(self) -> None:
+        self.write_manifest(core={"name": "wrong.crate", "sha256": "core"})
+        with self.assertRaisesRegex(RuntimeError, "unsupported registries: npm"):
+            self.verify(wait=False, registries=["npm"])
+        self.fetch.assert_not_called()
+        self.download.assert_not_called()
+        self.assertFalse(self.output.exists())
+
     def test_core_archive_name_must_match_the_release(self) -> None:
         for name in (
             "core.crate",
@@ -414,6 +422,7 @@ class PublicationTests(unittest.TestCase):
         )
         self.assertIn("run-id: ${{ steps.source.outputs.run-id }}", steps[download])
         self.assertNotIn("inputs.", steps[download])
+        self.assertIn("SOURCE_RUN: ${{ steps.source.outputs.run-id }}", steps[verify])
         self.assertIn("SOURCE_HEAD: ${{ steps.source.outputs.head }}", steps[verify])
         self.assertIn(
             '--source-run "$SOURCE_RUN" --source-head "$SOURCE_HEAD"', steps[verify]

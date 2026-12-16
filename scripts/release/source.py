@@ -10,6 +10,8 @@ from scripts.common import JsonMapping, append_to_file_from_env, version
 
 SOURCE_WORKFLOW = ".github/workflows/release.yml"
 SOURCE_EVENT = "workflow_dispatch"
+# GitHub stores job and artifact names with each run. Recovery reads them from
+# archived runs, so renaming either breaks verification of earlier releases.
 INSPECT_JOB = "Complete artifact set and provenance"
 RELEASE_ARTIFACT = "verified-release"
 COMPLETED = "completed"

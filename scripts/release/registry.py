@@ -22,6 +22,7 @@ NETWORK_TIMEOUT = 30
 DOWNLOAD_CHUNK_BYTES = 1024 * 1024
 PUBLICATION_MAX_ATTEMPTS = 5
 PUBLICATION_RETRY_DELAY_SECONDS = 5
+REGISTRIES = ("pypi", "crates")
 # Manifest names become registry URLs and local paths: no separators, drive
 # prefixes or leading dots.
 SAFE_FILE_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._+-]*")
@@ -264,6 +265,9 @@ def verify_registry(
 ) -> None:
     if wait_for_publication and "pypi" not in registries:
         raise RuntimeError("publication waiting requires the PyPI registry")
+    unsupported = sorted(set(registries) - set(REGISTRIES))
+    if unsupported:
+        raise RuntimeError("unsupported registries: " + ", ".join(unsupported))
     record = json.loads(
         (directory / "release-manifest.json").read_text(encoding="utf-8")
     )
