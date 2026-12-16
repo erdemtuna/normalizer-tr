@@ -8,10 +8,11 @@ It applies from 0.11.0; see [history](#history) for earlier releases.
 
 **API.** Public Rust items and signatures, enum variants, the labels returned by
 Rust `as_str()` and `NormalizeError::code()`, Serde field names and labels,
-Python names, records, labels and error codes (the same strings as the Rust
-labels and codes), the npm ESM API, declarations and labels, policy defaults,
-limit values, error variants and limit kinds, and the `normalizer-tr/<version>`
-format of `NORMALIZER_ID`.
+Python names and records, Python output labels and error codes (the same
+strings as the Rust labels and codes), Python policy names and hint kinds, the
+npm ESM API, declarations and labels, policy defaults, limit values, error
+variants and limit kinds, and the `normalizer-tr/<version>` format of
+`NORMALIZER_ID`.
 
 **Behavior.** For a given input, hints and policy:
 
