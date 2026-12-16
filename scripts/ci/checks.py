@@ -3,6 +3,8 @@ import json
 import os
 from pathlib import Path
 
+from scripts.common import ROOT, append_step_summary
+
 from .dependencies import check_tool_pins, tool_version, write_locked_requirements
 from .gate import require_ci
 from .performance_scope import select_performance_changes
@@ -44,13 +46,26 @@ def main() -> None:
         write_locked_requirements(args.output)
     elif args.action == "performance-reference":
         # Lazy: keep the required scope and gate entry points free of the performance stack.
-        from scripts.performance.compare import select_reference  # noqa: PLC0415
-
-        reference = select_reference(
-            os.environ.get("PR_BASE_SHA", ""),
-            os.environ.get("REQUESTED_BASE_REF", ""),
+        from scripts.performance.baseline import (  # noqa: PLC0415
+            latest_release,
+            select_reference,
         )
-        append_to_file_from_env("GITHUB_OUTPUT", f"reference={reference}\n")
+
+        pr_base = os.environ.get("PR_BASE_SHA", "")
+        release = None
+        if not pr_base and os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
+            release = latest_release(ROOT)
+        baseline = select_reference(pr_base, release.sha if release else "")
+        append_to_file_from_env(
+            "GITHUB_OUTPUT",
+            f"requested={baseline.requested}\nrevision={baseline.revision}\n",
+        )
+        if release is not None:
+            append_step_summary(
+                "## Performance baseline\n\n"
+                f"Manual dispatch measures against release `{release.name}` "
+                f"(`{release.sha}`).\n"
+            )
     elif args.action == "performance-scope":
         select_performance_changes(args.base_checkout)
 

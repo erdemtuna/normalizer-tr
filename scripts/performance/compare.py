@@ -17,15 +17,13 @@ from scripts.common import (
     source_revisions,
     write,
 )
+from scripts.performance.baseline import PRE_V2_BASE_SHA, V2_REFERENCE_SHA
 from scripts.performance.comparison import Comparison, compare
 from scripts.performance.report import VERSION, inventory, load
 from scripts.performance.summary import render_summary
 from scripts.verification.contracts import run_comparison
 
 REPETITIONS = 3
-PRE_V2_BASE_SHA = "e82bb205c091ca65d97ea8d24a7dcdb6d4fb511b"
-V2_REFERENCE_SHA = "233c099cf25599ee13193d10e0a2260851f3eced"
-FIRST_NON_CONTROL_CODE_POINT = 0x20
 
 
 class ComparisonBasis(TypedDict):
@@ -33,17 +31,6 @@ class ComparisonBasis(TypedDict):
     requested_base_sha: str
     measurement_base_sha: str
     explanation: str
-
-
-def select_reference(pr_base: str, requested_base: str) -> str:
-    reference = pr_base or requested_base
-    if not reference or any(
-        char.isspace() or ord(char) < FIRST_NON_CONTROL_CODE_POINT for char in reference
-    ):
-        raise RuntimeError("performance comparison requires a nonempty exact base ref")
-    if pr_base == PRE_V2_BASE_SHA:
-        return V2_REFERENCE_SHA
-    return reference
 
 
 def comparison_basis(requested_sha: str, measured_sha: str) -> ComparisonBasis:

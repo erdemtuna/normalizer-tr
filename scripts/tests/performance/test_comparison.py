@@ -4,12 +4,13 @@ import copy
 from pathlib import Path
 from unittest.mock import patch
 
-from scripts.performance.compare import (
+from scripts.performance.baseline import (
     PRE_V2_BASE_SHA,
     V2_REFERENCE_SHA,
-    comparison_basis,
+    Baseline,
     select_reference,
 )
+from scripts.performance.compare import comparison_basis
 from scripts.performance.comparison import compare
 from scripts.performance.report import validate_timing
 from scripts.tests.performance.fixtures import CONTRACT, ReportTestCase, timing
@@ -47,13 +48,32 @@ class PerformanceTests(ReportTestCase):
         )
 
     def test_only_the_known_pr_transition_selects_a_frozen_reference(self) -> None:
-        self.assertEqual(select_reference(PRE_V2_BASE_SHA, ""), V2_REFERENCE_SHA)
-        self.assertEqual(select_reference("new-base", "ignored"), "new-base")
-        self.assertEqual(select_reference("", PRE_V2_BASE_SHA), PRE_V2_BASE_SHA)
-        self.assertEqual(select_reference("", "v0.7.0"), "v0.7.0")
-        for value in ("", " ", "base\nreference=other", "base\r", "base\0"):
+        pr_base, release = "a" * 40, "b" * 40
+        self.assertEqual(
+            select_reference(PRE_V2_BASE_SHA, ""),
+            Baseline(PRE_V2_BASE_SHA, V2_REFERENCE_SHA),
+        )
+        self.assertEqual(select_reference(pr_base, release), Baseline(pr_base, pr_base))
+        self.assertEqual(select_reference("", release), Baseline(release, release))
+        self.assertEqual(
+            select_reference("", PRE_V2_BASE_SHA),
+            Baseline(PRE_V2_BASE_SHA, PRE_V2_BASE_SHA),
+        )
+
+    def test_baselines_accept_only_exact_commits(self) -> None:
+        for value in (
+            "",
+            " ",
+            "v0.7.0",
+            "refs/pull/1/head",
+            "a" * 39,
+            "A" * 40,
+            "a" * 40 + "\nrevision=other",
+        ):
             with self.subTest(value=value), self.assertRaises(RuntimeError):
                 select_reference("", value)
+            with self.subTest(pr_base=value), self.assertRaises(RuntimeError):
+                select_reference(value, "")
 
     def test_reference_substitution_requires_the_exact_approved_source_pair(
         self,
