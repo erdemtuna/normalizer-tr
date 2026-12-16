@@ -155,6 +155,8 @@ source.slice(start, end); // "1.234", at UTF-16 indices [3, 8)
 
 Hint example: `normalizer.normalize("IV", { hints: [{ start: 0, end: 2, kind: "Roman" }] })` reads `dört`.
 Hint kinds and result labels use Rust/Serde names such as `"Roman"` and `"Pronunciation"`, not Python’s lowercase labels.
+The declarations export `SegmentKind`, `IssueCategory`, `FallbackClass`,
+`FallbackReason`, `FallbackStrategy`, `ErrorCode` and `LimitKind`.
 
 ## API essentials
 

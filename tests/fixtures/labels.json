@@ -1,0 +1,79 @@
+{
+  "segment_kind": [
+    "verbatim",
+    "unresolved",
+    "cardinal",
+    "ordinal",
+    "decimal",
+    "digits",
+    "percent",
+    "money",
+    "unit",
+    "date",
+    "time",
+    "abbreviation",
+    "range",
+    "telephone",
+    "iban",
+    "roman",
+    "electronic",
+    "symbol",
+    "fallback",
+    "pronunciation"
+  ],
+  "issue_category": [
+    "ambiguous",
+    "invalid_expression",
+    "protected_identifier",
+    "unsupported",
+    "unknown_abbreviation"
+  ],
+  "fallback_class": [
+    "number",
+    "date",
+    "time",
+    "percent",
+    "quantity",
+    "abbreviation",
+    "identifier",
+    "roman",
+    "electronic",
+    "expression",
+    "symbol",
+    "pronunciation"
+  ],
+  "fallback_reason": [
+    "missing_intent",
+    "leading_zeroes",
+    "invalid_form",
+    "protected_identifier",
+    "unsupported_form",
+    "unapproved_abbreviation",
+    "unhandled_symbol"
+  ],
+  "fallback_strategy": [
+    "preferred_number",
+    "preferred_date",
+    "preferred_time",
+    "surface_date",
+    "surface_time",
+    "literal",
+    "unicode_code_point"
+  ],
+  "limit_kind": [
+    "input",
+    "hints",
+    "candidates",
+    "result"
+  ],
+  "error_code": [
+    "invalid_input",
+    "invalid_hint",
+    "invalid_configuration",
+    "limit_exceeded",
+    "cancelled",
+    "deadline_exceeded",
+    "unresolved",
+    "internal"
+  ]
+}

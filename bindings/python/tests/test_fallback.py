@@ -303,7 +303,7 @@ def test_source_faithful_fallback(source: str, spoken: str, strategy: str) -> No
     assert any(segment.kind == "fallback" for segment in result.segments)
     assert "fully_rendered" not in asdict(result)
     with pytest.raises(FrozenInstanceError):
-        result.fallbacks[0].reason = "something"  # type: ignore[misc]  # asserts the runtime freeze
+        result.fallbacks[0].reason = "invalid_form"  # type: ignore[misc]  # asserts the runtime freeze
 
 
 def test_fallback_provenance_and_primary_precedence() -> None:

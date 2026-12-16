@@ -28,6 +28,13 @@ def test_public_exports_call_defaults_and_record_fields() -> None:
         "CancellationToken",
         "NORMALIZER_ID",
         "BUILD_VERSION",
+        "SegmentKind",
+        "IssueCategory",
+        "FallbackClass",
+        "FallbackReason",
+        "FallbackStrategy",
+        "ErrorCode",
+        "LimitKind",
     }
     assert list(inspect.signature(Normalizer).parameters) == []
     parameters = inspect.signature(Normalizer.normalize).parameters

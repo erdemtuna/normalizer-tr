@@ -64,6 +64,10 @@ it does not select behavior. Results expose `normalized_text`, `locale`,
 | `issues` | `start_byte`, `end_byte`, `category`, `explanation` |
 | `fallbacks` | `start_byte`, `end_byte`, `attempted_class`, `reason`, `original_category`, `strategy` |
 
+Labels are typed with exported `Literal` aliases: `SegmentKind`, `IssueCategory`,
+`FallbackClass`, `FallbackReason`, `FallbackStrategy`, `ErrorCode` and `LimitKind`.
+Each lists the installed version's labels; a minor release can add labels.
+
 All offsets are half-open **original UTF-8 bytes**, not Python character indices.
 A composite expression can produce multiple segments, but a hint must still
 cover the whole expression.

@@ -37,26 +37,97 @@ export interface NormalizeOptions {
   hints?: readonly Hint[];
 }
 
+/**
+ * Result labels list this version's values for editor completion. The sets are
+ * open: a later minor release can add labels, so any other string is accepted.
+ */
+type OpenLabel<Known extends string> = Known | (string & {});
+
+export type SegmentKind = OpenLabel<
+  | "Verbatim"
+  | "Unresolved"
+  | "Cardinal"
+  | "Ordinal"
+  | "Decimal"
+  | "Digits"
+  | "Percent"
+  | "Money"
+  | "Unit"
+  | "Date"
+  | "Time"
+  | "Abbreviation"
+  | "Range"
+  | "Telephone"
+  | "Iban"
+  | "Roman"
+  | "Electronic"
+  | "Symbol"
+  | "Fallback"
+  | "Pronunciation"
+>;
+export type IssueCategory = OpenLabel<
+  "Ambiguous" | "InvalidExpression" | "ProtectedIdentifier" | "Unsupported" | "UnknownAbbreviation"
+>;
+export type FallbackClass = OpenLabel<
+  | "Number"
+  | "Date"
+  | "Time"
+  | "Percent"
+  | "Quantity"
+  | "Abbreviation"
+  | "Identifier"
+  | "Roman"
+  | "Electronic"
+  | "Expression"
+  | "Symbol"
+  | "Pronunciation"
+>;
+export type FallbackReason = OpenLabel<
+  | "MissingIntent"
+  | "LeadingZeroes"
+  | "InvalidForm"
+  | "ProtectedIdentifier"
+  | "UnsupportedForm"
+  | "UnapprovedAbbreviation"
+  | "UnhandledSymbol"
+>;
+export type FallbackStrategy = OpenLabel<
+  "PreferredNumber" | "PreferredDate" | "PreferredTime" | "SurfaceDate" | "SurfaceTime" | "Literal" | "UnicodeCodePoint"
+>;
+/** Closed in each release; a later minor release can add limits. */
+export type LimitKind = "Input" | "Hints" | "Candidates" | "Result";
+/** Closed in each release; a later minor release can add codes. */
+export type ErrorCode =
+  | "InvalidOptions"
+  | "InvalidInput"
+  | "InvalidHint"
+  | "InvalidConfiguration"
+  | "LimitExceeded"
+  | "Cancelled"
+  | "DeadlineExceeded"
+  | "Unresolved"
+  | "Internal";
+
 export interface Segment {
   range: SourceRange;
-  kind: string;
+  kind: SegmentKind;
   text: string;
   rule_id: string;
 }
 
 export interface Issue {
   range: SourceRange;
-  category: string;
+  category: IssueCategory;
   /** Human-readable text, not a stable contract; may change in any release. Use category instead. */
   explanation: string;
 }
 
 export interface FallbackDiagnostic {
   range: SourceRange;
-  attempted_class: string;
-  reason: string;
-  original_category: string | null;
-  strategy: string;
+  attempted_class: FallbackClass;
+  reason: FallbackReason;
+  original_category: IssueCategory | null;
+  strategy: FallbackStrategy;
 }
 
 export interface NormalizeResult {
@@ -82,17 +153,8 @@ export type NormalizeOutcome =
       message: string;
     } & (
       | { code: "Unresolved"; issues: Issue[] }
-      | { code: "LimitExceeded"; limit: "Input" | "Hints" | "Candidates" | "Result" }
-      | {
-          code:
-            | "InvalidOptions"
-            | "InvalidInput"
-            | "InvalidHint"
-            | "InvalidConfiguration"
-            | "Cancelled"
-            | "DeadlineExceeded"
-            | "Internal";
-        }
+      | { code: "LimitExceeded"; limit: LimitKind }
+      | { code: Exclude<ErrorCode, "Unresolved" | "LimitExceeded"> }
     ));
 
 export interface Normalizer {

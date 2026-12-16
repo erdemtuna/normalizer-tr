@@ -39,10 +39,17 @@ pub use source::SourceRange;
 #[cfg(test)]
 mod tests {
     use super::{
-        FallbackClass, FallbackReason, FallbackStrategy, IssueCategory, LimitKind, SegmentKind,
-        error::every_error,
+        FallbackClass, FallbackReason, FallbackStrategy, IssueCategory, LimitKind, NormalizeError,
+        SegmentKind, error::every_error,
     };
     use std::{collections::HashSet, fmt::Debug};
+
+    /// Shared with the Python, TypeScript and measurement-tool parity checks.
+    const LABEL_MANIFEST: &str = include_str!("../../tests/fixtures/labels.json");
+
+    fn label_list<T: Copy>(all: &[T], as_str: fn(T) -> &'static str) -> Vec<&'static str> {
+        all.iter().map(|&value| as_str(value)).collect()
+    }
 
     fn snake_case(name: &str) -> String {
         let mut label = String::with_capacity(name.len() + 4);
@@ -82,6 +89,51 @@ mod tests {
             let variant = debug.split('(').next().unwrap_or_default();
             assert_eq!(error.code(), snake_case(variant), "{debug}");
             assert!(seen.insert(error.code()), "duplicate code {}", error.code());
+        }
+    }
+
+    #[test]
+    fn labels_match_the_shared_manifest() {
+        let manifest: serde_json::Value = serde_json::from_str(LABEL_MANIFEST).unwrap();
+        let errors = every_error();
+        let expected = [
+            (
+                "segment_kind",
+                label_list(SegmentKind::ALL, SegmentKind::as_str),
+            ),
+            (
+                "issue_category",
+                label_list(IssueCategory::ALL, IssueCategory::as_str),
+            ),
+            (
+                "fallback_class",
+                label_list(FallbackClass::ALL, FallbackClass::as_str),
+            ),
+            (
+                "fallback_reason",
+                label_list(FallbackReason::ALL, FallbackReason::as_str),
+            ),
+            (
+                "fallback_strategy",
+                label_list(FallbackStrategy::ALL, FallbackStrategy::as_str),
+            ),
+            ("limit_kind", label_list(LimitKind::ALL, LimitKind::as_str)),
+            (
+                "error_code",
+                errors.iter().map(NormalizeError::code).collect(),
+            ),
+        ];
+        let keys: Vec<_> = manifest
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        let mut expected_keys: Vec<_> = expected.iter().map(|(key, _)| *key).collect();
+        expected_keys.sort_unstable();
+        assert_eq!(keys, expected_keys);
+        for (key, labels) in expected {
+            assert_eq!(manifest[key], serde_json::json!(labels), "{key}");
         }
     }
 }
