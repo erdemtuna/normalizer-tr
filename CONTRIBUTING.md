@@ -12,7 +12,7 @@ release compiles a wheel from the published sdist with it. `rust-toolchain.toml`
 pins repository and release builds only; the sdist omits it, so pip source
 builds use the consumer's Rust, and the crate omits it with the shared package
 list. The toolchain file includes rustfmt/Clippy.
-Python release tests cover ordinary CPython 3.11–3.14 on the selected
+Python release tests cover ordinary CPython 3.11–3.15 on the selected
 Windows/Linux/macOS platforms. On Windows, install the MSVC C++ build tools.
 
 ```powershell
@@ -435,7 +435,7 @@ Platform requirements are in the
 [Python guide](https://github.com/erdemtuna/normalizer-tr/blob/main/bindings/python/README.md#install).
 
 [release.yml](https://github.com/erdemtuna/normalizer-tr/blob/main/.github/workflows/release.yml)
-is manually dispatched. Its default is build/test only: 16 wheels,
+is manually dispatched. Its default is build/test only: 20 wheels,
 a tested source distribution (also compiled with the declared minimum Rust; that
 wheel is not published), the core archive and
 an exact checksum manifest. No PR or ordinary push publishes packages.

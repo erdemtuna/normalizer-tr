@@ -2,23 +2,47 @@ import subprocess
 import sys
 import tomllib
 import unittest
+from typing import Any
 
 from scripts.common import ROOT, version
 from scripts.release.inspection import (
+    PYTHONS,
     TOOLCHAIN_FILES,
     check_members,
     check_metadata,
+    python_requirement,
+    requirement_parts,
     wheel_platform,
 )
+from scripts.tests.ci.workflow_yaml import Node, load, mapping, scalar, sequence
 
 VERSION = version()
 
 METADATA = (
     "Name: normalizer-tr\n"
     f"Version: {VERSION}\n"
-    "Requires-Python: <3.15, >=3.11\n"
+    "Requires-Python: <3.16, >=3.11\n"
     "License-Expression: Apache-2.0\n"
 )
+PYTHON_CLASSIFIER = "Programming Language :: Python :: 3."
+
+
+def workflow_job(workflow: str, job: str) -> dict[str, Node]:
+    path = ROOT / ".github/workflows" / workflow
+    document = mapping(load(path.read_text(encoding="utf-8")), workflow)
+    return mapping(mapping(document["jobs"], workflow)[job], f"{workflow}: {job}")
+
+
+def matrix(workflow: str, job: str) -> dict[str, Node]:
+    strategy = mapping(workflow_job(workflow, job)["strategy"], job)
+    return mapping(strategy["matrix"], f"{job}: matrix")
+
+
+def project(path: str) -> dict[str, Any]:
+    table: dict[str, Any] = tomllib.loads((ROOT / path).read_text(encoding="utf-8"))[
+        "project"
+    ]
+    return table
 
 
 class InspectionTests(unittest.TestCase):
@@ -102,12 +126,41 @@ class InspectionTests(unittest.TestCase):
     ) -> None:
         for text in (
             METADATA.replace(">=3.11", ">=3.10"),
+            METADATA.replace("<3.16", "<3.15"),
+            METADATA.replace("<3.16", "<3.17"),
             METADATA.replace("normalizer-tr", "different-package"),
             METADATA.replace(f"Version: {VERSION}", "Version: 99.0.0"),
             METADATA + "Requires-Dist: torch\n",
         ):
             with self.subTest(text=text), self.assertRaises(RuntimeError):
                 check_metadata(text.encode())
+
+    def test_declared_and_tested_interpreters_follow_the_release_matrix(
+        self,
+    ) -> None:
+        wheels = sequence(matrix("release.yml", "wheels")["python"], "wheels")
+        self.assertEqual(tuple(scalar(item, "wheels") for item in wheels), PYTHONS)
+        binding = project("bindings/python/pyproject.toml")
+        self.assertEqual(
+            requirement_parts(binding["requires-python"]), python_requirement()
+        )
+        self.assertEqual(
+            project("pyproject.toml")["requires-python"], binding["requires-python"]
+        )
+        self.assertEqual(
+            tuple(
+                "3." + item.removeprefix(PYTHON_CLASSIFIER)
+                for item in binding["classifiers"]
+                if item.startswith(PYTHON_CLASSIFIER)
+            ),
+            PYTHONS,
+        )
+        # Pull requests test the installed binding on the oldest and newest release.
+        portable = sequence(matrix("ci.yml", "portable-binding")["include"], "ci")
+        self.assertEqual(
+            {scalar(mapping(row, "ci")["python"], "ci") for row in portable},
+            {PYTHONS[0], PYTHONS[-1]},
+        )
 
     def test_archive_excludes_secrets_models_and_cross_platform_traversal(self) -> None:
         check_members(["normalizer_tr/__init__.py", "licenses/COPYRIGHT-library.html"])

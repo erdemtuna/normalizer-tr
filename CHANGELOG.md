@@ -15,8 +15,8 @@ Normalized text and diagnostics change for the inputs listed under Behavior
 changes; regenerate cached audio keyed by input text and golden outputs. Rust,
 Python and JavaScript callers need the migrations under Breaking changes:
 deadline expiry is a separate error, Rust enums gain `#[non_exhaustive]` and
-`NormalizeOptions` fields become private. Package and build identity becomes
-`0.11.0`, including `normalizer-tr/0.11.0`.
+`NormalizeOptions` fields become private. Python wheels add CPython 3.15.
+Package and build identity becomes `0.11.0`, including `normalizer-tr/0.11.0`.
 
 ### Breaking changes
 
@@ -149,7 +149,7 @@ deadline expiry is a separate error, Rust enums gain `#[non_exhaustive]` and
   Python result fields and native record shapes are unchanged.
 - Mark the native `CancellationToken` and `NativeNormalizer` stubs `@final` and
   declare the native module's `__all__`, matching the compiled extension; CI now
-  verifies the shipped stubs with `mypy.stubtest` on CPython 3.11, 3.13 and 3.14.
+  verifies the shipped stubs with `mypy.stubtest` on CPython 3.11, 3.13 and 3.15.
 - Development checks run mypy in strict mode across the binding, its tests,
   scripts and benchmarks, a broader explicit Ruff rule set, and strict pytest
   with warnings as errors. Configuration moves to the root `pyproject.toml`.
@@ -178,6 +178,11 @@ deadline expiry is a separate error, Rust enums gain `#[non_exhaustive]` and
 
 ### Compatibility and dependency maintenance
 
+- Release wheels add CPython 3.15 on every supported platform, so a release now
+  ships 20 wheels, and `Requires-Python` widens to `>=3.11,<3.16`. Wheels for
+  3.11 to 3.14 are built as before. Release inspection derives the accepted
+  `Requires-Python` from the tested interpreter list, and a test keeps the
+  release matrix, package metadata and CI interpreters in step with it.
 - The Python sdist no longer includes `rust-toolchain.toml`, so pip source builds
   use the installed Rust (1.94 or newer) instead of switching to the repository's
   1.99.0 pin. The crate archive omits it too, because the sdist copies the core
