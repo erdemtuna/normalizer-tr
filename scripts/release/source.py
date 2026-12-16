@@ -6,10 +6,11 @@ import subprocess
 from collections.abc import Sequence
 from typing import Any, NamedTuple
 
-from scripts.common import JsonMapping, append_to_file_from_env, version
+from scripts.common import JsonMapping, append_to_file_from_env, parse_stable_version
 
 SOURCE_WORKFLOW = ".github/workflows/release.yml"
 SOURCE_EVENT = "workflow_dispatch"
+TAG_PREFIX = "v"
 # GitHub stores job and artifact names with each run. Recovery reads them from
 # archived runs, so renaming either breaks verification of earlier releases.
 INSPECT_JOB = "Complete artifact set and provenance"
@@ -25,10 +26,24 @@ ARTIFACT_DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 
 
 class SourceProvenance(NamedTuple):
-    """The validated run and tag commit a downloaded release manifest must name."""
+    """The validated run, its release tag and the tag commit a manifest must name."""
 
     run_id: str
     head: str
+    tag: str
+
+
+def release_tag(value: object) -> str:
+    """Return `value` if it is a stable `vMAJOR.MINOR.PATCH` release tag."""
+    if (
+        not isinstance(value, str)
+        or not value.startswith(TAG_PREFIX)
+        or parse_stable_version(value.removeprefix(TAG_PREFIX)) is None
+    ):
+        raise RuntimeError(
+            f"source run is not a stable release tag dispatch: {value!r}"
+        )
+    return value
 
 
 def github_json(path: str) -> Any:
@@ -127,13 +142,18 @@ def check_manifest_provenance(record: JsonMapping, source: SourceProvenance) -> 
 
 
 def resolve_source_run(run_id: str, repository: str) -> None:
-    """Validate a recovery source run and expose its artifact as step outputs."""
+    """Validate a recovery source run and expose its artifact as step outputs.
+
+    The release tag comes from the run itself, not the checkout, so any branch
+    can verify an earlier release; the tag must still name the run's commit.
+    """
     if not RUN_ID.fullmatch(run_id):
         raise RuntimeError("source run ID must be a positive integer")
-    tag = "v" + version()
-    commit = tag_commit(repository, tag)
     runs = f"repos/{repository}/actions/runs/{run_id}"
-    check_source_run(github_json(runs), repository, tag, commit)
+    run = github_json(runs)
+    tag = release_tag(run.get("head_branch"))
+    commit = tag_commit(repository, tag)
+    check_source_run(run, repository, tag, commit)
     check_inspect_job(
         complete_list(
             github_json(f"{runs}/jobs?filter=latest&per_page={JOBS_PER_PAGE}"), "jobs"
@@ -145,6 +165,7 @@ def resolve_source_run(run_id: str, repository: str) -> None:
         )
     )
     append_to_file_from_env(
-        "GITHUB_OUTPUT", f"run-id={run_id}\nartifact-id={artifact}\nhead={commit}\n"
+        "GITHUB_OUTPUT",
+        f"run-id={run_id}\nartifact-id={artifact}\nhead={commit}\ntag={tag}\n",
     )
     print(f"Validated {tag} source run {run_id} at {commit}: artifact {artifact}")

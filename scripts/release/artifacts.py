@@ -44,14 +44,22 @@ def main() -> None:
     registry.add_argument(
         "--source-head", help="Validated tag commit that must match the manifest"
     )
+    registry.add_argument(
+        "--source-tag", help="Validated release tag whose consumers are exercised"
+    )
     source = commands.add_parser("source-run")
     source.add_argument("--run", required=True)
     source.add_argument("--repository", required=True)
     args = parser.parse_args()
-    if args.action == "registry" and (args.source_run is None) != (
-        args.source_head is None
-    ):
-        parser.error("--source-run and --source-head are required together")
+    if args.action == "registry":
+        provided = [
+            value is not None
+            for value in (args.source_run, args.source_head, args.source_tag)
+        ]
+        if any(provided) and not all(provided):
+            parser.error(
+                "--source-run, --source-head and --source-tag are required together"
+            )
     if args.action == "inspect":
         inspect(args.directory, args.python, args.platform, sdist=args.sdist)
     elif args.action == "manifest":
@@ -72,7 +80,7 @@ def main() -> None:
             wait_for_publication=args.wait_for_publication,
             source=None
             if args.source_run is None
-            else SourceProvenance(args.source_run, args.source_head),
+            else SourceProvenance(args.source_run, args.source_head, args.source_tag),
         )
 
 

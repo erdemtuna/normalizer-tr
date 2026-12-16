@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-from scripts.common import version
 from scripts.release.source import (
     MAX_TAG_DEPTH,
     SOURCE_WORKFLOW,
@@ -14,16 +13,30 @@ from scripts.release.source import (
     check_manifest_provenance,
     check_source_run,
     release_artifact_id,
+    release_tag,
     resolve_source_run,
     tag_commit,
 )
 
 REPOSITORY = "owner/repo"
-TAG = "v" + version()
+# Any release the run names; the checkout version plays no part.
+TAG = "v0.10.0"
 COMMIT = "a" * 40
 RUN_ID = "40506752379"
 ARTIFACT_ID = 12735398728
-SOURCE = SourceProvenance(RUN_ID, COMMIT)
+SOURCE = SourceProvenance(RUN_ID, COMMIT, TAG)
+UNSTABLE_TAGS = (
+    "main",
+    "v1.2",
+    "v1.2.3-rc.1",
+    "v1.2.3+build",
+    "v01.2.3",
+    "refs/tags/v1.2.3",
+    "1.2.3",
+    "v1.2.3/../main",
+    "",
+    None,
+)
 # Names GitHub stored with archived release runs (v0.8.0 onward). They are
 # literals so that renaming the workflow and constants together still fails here.
 ARCHIVED_INSPECT_JOB = "Complete artifact set and provenance"
@@ -70,6 +83,17 @@ def annotated_tag(sha: str) -> dict[str, Any]:
 class SourceRunTests(unittest.TestCase):
     def test_release_dispatch_on_tag_commit_is_accepted(self) -> None:
         check_source_run(source_run(), REPOSITORY, TAG, COMMIT)
+
+    def test_release_tags_must_be_stable_versions(self) -> None:
+        for stable in ("v0.10.0", "v1.0.0", "v12.34.56"):
+            with self.subTest(tag=stable):
+                self.assertEqual(release_tag(stable), stable)
+        for tag in UNSTABLE_TAGS:
+            with (
+                self.subTest(tag=tag),
+                self.assertRaisesRegex(RuntimeError, "stable release tag"),
+            ):
+                release_tag(tag)
 
     def test_failed_publication_run_remains_recoverable(self) -> None:
         check_source_run(source_run(conclusion="failure"), REPOSITORY, TAG, COMMIT)
@@ -196,7 +220,7 @@ class ResolveSourceRunTests(unittest.TestCase):
         self.output.touch()
         self.enterContext(patch.dict("os.environ", {"GITHUB_OUTPUT": str(self.output)}))
         self.enterContext(patch("sys.stdout"))
-        self.enterContext(
+        self.tag_commit = self.enterContext(
             patch("scripts.release.source.tag_commit", return_value=COMMIT)
         )
 
@@ -223,15 +247,37 @@ class ResolveSourceRunTests(unittest.TestCase):
         self.resolve(self.responses({}))
         self.assertEqual(
             self.output.read_text(encoding="utf-8"),
-            f"run-id={RUN_ID}\nartifact-id={ARTIFACT_ID}\nhead={COMMIT}\n",
+            f"run-id={RUN_ID}\nartifact-id={ARTIFACT_ID}\nhead={COMMIT}\ntag={TAG}\n",
         )
+        self.tag_commit.assert_called_once_with(REPOSITORY, TAG)
+
+    def test_the_run_names_its_release_independent_of_the_checkout(self) -> None:
+        self.resolve(self.responses({"": source_run(head_branch="v0.8.2")}))
+        self.tag_commit.assert_called_once_with(REPOSITORY, "v0.8.2")
+        self.assertTrue(
+            self.output.read_text(encoding="utf-8").endswith("tag=v0.8.2\n")
+        )
+
+    def test_unstable_branches_are_rejected_before_any_tag_lookup(self) -> None:
+        for tag in UNSTABLE_TAGS:
+            with self.subTest(tag=tag):
+                with self.assertRaisesRegex(RuntimeError, "stable release tag"):
+                    self.resolve(self.responses({"": source_run(head_branch=tag)}))
+                self.tag_commit.assert_not_called()
+                self.assertEqual(self.output.read_text(encoding="utf-8"), "")
+
+    def test_tag_must_name_the_run_commit(self) -> None:
+        self.tag_commit.return_value = "b" * 40
+        with self.assertRaisesRegex(RuntimeError, "differs: head_sha"):
+            self.resolve(self.responses({}))
+        self.assertEqual(self.output.read_text(encoding="utf-8"), "")
 
     def test_invalid_sources_write_no_outputs(self) -> None:
         cases: tuple[tuple[str, dict[str, Any]], ...] = (
             ("0", {}),
             ("012", {}),
             ("12 34", {}),
-            (RUN_ID, {"": source_run(head_branch="main")}),
+            (RUN_ID, {"": source_run(head_sha="b" * 40)}),
             (
                 RUN_ID,
                 {

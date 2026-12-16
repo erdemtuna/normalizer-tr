@@ -4,6 +4,7 @@ import platform
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import tomllib
 import urllib.error
@@ -15,8 +16,17 @@ from typing import Any, NotRequired, Protocol, TypedDict
 
 from scripts.common import ROOT, JsonMapping, sha, version, write
 
+from .consumers import (
+    CHECKOUT,
+    ConsumerSources,
+    PythonConsumer,
+    check_tag_versions,
+    detect,
+    tag_origin,
+    tag_tree,
+)
 from .manifest import core_archive_name
-from .source import SourceProvenance, check_manifest_provenance
+from .source import SourceProvenance, check_manifest_provenance, release_tag
 
 NETWORK_TIMEOUT = 30
 DOWNLOAD_CHUNK_BYTES = 1024 * 1024
@@ -146,16 +156,20 @@ def download(url: str, path: Path, expected_sha: str) -> None:
         raise RuntimeError(f"downloaded bytes differ from manifest: {path.name}")
 
 
-def registry_consumer(registry: str, directory: Path, record: JsonMapping) -> None:
-    if registry == "pypi":
-        consume_pypi(directory, record)
-    elif registry == "crates":
-        consume_crates(directory, record)
+def registry_consumer(
+    registry: str, directory: Path, record: JsonMapping, consumers: ConsumerSources
+) -> None:
+    if registry == "pypi" and consumers.python is not None:
+        consume_pypi(directory, record, consumers.python)
+    elif registry == "crates" and consumers.rust is not None:
+        consume_crates(directory, record, consumers.rust)
     else:
         raise RuntimeError(f"no consumer for registry: {registry}")
 
 
-def consume_pypi(directory: Path, record: JsonMapping) -> None:
+def consume_pypi(
+    directory: Path, record: JsonMapping, consumer: PythonConsumer
+) -> None:
     system = {"Windows": "windows", "Linux": "linux", "Darwin": "macos"}
     host = system[platform.system()]
     if host == "macos":
@@ -188,30 +202,20 @@ def consume_pypi(directory: Path, record: JsonMapping) -> None:
         check=True,
     )
     (directory / "reports").mkdir()
-    subprocess.run(
-        [
-            str(python),
-            "-m",
-            "scripts.verification.run",
-            "consume",
-            str(directory),
-        ],
-        cwd=ROOT,
-        check=True,
-    )
-    consumer = json.loads(
+    subprocess.run(consumer.command(python, directory), cwd=consumer.cwd, check=True)
+    report = json.loads(
         (directory / "reports/python-consumer.json").read_text(encoding="utf-8")
     )
-    if consumer["normalizer_id"] != "normalizer-tr/" + record["version"]:
+    if report["normalizer_id"] != "normalizer-tr/" + record["version"]:
         raise RuntimeError("installed registry consumer identity differs from release")
 
 
-def consume_crates(directory: Path, record: JsonMapping) -> None:
+def consume_crates(directory: Path, record: JsonMapping, source: Path) -> None:
     manifest = directory / "Cargo.toml"
     manifest.write_text(
         "[workspace]\n[package]\nname='registry-consumer'\nversion='0.0.0'\nedition='2024'\npublish=false\n"
         "[lib]\n"
-        f"path={json.dumps((ROOT / 'scripts/rust/core_consumer.rs').as_posix())}\n"
+        f"path={json.dumps(source.as_posix())}\n"
         "[features]\ndefault=[]\nserde=['normalizer-tr/serde']\n"
         f"[dependencies]\nnormalizer-tr='={record['version']}'\n",
         encoding="utf-8",
@@ -273,14 +277,52 @@ def verify_registry(
     record = json.loads(
         (directory / "release-manifest.json").read_text(encoding="utf-8")
     )
-    if record["version"] != version():
-        raise RuntimeError(
-            "check out the release version before verifying its consumers"
-        )
     check_manifest_names(record, registries)
-    if source is not None:
-        check_manifest_provenance(record, source)
-    output.mkdir()
+    with tempfile.TemporaryDirectory(prefix="release-consumers-") as scratch:
+        consumers = release_consumers(record, registries, source, Path(scratch))
+        output.mkdir()
+        verify_registries(
+            record,
+            registries,
+            output,
+            consumers,
+            wait_for_publication=wait_for_publication,
+        )
+
+
+def release_consumers(
+    record: JsonMapping,
+    registries: Sequence[str],
+    source: SourceProvenance | None,
+    scratch: Path,
+) -> ConsumerSources:
+    """Select consumers before any network access or report output.
+
+    With a validated source run, the consumers come from its release tag, so a
+    newer branch can verify an earlier release. Otherwise the checkout is the
+    release under verification and must carry its version.
+    """
+    if source is None:
+        if record["version"] != version():
+            raise RuntimeError(
+                "check out the release version before verifying its consumers"
+            )
+        return detect(ROOT, registries, CHECKOUT)
+    check_manifest_provenance(record, source)
+    tag = release_tag(source.tag)
+    tree = tag_tree(tag, source.head, scratch)
+    check_tag_versions(tag, tree, record["version"])
+    return detect(tree, registries, tag_origin(tag, source.head))
+
+
+def verify_registries(
+    record: JsonMapping,
+    registries: Sequence[str],
+    output: Path,
+    consumers: ConsumerSources,
+    *,
+    wait_for_publication: bool,
+) -> None:
     results: dict[str, RegistryResult] = {}
     for registry in registries:
         destination = output / registry
@@ -315,7 +357,7 @@ def verify_registry(
                 download(
                     actual[row["name"]]["url"], destination / row["name"], row["sha256"]
                 )
-            registry_consumer(registry, destination, record)
+            registry_consumer(registry, destination, record, consumers)
             results[registry] = {"status": "verified", "files": len(expected)}
         except urllib.error.HTTPError as error:
             results[registry] = {
@@ -333,7 +375,14 @@ def verify_registry(
             results[registry] = {"status": "failed", "error": str(error)}
     write(
         output / "registry-verification.json",
-        {"version": record["version"], "registries": results},
+        {
+            "version": record["version"],
+            "consumers": {
+                "origin": consumers.origin,
+                "python": None if consumers.python is None else consumers.python.entry,
+            },
+            "registries": results,
+        },
     )
     print(json.dumps(results, indent=2))
     if any(row["status"] != "verified" for row in results.values()):

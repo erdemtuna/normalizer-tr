@@ -9,6 +9,13 @@ from unittest.mock import patch
 
 from scripts.common import ROOT, version
 from scripts.release.artifacts import main
+from scripts.release.consumers import (
+    CHECKOUT,
+    PYTHON_CONSUMER,
+    RUST_CONSUMER,
+    ConsumerSources,
+    PythonConsumer,
+)
 from scripts.release.manifest import core_archive_name
 from scripts.release.registry import (
     PUBLICATION_MAX_ATTEMPTS,
@@ -23,6 +30,8 @@ from .fixtures import http_error
 VERSION = version()
 SOURCE_RUN = "40506752379"
 SOURCE_HEAD = "a" * 40
+SOURCE_TAG = "v" + VERSION
+SOURCE = SourceProvenance(SOURCE_RUN, SOURCE_HEAD, SOURCE_TAG)
 
 
 def workflow_job(workflow: str, job: str) -> str:
@@ -44,8 +53,28 @@ class PublicationTests(unittest.TestCase):
             patch("scripts.release.registry.registry_consumer")
         )
         self.sleep = self.enterContext(patch("scripts.release.registry.time.sleep"))
+        self.tree = self.tag_tree()
+        self.extract = self.enterContext(
+            patch(
+                "scripts.release.registry.tag_tree",
+                side_effect=lambda *_args: self.tree,
+            )
+        )
         self.log = self.enterContext(patch("sys.stderr", new_callable=io.StringIO))
         self.output_number = 0
+
+    def tag_tree(self, release: str = VERSION, *, python: bool = True) -> Path:
+        """Stand in for the extracted tag tree, with only its consumer paths."""
+        tree = self.root / f"tag-{release}-{python}"
+        (tree / RUST_CONSUMER).parent.mkdir(parents=True, exist_ok=True)
+        (tree / "Cargo.toml").write_text(
+            f'[package]\nversion = "{release}"\n', encoding="utf-8"
+        )
+        (tree / RUST_CONSUMER).write_text("// tagged\n", encoding="utf-8")
+        if python:
+            (tree / PYTHON_CONSUMER).parent.mkdir(parents=True, exist_ok=True)
+            (tree / PYTHON_CONSUMER).write_text("# tagged\n", encoding="utf-8")
+        return tree
 
     def write_manifest(self, **changes: Any) -> None:
         (self.root / "release-manifest.json").write_text(
@@ -298,7 +327,9 @@ class PublicationTests(unittest.TestCase):
             {"status": "failed", "error": "no verifier for registry: npm"},
         )
         with self.assertRaisesRegex(RuntimeError, "no consumer for registry: npm"):
-            unpatched_registry_consumer("npm", self.root, {})
+            unpatched_registry_consumer(
+                "npm", self.root, {}, ConsumerSources(CHECKOUT, None, None)
+            )
 
     def test_core_archive_name_must_match_the_release(self) -> None:
         for name in (
@@ -315,8 +346,8 @@ class PublicationTests(unittest.TestCase):
 
     def test_source_provenance_is_checked_before_any_network(self) -> None:
         for source in (
-            SourceProvenance("1", SOURCE_HEAD),
-            SourceProvenance(SOURCE_RUN, "b" * 40),
+            SOURCE._replace(run_id="1"),
+            SOURCE._replace(head="b" * 40),
         ):
             with (
                 self.subTest(source=source),
@@ -326,10 +357,64 @@ class PublicationTests(unittest.TestCase):
             self.fetch.assert_not_called()
             self.assertFalse(self.output.exists())
         self.fetch.return_value = self.metadata()
-        self.verify(wait=False, source=SourceProvenance(SOURCE_RUN, SOURCE_HEAD))
+        self.verify(wait=False, source=SOURCE)
         self.assertEqual(self.results()["pypi"], {"status": "verified", "files": 2})
 
-    def test_cli_passes_source_provenance_as_one_pair(self) -> None:
+    def test_source_consumers_come_from_the_validated_tag(self) -> None:
+        self.fetch.side_effect = [self.metadata(), {"version": {"checksum": "core"}}]
+        # The dispatch checkout may be any later version.
+        with patch("scripts.release.registry.version", return_value="99.0.0"):
+            self.verify(wait=False, registries=["pypi", "crates"], source=SOURCE)
+        self.extract.assert_called_once()
+        self.assertEqual(self.extract.call_args.args[:2], (SOURCE_TAG, SOURCE_HEAD))
+        consumers = self.consume.call_args.args[3]
+        self.assertEqual(consumers.rust, self.tree / RUST_CONSUMER)
+        self.assertEqual(
+            consumers.python,
+            PythonConsumer(
+                "standalone", ("-I", str(self.tree / PYTHON_CONSUMER)), self.tree
+            ),
+        )
+        report = json.loads(
+            (self.output / "registry-verification.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(
+            report["consumers"],
+            {"origin": f"{SOURCE_TAG} at {SOURCE_HEAD}", "python": "standalone"},
+        )
+        self.assertEqual(
+            {row["status"] for row in report["registries"].values()}, {"verified"}
+        )
+
+    def test_tag_versions_and_consumers_are_required_before_any_network(self) -> None:
+        cases = (
+            ("v1.2", self.tree, "stable release tag"),
+            (SOURCE_TAG, self.tag_tree("0.0.1"), "differ"),
+            ("v0.0.1", self.tag_tree("0.0.1"), "differ"),
+            (SOURCE_TAG, self.tag_tree(python=False), "installed-wheel"),
+        )
+        for tag, tree, message in cases:
+            self.tree = tree
+            with (
+                self.subTest(tag=tag, tree=tree.name),
+                self.assertRaisesRegex(RuntimeError, message),
+            ):
+                # The checkout's matching consumers are never a fallback.
+                self.verify(wait=False, source=SOURCE._replace(tag=tag))
+            self.fetch.assert_not_called()
+            self.assertFalse(self.output.exists())
+
+    def test_checkout_version_gates_verification_without_provenance(self) -> None:
+        with (
+            patch("scripts.release.registry.version", return_value="99.0.0"),
+            self.assertRaisesRegex(RuntimeError, "check out the release version"),
+        ):
+            self.verify(wait=False)
+        self.fetch.assert_not_called()
+        self.extract.assert_not_called()
+        self.assertFalse(self.output.exists())
+
+    def test_cli_passes_source_provenance_together(self) -> None:
         arguments = [
             "release-artifacts",
             "registry",
@@ -339,7 +424,22 @@ class PublicationTests(unittest.TestCase):
             "--output",
             str(self.root / "out"),
         ]
-        for flags in (["--source-run", SOURCE_RUN], ["--source-head", SOURCE_HEAD]):
+        provenance = [
+            "--source-run",
+            SOURCE_RUN,
+            "--source-head",
+            SOURCE_HEAD,
+            "--source-tag",
+            SOURCE_TAG,
+        ]
+        partial = [
+            provenance[:2],
+            provenance[2:4],
+            provenance[4:],
+            provenance[:4],
+            provenance[2:],
+        ]
+        for flags in partial:
             with (
                 self.subTest(flags=flags),
                 patch("sys.argv", arguments + flags),
@@ -348,15 +448,12 @@ class PublicationTests(unittest.TestCase):
             ):
                 main()
             verify.assert_not_called()
-        pair = ["--source-run", SOURCE_RUN, "--source-head", SOURCE_HEAD]
         with (
-            patch("sys.argv", arguments + pair),
+            patch("sys.argv", arguments + provenance),
             patch("scripts.release.artifacts.verify_registry") as verify,
         ):
             main()
-        self.assertEqual(
-            verify.call_args.kwargs["source"], SourceProvenance(SOURCE_RUN, SOURCE_HEAD)
-        )
+        self.assertEqual(verify.call_args.kwargs["source"], SOURCE)
 
     def test_cli_resolves_the_source_run(self) -> None:
         with (
@@ -411,6 +508,8 @@ class PublicationTests(unittest.TestCase):
         self.assertIn("if: inputs.verify_run == ''", workflow)
         self.assertIn("if: inputs.verify_run == '' && inputs.publish", publish)
         self.assertIn("--registry pypi --wait-for-publication", publish)
+        # Publication runs on the tag itself, whose checkout holds its consumers.
+        self.assertNotIn("--source-", publish)
         self.assertIn("if: inputs.verify_run != ''", recovery)
         self.assertIn('"$PUBLISH" != "false"', recovery)
         self.assertIn("actions: read", recovery)
@@ -428,6 +527,13 @@ class PublicationTests(unittest.TestCase):
             (index,) = [i for i, text in enumerate(steps) if marker in text]
             return index
 
+        checkout = step("actions/checkout@")
+        self.assertIn("fetch-depth: 0", steps[checkout])
+        self.assertIn("persist-credentials: false", steps[checkout])
+        self.assertNotIn("ref:", steps[checkout])
+        self.assertNotRegex(
+            "\n".join(steps), r"git\s+(fetch|checkout|switch|worktree|clone)"
+        )
         validate = step("artifacts source-run --run")
         download = step("actions/download-artifact@")
         verify = step("artifacts registry verified")
@@ -443,8 +549,11 @@ class PublicationTests(unittest.TestCase):
         self.assertNotIn("inputs.", steps[download])
         self.assertIn("SOURCE_RUN: ${{ steps.source.outputs.run-id }}", steps[verify])
         self.assertIn("SOURCE_HEAD: ${{ steps.source.outputs.head }}", steps[verify])
+        self.assertIn("SOURCE_TAG: ${{ steps.source.outputs.tag }}", steps[verify])
         self.assertIn(
-            '--source-run "$SOURCE_RUN" --source-head "$SOURCE_HEAD"', steps[verify]
+            '--source-run "$SOURCE_RUN" --source-head "$SOURCE_HEAD"'
+            ' --source-tag "$SOURCE_TAG"',
+            steps[verify],
         )
         readers = [text for text in steps if "inputs.verify_run" in text]
         self.assertEqual(readers, [steps[0], steps[validate]])

@@ -115,7 +115,7 @@ try {
     Invoke-Step 'installed-native-module' $consumerPython @('-c','import normalizer_tr._native')
     Invoke-Step 'installed-type-stubs' $consumerPython @('-m','mypy.stubtest','normalizer_tr._native')
     Invoke-Step 'installed-python-tests' $consumerPython @('-m','pytest','bindings\python\tests','-q')
-    Invoke-Step 'python-independent-consumer' $consumerPython @('-m','scripts.verification.run','consume',$OutputDirectory)
+    Invoke-Step 'python-independent-consumer' $consumerPython @('-I','scripts\python\wheel_consumer.py',$OutputDirectory)
     foreach ($repeat in 1..3) {
         Invoke-Step "latency-$repeat" 'cargo' @('bench','--locked','--features','serde','--bench','latency','--','--output',(Join-Path $OutputDirectory "reports\rust-$repeat.json"))
     }

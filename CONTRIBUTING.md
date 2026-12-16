@@ -227,9 +227,11 @@ and build the head without borrowing its lockfile.
 `scripts` is a stdlib-only development package, not part of the installed
 library. Run its CLI modules from the repository root with
 `python -m scripts.<area>.<tool>`. Shared paths/report IO and fixture loading live in
-`scripts/common.py`; tooling tests live in `scripts/tests/`, and standalone Rust
-probes/consumers in `scripts/rust/`. `scripts/verify.ps1` remains the full local
-verification entry point.
+`scripts/common.py`; tooling tests live in `scripts/tests/`, standalone Rust
+probes/consumers in `scripts/rust/`, and the standalone installed-wheel consumer
+in `scripts/python/`. Registry verification reads both consumers from archived
+release tags, so keep their paths and the wheel consumer's stdlib-only imports.
+`scripts/verify.ps1` remains the full local verification entry point.
 
 Tests mirror the tooling packages. Run one area with, for example,
 `python -m unittest discover -s scripts/tests/release -t .`. For older
@@ -402,13 +404,16 @@ an exact checksum manifest. No PR or ordinary push publishes packages.
 For verification-only recovery, set `verify_run` to the numeric run ID that
 produced the original `verified-release` artifact and leave `publish=false`.
 Only the read-only registry-verification job runs. Before downloading, it checks
-that the run is this repository's `release.yml` dispatch on the commit of the
-`v<version>` tag, that it completed and that its artifact inspection succeeded.
+that the run is this repository's `release.yml` dispatch of a stable
+`v<version>` tag on that tag's commit, that it completed and that its artifact
+inspection succeeded.
 A run whose publication or post-publication check failed remains usable. It then
 downloads that artifact by ID with a digest check, requires the manifest to name
 the same run and commit, checks live bytes and exercises fresh PyPI/crates.io
-consumers. The tooling version must match the archived release version, and the
-job may run from a fix branch with that version. It does not rebuild,
+consumers. The consumers come from that tag's commit, whose `Cargo.toml` version
+must equal the tag and the manifest; the verifier itself comes from the
+dispatched branch. Dispatch from `main` to verify any release whose artifact is
+still retained, or from a fix branch for a verifier fix. It does not rebuild,
 upload or rerun publication; `publish=true` with `verify_run` is rejected.
 The retained report does not change the original run's conclusion.
 
@@ -430,7 +435,9 @@ and live checksums afterward.
 The publish job verifies every PyPI file against `release-manifest.json` and
 exercises a fresh installed-wheel consumer. After owner-controlled crates.io
 publication, check both registries from the release checkout with a downloaded
-`verified-release` artifact and a new output directory:
+`verified-release` artifact and a new output directory. Without the
+`--source-run`, `--source-head` and `--source-tag` provenance the recovery job
+passes, the checkout supplies the consumers and must be at the release version:
 
 ```powershell
 python -m scripts.release.artifacts registry <verified-directory> --registry pypi --registry crates --output <new-output-directory>
