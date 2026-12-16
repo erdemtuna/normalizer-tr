@@ -15,6 +15,7 @@ from scripts.release.registry import (
     PUBLICATION_RETRY_DELAY_SECONDS,
     verify_registry,
 )
+from scripts.release.registry import registry_consumer as unpatched_registry_consumer
 from scripts.release.source import INSPECT_JOB, SourceProvenance
 
 from .fixtures import http_error
@@ -283,6 +284,22 @@ class PublicationTests(unittest.TestCase):
         self.download.assert_not_called()
         self.assertFalse(self.output.exists())
 
+    def test_unimplemented_registry_fails_closed(self) -> None:
+        with (
+            patch("scripts.release.registry.REGISTRIES", ("pypi", "crates", "npm")),
+            self.assertRaisesRegex(RuntimeError, "not all verified"),
+        ):
+            self.verify(wait=False, registries=["npm"])
+        self.fetch.assert_not_called()
+        self.download.assert_not_called()
+        self.consume.assert_not_called()
+        self.assertEqual(
+            self.results()["npm"],
+            {"status": "failed", "error": "no verifier for registry: npm"},
+        )
+        with self.assertRaisesRegex(RuntimeError, "no consumer for registry: npm"):
+            unpatched_registry_consumer("npm", self.root, {})
+
     def test_core_archive_name_must_match_the_release(self) -> None:
         for name in (
             "core.crate",
@@ -421,6 +438,8 @@ class PublicationTests(unittest.TestCase):
             "artifact-ids: ${{ steps.source.outputs.artifact-id }}", steps[download]
         )
         self.assertIn("run-id: ${{ steps.source.outputs.run-id }}", steps[download])
+        # Without the token, the pinned action searches the current run instead.
+        self.assertIn("github-token: ${{ github.token }}", steps[download])
         self.assertNotIn("inputs.", steps[download])
         self.assertIn("SOURCE_RUN: ${{ steps.source.outputs.run-id }}", steps[verify])
         self.assertIn("SOURCE_HEAD: ${{ steps.source.outputs.head }}", steps[verify])
@@ -435,6 +454,12 @@ class PublicationTests(unittest.TestCase):
         self.assertTrue(
             workflow_job(workflow, "inspect").startswith(f"    name: {INSPECT_JOB}\n")
         )
+        # Recovery queries archived runs for this literal artifact name.
+        for job in ("inspect", "publish"):
+            with self.subTest(artifact_job=job):
+                self.assertIn(
+                    "\n          name: verified-release\n", workflow_job(workflow, job)
+                )
         for job in ("preflight", "wheels", "source", "inspect", "publish"):
             with self.subTest(job=job):
                 block = workflow_job(workflow, job)

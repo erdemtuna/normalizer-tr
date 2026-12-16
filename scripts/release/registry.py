@@ -149,8 +149,10 @@ def download(url: str, path: Path, expected_sha: str) -> None:
 def registry_consumer(registry: str, directory: Path, record: JsonMapping) -> None:
     if registry == "pypi":
         consume_pypi(directory, record)
-    else:
+    elif registry == "crates":
         consume_crates(directory, record)
+    else:
+        raise RuntimeError(f"no consumer for registry: {registry}")
 
 
 def consume_pypi(directory: Path, record: JsonMapping) -> None:
@@ -293,7 +295,7 @@ def verify_registry(
                     record["version"],
                     wait_for_publication=wait_for_publication,
                 )
-            else:
+            elif registry == "crates":
                 metadata = fetch_json(
                     f"https://crates.io/api/v1/crates/normalizer-tr/{record['version']}"
                 )
@@ -306,6 +308,8 @@ def verify_registry(
                     }
                 ]
                 actual = check_registry_files(expected, published)
+            else:
+                raise RuntimeError(f"no verifier for registry: {registry}")
             found = True
             for row in expected:
                 download(

@@ -54,7 +54,13 @@ def inspect_job(**changes: Any) -> dict[str, Any]:
 
 
 def release_artifact(**changes: Any) -> dict[str, Any]:
-    return {"id": ARTIFACT_ID, "name": ARCHIVED_ARTIFACT, "expired": False, **changes}
+    return {
+        "id": ARTIFACT_ID,
+        "name": ARCHIVED_ARTIFACT,
+        "expired": False,
+        "digest": "sha256:" + "c" * 64,
+        **changes,
+    }
 
 
 def annotated_tag(sha: str) -> dict[str, Any]:
@@ -114,6 +120,17 @@ class SourceRunTests(unittest.TestCase):
             [release_artifact(), release_artifact(id=ARTIFACT_ID + 1)],
             [release_artifact(id="12")],
             [release_artifact(id=True)],
+            [release_artifact(digest=None)],
+            [
+                {
+                    key: value
+                    for key, value in release_artifact().items()
+                    if key != "digest"
+                }
+            ],
+            [release_artifact(digest="sha256:")],
+            [release_artifact(digest="md5:" + "c" * 32)],
+            [release_artifact(digest="sha256:" + "C" * 64)],
         ):
             with self.subTest(artifacts=artifacts), self.assertRaises(RuntimeError):
                 release_artifact_id(artifacts)

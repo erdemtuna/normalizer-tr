@@ -21,6 +21,7 @@ JOBS_PER_PAGE = 100
 # bound only stops malformed or cyclic tag chains.
 MAX_TAG_DEPTH = 4
 RUN_ID = re.compile(r"[1-9][0-9]*")
+ARTIFACT_DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 
 
 class SourceProvenance(NamedTuple):
@@ -87,6 +88,10 @@ def release_artifact_id(artifacts: Sequence[JsonMapping]) -> int:
     identifier = live[0].get("id")
     if not isinstance(identifier, int) or isinstance(identifier, bool):
         raise RuntimeError(f"invalid {RELEASE_ARTIFACT} artifact ID")
+    # download-artifact compares digests only when GitHub reports one.
+    digest = live[0].get("digest")
+    if not isinstance(digest, str) or not ARTIFACT_DIGEST.fullmatch(digest):
+        raise RuntimeError(f"{RELEASE_ARTIFACT} has no verifiable sha256 digest")
     return identifier
 
 
