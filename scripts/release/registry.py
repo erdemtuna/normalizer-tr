@@ -19,7 +19,6 @@ from scripts.common import (
     ROOT,
     JsonMapping,
     sha,
-    version,
     write,
 )
 
@@ -27,7 +26,7 @@ from .consumers import (
     CHECKOUT,
     ConsumerSources,
     PythonConsumer,
-    check_tag_versions,
+    check_root_version,
     detect,
     tag_tree,
 )
@@ -176,6 +175,8 @@ def registry_consumer(
 def consume_pypi(
     directory: Path, record: JsonMapping, consumer: PythonConsumer
 ) -> None:
+    # The consumer runs in its own source tree, so its paths must not be relative.
+    directory = directory.resolve()
     system = {"Windows": "windows", "Linux": "linux", "Darwin": "macos"}
     host = system[platform.system()]
     if host == "macos":
@@ -216,12 +217,12 @@ def consume_pypi(
         raise RuntimeError("installed registry consumer identity differs from release")
 
 
-def consume_crates(directory: Path, record: JsonMapping, source: Path) -> None:
+def consume_crates(directory: Path, record: JsonMapping, consumer: Path) -> None:
     manifest = directory / "Cargo.toml"
     manifest.write_text(
         "[workspace]\n[package]\nname='registry-consumer'\nversion='0.0.0'\nedition='2024'\npublish=false\n"
         "[lib]\n"
-        f"path={json.dumps(source.as_posix())}\n"
+        f"path={json.dumps(consumer.as_posix())}\n"
         "[features]\ndefault=[]\nserde=['normalizer-tr/serde']\n"
         f"[dependencies]\nnormalizer-tr='={record['version']}'\n",
         encoding="utf-8",
@@ -306,18 +307,15 @@ def release_consumers(
 
     With a validated source run, the consumers come from its release tag, so a
     newer branch can verify an earlier release. Otherwise the checkout is the
-    release under verification and must carry its version.
+    release under verification. Either source tree must carry its version.
     """
     if source is None:
-        if record["version"] != version():
-            raise RuntimeError(
-                "check out the release version before verifying its consumers"
-            )
-        return detect(ROOT, registries, CHECKOUT)
-    check_manifest_provenance(record, source)
-    tree = tag_tree(source, scratch)
-    check_tag_versions(source.tag, tree, record["version"])
-    return detect(tree, registries, source.origin)
+        root, origin = ROOT, CHECKOUT
+    else:
+        check_manifest_provenance(record, source)
+        root, origin = tag_tree(source, scratch), source.origin
+    check_root_version(root, record["version"], origin)
+    return detect(root, registries, origin)
 
 
 def verify_registries(

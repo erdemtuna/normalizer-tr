@@ -12,6 +12,7 @@ from scripts.common import (
     JsonMapping,
     append_to_file_from_env,
     parse_release_tag,
+    release_tag_name,
 )
 
 SOURCE_WORKFLOW = ".github/workflows/release.yml"
@@ -141,12 +142,17 @@ def complete_list(payload: JsonMapping, key: str) -> Sequence[JsonMapping]:
 
 
 def check_manifest_provenance(record: JsonMapping, source: SourceProvenance) -> None:
+    """Require the manifest to name the validated run, its commit and its release."""
+    release = record.get("version")
     if (
         str(record.get("workflow_run_id")) != source.run_id
         or record.get("source_head") != source.head
+        or not isinstance(release, str)
+        or release_tag_name(release) != source.tag
     ):
         raise RuntimeError(
-            "release manifest run or source revision differs from the validated source run"
+            "release manifest run, source revision or version differs from the"
+            " validated source run"
         )
 
 

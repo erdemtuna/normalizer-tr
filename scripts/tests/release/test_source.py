@@ -166,14 +166,21 @@ class SourceRunTests(unittest.TestCase):
             with self.subTest(artifacts=artifacts), self.assertRaises(RuntimeError):
                 release_artifact_id(artifacts)
 
-    def test_manifest_must_name_the_validated_run_and_revision(self) -> None:
-        record = {"workflow_run_id": RUN_ID, "source_head": COMMIT}
+    def test_manifest_must_name_the_validated_run_revision_and_release(self) -> None:
+        record = {
+            "workflow_run_id": RUN_ID,
+            "source_head": COMMIT,
+            "version": TAG.removeprefix("v"),
+        }
         check_manifest_provenance(record, SOURCE)
         check_manifest_provenance({**record, "workflow_run_id": int(RUN_ID)}, SOURCE)
         for change in (
             {"workflow_run_id": "1"},
             {"workflow_run_id": None},
             {"source_head": "b" * 40},
+            {"version": "0.9.0"},
+            {"version": TAG},
+            {"version": None},
         ):
             with (
                 self.subTest(change=change),

@@ -9,7 +9,7 @@ from scripts.release.consumers import (
     PYTHON_LEGACY_CONSUMER,
     ConsumerSources,
     PythonConsumer,
-    check_tag_versions,
+    check_root_version,
     detect,
     tag_tree,
 )
@@ -79,7 +79,7 @@ class TagTreeTests(unittest.TestCase):
         )
         self.assertTrue((tree / PYTHON_CONSUMER).is_file())
         self.assertFalse((tree / "README.md").exists())
-        check_tag_versions(TAG, tree, RELEASE)
+        check_root_version(tree, RELEASE, TAG)
 
     def test_local_tag_must_name_the_validated_commit(self) -> None:
         self.extract()
@@ -93,14 +93,9 @@ class TagTreeTests(unittest.TestCase):
             ):
                 self.extract(tag, head)
 
-    def test_tag_cargo_and_manifest_versions_must_agree(self) -> None:
-        tree = self.extract()
-        for tag, release in (("v1.2.4", RELEASE), (TAG, "1.2.4")):
-            with (
-                self.subTest(tag=tag, release=release),
-                self.assertRaisesRegex(RuntimeError, "differ"),
-            ):
-                check_tag_versions(tag, tree, release)
+    def test_tag_cargo_version_must_be_the_manifest_version(self) -> None:
+        with self.assertRaisesRegex(RuntimeError, f"{TAG} is at version {RELEASE}"):
+            check_root_version(self.extract(), "1.2.4", TAG)
 
 
 class DetectionTests(unittest.TestCase):

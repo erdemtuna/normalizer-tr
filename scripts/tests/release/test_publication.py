@@ -358,7 +358,10 @@ class PublicationTests(unittest.TestCase):
     def test_source_consumers_come_from_the_validated_tag(self) -> None:
         self.fetch.side_effect = [self.metadata(), {"version": {"checksum": "core"}}]
         # The dispatch checkout may be any later version.
-        with patch("scripts.release.registry.version", return_value="99.0.0"):
+        with patch(
+            "scripts.release.consumers.version",
+            side_effect=lambda root: "99.0.0" if root == ROOT else version(root),
+        ):
             self.verify(wait=False, registries=["pypi", "crates"], source=SOURCE)
         self.extract.assert_called_once()
         self.assertEqual(self.extract.call_args.args[0], SOURCE)
@@ -383,24 +386,27 @@ class PublicationTests(unittest.TestCase):
 
     def test_tag_versions_and_consumers_are_required_before_any_network(self) -> None:
         cases = (
-            (SOURCE_TAG, self.tag_tree("0.0.1"), "differ"),
-            ("v0.0.1", self.tag_tree("0.0.1"), "differ"),
-            (SOURCE_TAG, self.tag_tree(python=False), "installed-wheel"),
+            # A tag the manifest does not name fails before any extraction.
+            ("v0.0.1", self.tree, "version differs from the validated", False),
+            (SOURCE_TAG, self.tag_tree("0.0.1"), "is at version 0.0.1", True),
+            (SOURCE_TAG, self.tag_tree(python=False), "installed-wheel", True),
         )
-        for tag, tree, message in cases:
+        for tag, tree, message, extracted in cases:
             self.tree = tree
+            self.extract.reset_mock()
             with (
                 self.subTest(tag=tag, tree=tree.name),
                 self.assertRaisesRegex(RuntimeError, message),
             ):
                 # The checkout's matching consumers are never a fallback.
                 self.verify(wait=False, source=dataclasses.replace(SOURCE, tag=tag))
+            self.assertEqual(self.extract.called, extracted)
             self.fetch.assert_not_called()
             self.assertFalse(self.output.exists())
 
     def test_checkout_version_gates_verification_without_provenance(self) -> None:
         with (
-            patch("scripts.release.registry.version", return_value="99.0.0"),
+            patch("scripts.release.consumers.version", return_value="99.0.0"),
             self.assertRaisesRegex(RuntimeError, "check out the release version"),
         ):
             self.verify(wait=False)

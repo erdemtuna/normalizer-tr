@@ -1,6 +1,7 @@
 import hashlib
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -269,7 +270,9 @@ class ConsumerSourceTests(unittest.TestCase):
     """Registry consumers run the selected sources, not the checkout's."""
 
     def setUp(self) -> None:
-        self.directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.directory = Path(
+            self.enterContext(tempfile.TemporaryDirectory())
+        ).resolve()
         self.tree = self.directory / "tag"
         self.calls: list[tuple[list[str], Path | None]] = []
 
@@ -330,3 +333,29 @@ class ConsumerSourceTests(unittest.TestCase):
             args[1:], ["-m", "scripts.verification", "consume", str(self.directory)]
         )
         self.assertEqual(cwd, self.tree)
+
+    def test_wheel_consumer_paths_do_not_depend_on_its_working_directory(
+        self,
+    ) -> None:
+        record = {
+            "version": VERSION,
+            "python_artifacts": [
+                {
+                    "name": "wheel.whl",
+                    "kind": "wheel",
+                    "platform": "linux",
+                    "python": f"{sys.version_info.major}.{sys.version_info.minor}",
+                }
+            ],
+        }
+        consumer = PythonConsumer("standalone", ("-I", "consumer.py"), self.tree)
+        relative = Path(os.path.relpath(self.directory))
+        with (
+            patch("scripts.release.registry.subprocess.run", self.run_command),
+            patch("scripts.release.registry.platform.system", return_value="Linux"),
+        ):
+            consume_pypi(relative, record, consumer)
+        args, cwd = self.calls[-1]
+        self.assertEqual(cwd, self.tree)
+        self.assertTrue(Path(args[0]).is_absolute())
+        self.assertEqual(args[-1], str(self.directory))

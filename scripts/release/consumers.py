@@ -18,7 +18,6 @@ from scripts.common import (
     PYTHON_CONSUMER,
     ROOT,
     RUST_CONSUMER,
-    release_tag_name,
     version,
 )
 
@@ -109,10 +108,11 @@ def tag_tree(
     return destination
 
 
-def check_tag_versions(tag: str, tree: Path, release: str) -> None:
-    tagged = version(tree)
-    if tag != release_tag_name(release) or tagged != release:
+def check_root_version(root: Path, release: str, origin: str) -> None:
+    """Require the consumers' source tree to be at the release under verification."""
+    found = version(root)
+    if found != release:
         raise RuntimeError(
-            f"release tag {tag}, its Cargo.toml version {tagged} and manifest"
-            f" version {release} differ"
+            f"{origin} is at version {found}, not the manifest's {release}; check"
+            " out the release version or pass the validated source run"
         )
