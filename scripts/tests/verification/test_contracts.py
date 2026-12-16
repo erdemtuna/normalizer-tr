@@ -121,6 +121,15 @@ class RecordedBehaviorTests(unittest.TestCase):
                 require_recorded_behavior_changes(base, head, self.text_change())
             self.assertIn("quantity: preserve, reject", str(raised.exception))
 
+    def test_misspelled_behavior_heading_is_named_in_the_failure(self) -> None:
+        head = changelog(None).replace(
+            "### Rust API", "### Behaviour changes\n\n- `5 kg`...\n\n### Rust API"
+        )
+        with self.assertRaisesRegex(
+            RuntimeError, r"Rename '### Behaviour changes' to '### Behavior changes'"
+        ):
+            require_recorded_behavior_changes(changelog(None), head, self.text_change())
+
     def test_new_or_extended_behavior_entry_satisfies_the_check(self) -> None:
         for base in (changelog(None), changelog("- Earlier.")):
             with self.subTest(base=base):

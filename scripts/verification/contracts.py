@@ -92,10 +92,16 @@ def require_recorded_behavior_changes(
     listed = "\n".join(
         f"  {case}: {', '.join(sorted(names))}" for case, names in policies.items()
     )
+    misspelled = [] if head is None else head.misspelled_reserved_headings()
+    hint = "".join(
+        f" Rename '### {written}' to '### {reserved}'."
+        for written, reserved in misspelled
+    )
     raise RuntimeError(
         f"{len(changed)} public outcomes changed across {len(policies)} inputs, but "
-        f"the {UNRELEASED} '### {BEHAVIOR_CHANGES}' section of CHANGELOG.md did not. "
-        "Describe the affected inputs there (see docs/compatibility.md):\n" + listed
+        f"the {UNRELEASED} '### {BEHAVIOR_CHANGES}' section of CHANGELOG.md did not."
+        f"{hint} Describe the affected inputs there (see docs/compatibility.md):\n"
+        + listed
     )
 
 
@@ -247,8 +253,8 @@ def run_comparison(base: Path, head: Path, output: Path) -> list[ContractChange]
         f"across {len(cases)} inputs; {len(versioned)} change versioned fields. "
         "Full before/after records: `comparison.json`.\n"
         "\nIntentional changes belong in reviewed golden fixtures and migration notes. "
-        "Versioned changes also need a new Unreleased `Behavior changes` changelog "
-        "entry (docs/compatibility.md).\n"
+        "The CI contracts job also requires a new Unreleased `Behavior changes` "
+        "changelog entry for versioned changes (docs/compatibility.md).\n"
     )
     if changes:
         summary += (
