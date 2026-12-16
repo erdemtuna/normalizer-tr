@@ -45,7 +45,8 @@ change, and the changelog lists the old and new values.
 | Change that leaves the behavior surface unchanged, such as performance, packaging, documentation or error message text | patch | patch |
 
 Patch releases never change behavior. The only exception is an input that
-previously panicked or returned an internal error and now returns a result.
+previously panicked or returned an internal error and now normalizes: it returns
+a result or a documented error, such as Reject's unresolved error.
 
 Recognition can widen. When a new reading claims a larger span, a hint that
 selected part of it starts returning `invalid_hint`. This is a behavior change,
@@ -61,14 +62,14 @@ Higher minimum runtime versions are listed in the entry as well.
 
 CI fails a pull request whose shared fixture outcomes change without an edit to
 the Unreleased `Behavior changes` section; removing an unreleased entry counts
-when the pull request reverts that change. Release preflight rejects a patch
-release that lists
+when the pull request reverts that change. CI also fails whenever the head
+panics on a fixture. Release preflight rejects a patch release that lists
 either reserved section and, from 1.0, a non-major release with breaking
 changes. The checks cover the shared fixtures only, so review still decides.
 
 A fix for the patch exception goes under another heading, such as `### Fixes`.
-The CI check does not require a behavior entry when an outcome that panicked or
-returned an internal error at the base becomes a result.
+The CI check does not require a behavior entry for an outcome that panicked or
+returned an internal error at the base and no longer does.
 
 ## Upgrading and caching
 

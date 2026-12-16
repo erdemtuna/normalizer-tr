@@ -35,8 +35,10 @@ changes; regenerate cached audio keyed by input text and golden outputs.
   contract; `rule_id` values are, and the guide documents their format. It also
   gives cache-key and version-pinning guidance for consumers that store audio.
 - The public behavior comparison in CI now fails when fixture outcomes change
-  without a new Unreleased `Behavior changes` entry, and publishing preflight
-  rejects a patch release that lists behavior or breaking changes.
+  without an edit to the Unreleased `Behavior changes` section, or when the head
+  panics on a fixture. A fixed panic or internal error is exempt, as the patch
+  exception. Publishing preflight rejects a patch release that lists behavior or
+  breaking changes.
 
 ### Error messages
 

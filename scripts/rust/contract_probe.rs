@@ -32,8 +32,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             if let Some(hint) = policy_fixtures::hint(&case) {
                 options.hints.push(hint);
             }
-            // A panic is recorded, not fatal: replacing it with a result is the
-            // documented patch exception and must stay comparable.
+            // A panic is recorded, not fatal: a fixed base panic is the documented
+            // patch exception, and the comparison fails on any head panic.
             let outcome = match panic::catch_unwind(AssertUnwindSafe(|| {
                 normalizer.normalize(text, &options)
             })) {

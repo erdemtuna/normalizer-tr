@@ -141,8 +141,8 @@ in anything but issue explanation text, the job fails unless the PR also changes
 the Unreleased `### Behavior changes` section of the changelog; the failure lists
 the changed inputs and policies. A new fixture input whose outcome is the same at
 the base does not trigger it, and neither does an input that panicked or returned
-an internal error at the base and now returns a result: list that patch-level fix
-under another heading, such as `### Fixes`. Rust breaking API
+an internal error at the base and no longer does: list that patch-level fix
+under another heading, such as `### Fixes`. Any head panic fails the job. Rust breaking API
 changes fail the patch-level compatibility check even when a version is bumped;
 changing that policy requires an explicit breaking-change decision.
 

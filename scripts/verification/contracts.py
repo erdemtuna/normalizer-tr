@@ -32,7 +32,9 @@ UNVERSIONED_RESULT_FIELDS = ("normalizer_id",)
 UNVERSIONED_ISSUE_FIELDS = ("explanation",)
 """Human-readable issue text: reported, but not a versioned change."""
 FAILURE_ERRORS = frozenset({"Internal", "Panic"})
-"""Base errors whose replacement by a result is the documented patch exception."""
+"""Errors that mean normalization failed rather than produced an outcome."""
+PANIC = "Panic"
+"""Probe outcome for a panic; a head panic always fails the comparison."""
 
 ProbeKey: TypeAlias = tuple[str, str]
 
@@ -68,9 +70,14 @@ def versioned_outcome(outcome: JsonObject) -> JsonObject:
 
 
 def is_failure_fix(change: ContractChange) -> bool:
-    """A panic or internal error at the base that now returns a result."""
+    """The patch exception: a base panic or internal error no longer fails.
+
+    The head may return a result or, for the same input under Reject or with
+    an invalid hint, a documented error such as `Unresolved`.
+    """
     return (
-        change["before"].get("error") in FAILURE_ERRORS and "result" in change["after"]
+        change["before"].get("error") in FAILURE_ERRORS
+        and change["after"].get("error") not in FAILURE_ERRORS
     )
 
 
@@ -249,6 +256,11 @@ def run_comparison(base: Path, head: Path, output: Path) -> list[ContractChange]
     after = probe(head, output / "head", cases)
     changes = compare(before, after, {case["id"] for case in cases})
     check_source_revisions(revisions)
+    panicked = sorted(
+        f"{row['id']}:{row['policy']}"
+        for row in after
+        if row["outcome"].get("error") == PANIC
+    )
     write(
         output / "comparison.json",
         {
@@ -267,9 +279,14 @@ def run_comparison(base: Path, head: Path, output: Path) -> list[ContractChange]
         f"across {len(cases)} inputs; {len(versioned)} change versioned fields. "
         "Full before/after records: `comparison.json`.\n"
         "\nIntentional changes belong in reviewed golden fixtures and migration notes. "
-        "The CI contracts job also requires a new Unreleased `Behavior changes` "
-        "changelog entry for versioned changes (docs/compatibility.md).\n"
+        "The CI contracts job also requires an edit to the Unreleased "
+        "`Behavior changes` changelog section for versioned changes "
+        "(docs/compatibility.md).\n"
     )
+    if panicked:
+        summary += "\nThe head panicked; this fails the comparison:\n\n" + "".join(
+            f"- {key}\n" for key in panicked
+        )
     if changes:
         summary += (
             "\n| Case | Policy | Versioned | Changed fields |\n|---|---|---|---|\n"
@@ -297,6 +314,8 @@ def run_comparison(base: Path, head: Path, output: Path) -> list[ContractChange]
     (output / "summary.md").write_text(summary, encoding="utf-8")
     append_step_summary(summary)
     print(summary)
+    if panicked:
+        raise RuntimeError(f"head panicked on {len(panicked)} case/policy outcomes")
     return changes
 
 
@@ -308,7 +327,7 @@ def main() -> None:
     parser.add_argument(
         "--require-changelog",
         action="store_true",
-        help="fail when versioned outcomes change without a new Behavior changes entry",
+        help="fail when versioned outcomes change without a Behavior changes edit",
     )
     args = parser.parse_args()
     base, head = args.base.resolve(), args.head.resolve()

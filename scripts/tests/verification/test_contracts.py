@@ -146,24 +146,60 @@ class RecordedBehaviorTests(unittest.TestCase):
         for error in ("Internal", "Panic"):
             before = rows()
             before[0]["outcome"] = {"error": error}
+            before[1]["outcome"] = {"error": error}
+            after = rows()
+            after[1]["outcome"] = {"error": "Unresolved", "issues": []}
             with self.subTest(error=error):
-                changes = compare(before, rows())
-                self.assertEqual(len(changes), 1)
+                changes = compare(before, after)
+                self.assertEqual(len(changes), 2)
                 require_recorded_behavior_changes(
                     changelog(None), changelog(None), changes
                 )
-        regressed = rows()
-        regressed[0]["outcome"] = {"error": "Internal"}
-        with self.assertRaisesRegex(RuntimeError, "quantity: preserve"):
-            require_recorded_behavior_changes(
-                changelog(None), changelog(None), compare(rows(), regressed)
-            )
+        for regressed in ({"error": "Internal"}, {"error": "Panic"}):
+            after = rows()
+            after[0]["outcome"] = regressed
+            with (
+                self.subTest(regressed=regressed),
+                self.assertRaisesRegex(RuntimeError, "quantity: preserve"),
+            ):
+                require_recorded_behavior_changes(
+                    changelog(None), changelog(None), compare(rows(), after)
+                )
         unresolved = rows()
         unresolved[1]["outcome"] = {"error": "Unresolved", "issues": []}
         with self.assertRaisesRegex(RuntimeError, "quantity: reject"):
             require_recorded_behavior_changes(
                 changelog(None), changelog(None), compare(unresolved, rows())
             )
+
+    def test_head_panics_fail_the_comparison_after_writing_evidence(self) -> None:
+        panicked = rows()
+        panicked[2]["outcome"] = {"error": "Panic"}
+        base, head = Path("base"), Path("head")
+        for before in (rows(), copy.deepcopy(panicked)):
+            with tempfile.TemporaryDirectory() as directory:
+                output = Path(directory) / "report"
+                with (
+                    self.subTest(base_panicked=before == panicked),
+                    patch(
+                        "scripts.verification.contracts.source_revisions",
+                        return_value={base: "b", head: "h", ROOT: "t"},
+                    ),
+                    patch(
+                        "scripts.verification.contracts.inputs",
+                        return_value=[{"id": "quantity"}],
+                    ),
+                    patch(
+                        "scripts.verification.contracts.probe",
+                        side_effect=[before, copy.deepcopy(panicked)],
+                    ),
+                    patch("scripts.verification.contracts.check_source_revisions"),
+                    self.assertRaisesRegex(RuntimeError, "head panicked on 1"),
+                ):
+                    run_comparison(base, head, output)
+                summary = (output / "summary.md").read_text(encoding="utf-8")
+                self.assertIn("- quantity:fallback", summary)
+                self.assertTrue((output / "comparison.json").exists())
 
     def test_explanation_text_is_not_a_versioned_change(self) -> None:
         before, after = rows(), rows()
