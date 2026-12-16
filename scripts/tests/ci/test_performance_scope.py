@@ -35,6 +35,7 @@ class PerformanceScopeTests(unittest.TestCase):
             "scripts/verification/new.py",
             "scripts/verify.ps1",
             "scripts/rust/contract_probe.rs",
+            "scripts/python/wheel_consumer.py",
             ".github/workflows/performance.yml",
         ):
             with self.subTest(path=path):

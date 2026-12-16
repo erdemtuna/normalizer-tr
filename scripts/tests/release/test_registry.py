@@ -1,17 +1,23 @@
+import contextlib
 import hashlib
 import io
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import urlsplit
 
-from scripts.common import version
+from scripts.common import ROOT, version
+from scripts.release.consumers import CHECKOUT, PythonConsumer, detect
 from scripts.release.manifest import core_archive_name
 from scripts.release.registry import (
     NETWORK_TIMEOUT,
     check_registry_files,
+    consume_crates,
+    consume_pypi,
     download,
     fetch_json,
     verify_registry,
@@ -206,7 +212,12 @@ class RegistryTests(unittest.TestCase):
         self.assertTrue(
             any(url.startswith("https://crates.io/api/") for url in requested)
         )
-        consume.assert_called_once_with("crates", output / "crates", record)
+        consume.assert_called_once_with(
+            "crates",
+            output / "crates",
+            record,
+            detect(ROOT, ["pypi", "crates"], CHECKOUT),
+        )
 
     def test_disk_write_timeout_is_not_disguised_as_network_failure(self) -> None:
         with (
@@ -253,3 +264,100 @@ class RegistryTests(unittest.TestCase):
                 (root / "failed/registry-verification.json").read_text()
             )
             self.assertEqual(result["registries"]["pypi"]["status"], "failed")
+
+
+class ConsumerSourceTests(unittest.TestCase):
+    """Registry consumers run the selected sources, not the checkout's."""
+
+    def setUp(self) -> None:
+        self.directory = Path(
+            self.enterContext(tempfile.TemporaryDirectory())
+        ).resolve()
+        self.tree = self.directory / "tag"
+        self.calls: list[tuple[list[str], Path | None]] = []
+
+    def run_command(
+        self, args: list[str], *, cwd: Path | None = None, **_options: object
+    ) -> subprocess.CompletedProcess[str]:
+        self.calls.append((args, cwd))
+        if "generate-lockfile" in args:
+            (self.directory / "Cargo.lock").write_text(
+                'version = 4\n[[package]]\nname = "normalizer-tr"\nchecksum = "core"\n',
+                encoding="utf-8",
+            )
+        if args[-1] == str(self.directory) and "pip" not in args:
+            (self.directory / "reports/python-consumer.json").write_text(
+                json.dumps({"normalizer_id": "normalizer-tr/" + VERSION}),
+                encoding="utf-8",
+            )
+        return subprocess.CompletedProcess(args, 0)
+
+    def test_crate_consumer_compiles_the_selected_source(self) -> None:
+        source = self.tree / "scripts/rust/core_consumer.rs"
+        with patch("scripts.release.registry.subprocess.run", self.run_command):
+            consume_crates(
+                self.directory,
+                {"version": VERSION, "core": {"sha256": "core"}},
+                source,
+            )
+        manifest = (self.directory / "Cargo.toml").read_text(encoding="utf-8")
+        self.assertIn(f"path={json.dumps(source.as_posix())}", manifest)
+        self.assertNotIn(ROOT.as_posix(), manifest)
+        self.assertEqual(
+            [args[1] for args, _cwd in self.calls],
+            ["generate-lockfile", "test", "test"],
+        )
+
+    def test_wheel_consumer_runs_the_selected_command_in_its_tree(self) -> None:
+        record = {
+            "version": VERSION,
+            "python_artifacts": [
+                {
+                    "name": "wheel.whl",
+                    "kind": "wheel",
+                    "platform": "linux",
+                    "python": f"{sys.version_info.major}.{sys.version_info.minor}",
+                }
+            ],
+        }
+        consumer = PythonConsumer(
+            "legacy", ("-m", "scripts.verification", "consume"), self.tree
+        )
+        with (
+            patch("scripts.release.registry.subprocess.run", self.run_command),
+            patch("scripts.release.registry.platform.system", return_value="Linux"),
+        ):
+            consume_pypi(self.directory, record, consumer)
+        args, cwd = self.calls[-1]
+        self.assertEqual(
+            args[1:], ["-m", "scripts.verification", "consume", str(self.directory)]
+        )
+        self.assertEqual(cwd, self.tree)
+
+    def test_wheel_consumer_paths_do_not_depend_on_its_working_directory(
+        self,
+    ) -> None:
+        record = {
+            "version": VERSION,
+            "python_artifacts": [
+                {
+                    "name": "wheel.whl",
+                    "kind": "wheel",
+                    "platform": "linux",
+                    "python": f"{sys.version_info.major}.{sys.version_info.minor}",
+                }
+            ],
+        }
+        consumer = PythonConsumer("standalone", ("-I", "consumer.py"), self.tree)
+        # Relative to the temporary directory: CI checkouts and temp may differ in drive.
+        self.enterContext(contextlib.chdir(self.directory.parent))
+        relative = Path(self.directory.name)
+        with (
+            patch("scripts.release.registry.subprocess.run", self.run_command),
+            patch("scripts.release.registry.platform.system", return_value="Linux"),
+        ):
+            consume_pypi(relative, record, consumer)
+        args, cwd = self.calls[-1]
+        self.assertEqual(cwd, self.tree)
+        self.assertTrue(Path(args[0]).is_absolute())
+        self.assertEqual(args[-1], str(self.directory))

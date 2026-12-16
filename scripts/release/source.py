@@ -4,9 +4,16 @@ import json
 import re
 import subprocess
 from collections.abc import Sequence
-from typing import Any, NamedTuple
+from dataclasses import dataclass
+from typing import Any
 
-from scripts.common import JsonMapping, append_to_file_from_env, version
+from scripts.common import (
+    COMMIT_SHA,
+    JsonMapping,
+    append_to_file_from_env,
+    parse_release_tag,
+    release_tag_name,
+)
 
 SOURCE_WORKFLOW = ".github/workflows/release.yml"
 SOURCE_EVENT = "workflow_dispatch"
@@ -24,11 +31,29 @@ RUN_ID = re.compile(r"[1-9][0-9]*")
 ARTIFACT_DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 
 
-class SourceProvenance(NamedTuple):
-    """The validated run and tag commit a downloaded release manifest must name."""
+@dataclass(frozen=True)
+class SourceProvenance:
+    """A release run, its stable release tag and the tag commit a manifest must name.
+
+    Construction validates every field's form, so a malformed value from the
+    command line or the API never reaches a git command or a registry check.
+    """
 
     run_id: str
     head: str
+    tag: str
+
+    def __post_init__(self) -> None:
+        if not RUN_ID.fullmatch(self.run_id):
+            raise RuntimeError("source run ID must be a positive integer")
+        if not COMMIT_SHA.fullmatch(self.head):
+            raise RuntimeError("source revision must be a full commit ID")
+        if parse_release_tag(self.tag) is None:
+            raise RuntimeError(f"not a stable release tag: {self.tag!r}")
+
+    @property
+    def origin(self) -> str:
+        return f"{self.tag} at {self.head}"
 
 
 def github_json(path: str) -> Any:
@@ -117,23 +142,36 @@ def complete_list(payload: JsonMapping, key: str) -> Sequence[JsonMapping]:
 
 
 def check_manifest_provenance(record: JsonMapping, source: SourceProvenance) -> None:
+    """Require the manifest to name the validated run, its commit and its release."""
+    release = record.get("version")
     if (
         str(record.get("workflow_run_id")) != source.run_id
         or record.get("source_head") != source.head
+        or not isinstance(release, str)
+        or release_tag_name(release) != source.tag
     ):
         raise RuntimeError(
-            "release manifest run or source revision differs from the validated source run"
+            "release manifest run, source revision or version differs from the"
+            " validated source run"
         )
 
 
 def resolve_source_run(run_id: str, repository: str) -> None:
-    """Validate a recovery source run and expose its artifact as step outputs."""
+    """Validate a recovery source run and expose its artifact as step outputs.
+
+    The release tag comes from the run itself, not the checkout, so any branch
+    can verify an earlier release; the tag must still name the run's commit.
+    """
     if not RUN_ID.fullmatch(run_id):
         raise RuntimeError("source run ID must be a positive integer")
-    tag = "v" + version()
-    commit = tag_commit(repository, tag)
     runs = f"repos/{repository}/actions/runs/{run_id}"
-    check_source_run(github_json(runs), repository, tag, commit)
+    run = github_json(runs)
+    tag = run.get("head_branch")
+    if not isinstance(tag, str) or parse_release_tag(tag) is None:
+        raise RuntimeError(f"source run is not a stable release tag dispatch: {tag!r}")
+    commit = tag_commit(repository, tag)
+    check_source_run(run, repository, tag, commit)
+    source = SourceProvenance(run_id, commit, tag)
     check_inspect_job(
         complete_list(
             github_json(f"{runs}/jobs?filter=latest&per_page={JOBS_PER_PAGE}"), "jobs"
@@ -145,6 +183,8 @@ def resolve_source_run(run_id: str, repository: str) -> None:
         )
     )
     append_to_file_from_env(
-        "GITHUB_OUTPUT", f"run-id={run_id}\nartifact-id={artifact}\nhead={commit}\n"
+        "GITHUB_OUTPUT",
+        f"run-id={source.run_id}\nartifact-id={artifact}\n"
+        f"head={source.head}\ntag={source.tag}\n",
     )
     print(f"Validated {tag} source run {run_id} at {commit}: artifact {artifact}")

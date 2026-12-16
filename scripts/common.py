@@ -22,6 +22,14 @@ StableVersion: TypeAlias = tuple[int, int, int]
 """A published MAJOR.MINOR.PATCH release, ordered numerically."""
 
 STABLE_VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
+RELEASE_TAG_PREFIX = "v"
+
+# Registry verification reads these consumer contracts from archived release
+# tags: moving a file or changing the report path breaks verification of the
+# releases that shipped it.
+RUST_CONSUMER = Path("scripts/rust/core_consumer.rs")
+PYTHON_CONSUMER = Path("scripts/python/wheel_consumer.py")
+PYTHON_CONSUMER_REPORT = Path("reports/python-consumer.json")
 
 
 class FileRecord(TypedDict):
@@ -75,6 +83,17 @@ def parse_stable_version(value: str) -> StableVersion | None:
         return None
     major, minor, patch = (int(part) for part in match.groups())
     return major, minor, patch
+
+
+def release_tag_name(release: str) -> str:
+    return RELEASE_TAG_PREFIX + release
+
+
+def parse_release_tag(tag: str) -> StableVersion | None:
+    """Parse a `vMAJOR.MINOR.PATCH` release tag name, or return None."""
+    if not tag.startswith(RELEASE_TAG_PREFIX):
+        return None
+    return parse_stable_version(tag.removeprefix(RELEASE_TAG_PREFIX))
 
 
 def command(*args: str) -> str:

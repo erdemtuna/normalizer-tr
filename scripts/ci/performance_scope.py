@@ -20,6 +20,7 @@ PERFORMANCE_FILES = {
     "scripts/__init__.py",
     "scripts/verify.ps1",
     "scripts/rust/contract_probe.rs",
+    "scripts/python/wheel_consumer.py",
     ".github/workflows/performance.yml",
 }
 PERFORMANCE_PREFIXES = (

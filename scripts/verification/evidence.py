@@ -5,6 +5,7 @@ import zipfile
 from pathlib import Path
 
 from scripts.common import (
+    PYTHON_CONSUMER_REPORT,
     ROOT,
     JsonObject,
     command,
@@ -113,7 +114,7 @@ def finalize(output: Path) -> None:
     if vcs["git"]["sha1"] != head:
         raise RuntimeError("source and packaged VCS differ")
     installed = json.loads(
-        (output / "reports" / "python-consumer.json").read_text(encoding="utf-8")
+        (output / PYTHON_CONSUMER_REPORT).read_text(encoding="utf-8")
     )
     authoritative = wheel(output)
     source_distributions = list((output / "packages").glob("normalizer_tr-*.tar.gz"))

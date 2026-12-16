@@ -2,7 +2,7 @@ import argparse
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .consumer import consume, prepare
+from .consumer import prepare
 from .evidence import finalize
 from .wheel import wheel
 
@@ -14,7 +14,6 @@ def main() -> None:
     actions: dict[str, Callable[[Path], object]] = {
         "prepare": prepare,
         "wheel": wheel,
-        "consume": consume,
         "finalize": finalize,
     }
     parser = argparse.ArgumentParser()

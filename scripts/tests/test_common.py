@@ -9,8 +9,10 @@ from unittest.mock import patch
 
 from scripts.common import (
     check_source_revisions,
+    parse_release_tag,
     parse_stable_version,
     policy_contract_fixture,
+    release_tag_name,
     source_revisions,
     write,
 )
@@ -23,6 +25,13 @@ class StableVersionTests(unittest.TestCase):
         for value in ("Unreleased", "1.0", "1.0.0-rc.1", "v1.0.0", "01.0.0", "1.0.0 "):
             with self.subTest(value=value):
                 self.assertIsNone(parse_stable_version(value))
+
+    def test_release_tags_are_prefixed_stable_versions(self) -> None:
+        self.assertEqual(release_tag_name("0.10.0"), "v0.10.0")
+        self.assertEqual(parse_release_tag("v0.10.0"), (0, 10, 0))
+        for tag in ("0.10.0", "V0.10.0", "v0.10", "v0.10.0-rc.1", "refs/tags/v0.10.0"):
+            with self.subTest(tag=tag):
+                self.assertIsNone(parse_release_tag(tag))
 
 
 class CommonTests(unittest.TestCase):
