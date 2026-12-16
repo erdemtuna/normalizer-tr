@@ -13,7 +13,6 @@ from scripts.release.source import (
     check_manifest_provenance,
     check_source_run,
     release_artifact_id,
-    release_tag,
     resolve_source_run,
     tag_commit,
 )
@@ -35,7 +34,6 @@ UNSTABLE_TAGS = (
     "1.2.3",
     "v1.2.3/../main",
     "",
-    None,
 )
 # Names GitHub stored with archived release runs (v0.8.0 onward). They are
 # literals so that renaming the workflow and constants together still fails here.
@@ -84,16 +82,25 @@ class SourceRunTests(unittest.TestCase):
     def test_release_dispatch_on_tag_commit_is_accepted(self) -> None:
         check_source_run(source_run(), REPOSITORY, TAG, COMMIT)
 
-    def test_release_tags_must_be_stable_versions(self) -> None:
+    def test_provenance_cannot_hold_malformed_fields(self) -> None:
         for stable in ("v0.10.0", "v1.0.0", "v12.34.56"):
             with self.subTest(tag=stable):
-                self.assertEqual(release_tag(stable), stable)
-        for tag in UNSTABLE_TAGS:
+                self.assertEqual(SourceProvenance(RUN_ID, COMMIT, stable).tag, stable)
+        cases = [
+            *(({"tag": tag}, "stable release tag") for tag in UNSTABLE_TAGS),
+            ({"run_id": "0"}, "positive integer"),
+            ({"run_id": "1 2"}, "positive integer"),
+            ({"head": COMMIT[:12]}, "full commit ID"),
+            ({"head": "A" * 40}, "full commit ID"),
+            ({"head": "--output=x"}, "full commit ID"),
+        ]
+        for change, message in cases:
+            fields = {"run_id": RUN_ID, "head": COMMIT, "tag": TAG, **change}
             with (
-                self.subTest(tag=tag),
-                self.assertRaisesRegex(RuntimeError, "stable release tag"),
+                self.subTest(change=change),
+                self.assertRaisesRegex(RuntimeError, message),
             ):
-                release_tag(tag)
+                SourceProvenance(**fields)
 
     def test_failed_publication_run_remains_recoverable(self) -> None:
         check_source_run(source_run(conclusion="failure"), REPOSITORY, TAG, COMMIT)

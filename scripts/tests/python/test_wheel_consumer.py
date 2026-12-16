@@ -2,10 +2,9 @@ import ast
 import sys
 import unittest
 
-from scripts.common import ROOT
+from scripts.common import PYTHON_CONSUMER, PYTHON_CONSUMER_REPORT, ROOT
 from scripts.performance.schema import POLICIES
 from scripts.python import wheel_consumer
-from scripts.release.consumers import PYTHON_CONSUMER
 
 INSTALLED_PACKAGE = "normalizer_tr"
 
@@ -27,5 +26,6 @@ class WheelConsumerTests(unittest.TestCase):
             sorted(modules - set(sys.stdlib_module_names) - {INSTALLED_PACKAGE}), []
         )
 
-    def test_policies_match_the_measured_policies(self) -> None:
+    def test_policies_and_report_path_match_their_readers(self) -> None:
         self.assertEqual(wheel_consumer.POLICIES, POLICIES)
+        self.assertEqual(wheel_consumer.REPORT, PYTHON_CONSUMER_REPORT)

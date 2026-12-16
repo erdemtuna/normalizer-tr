@@ -17,6 +17,8 @@ from pathlib import Path
 from typing import NoReturn
 
 POLICIES = ("preserve", "reject", "fallback")
+# The registry verifier reads this path and creates its directory.
+REPORT = Path("reports", "python-consumer.json")
 FALLBACKS = 2
 PRIMARY_READINGS = (
     ("1 234,50TL", "bin iki yüz otuz dört Türk lirası elli kuruş"),
@@ -95,9 +97,7 @@ def consume(output: Path) -> None:
         "network_used": False,
         "engine_required": False,
     }
-    with (output / "reports" / "python-consumer.json").open(
-        "x", encoding="utf-8"
-    ) as stream:
+    with (output / REPORT).open("x", encoding="utf-8") as stream:
         json.dump(report, stream, ensure_ascii=False, indent=2)
 
 

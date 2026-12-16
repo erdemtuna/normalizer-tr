@@ -6,6 +6,7 @@ from pathlib import Path
 
 from scripts.common import (
     ROOT,
+    RUST_CONSUMER,
     command,
     version,
     write,
@@ -50,9 +51,7 @@ def prepare(output: Path) -> None:
         f"[dependencies]\nnormalizer-tr={{path='{package.as_posix()}'}}\n",
         encoding="utf-8",
     )
-    shutil.copyfile(
-        ROOT / "scripts" / "rust" / "core_consumer.rs", consumer / "src" / "lib.rs"
-    )
+    shutil.copyfile(ROOT / RUST_CONSUMER, consumer / "src" / "lib.rs")
     write(
         output / "prepared.json",
         {

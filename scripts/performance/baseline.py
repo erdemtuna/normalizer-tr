@@ -4,7 +4,7 @@ import subprocess
 from pathlib import Path
 from typing import NamedTuple
 
-from scripts.common import COMMIT_SHA, StableVersion, parse_stable_version
+from scripts.common import COMMIT_SHA, StableVersion, parse_release_tag
 
 PRE_V2_BASE_SHA = "e82bb205c091ca65d97ea8d24a7dcdb6d4fb511b"
 V2_REFERENCE_SHA = "233c099cf25599ee13193d10e0a2260851f3eced"
@@ -13,7 +13,6 @@ V2_REFERENCE_SHA = "233c099cf25599ee13193d10e0a2260851f3eced"
 V2_INSTRUMENTED_REFERENCES = {PRE_V2_BASE_SHA: V2_REFERENCE_SHA}
 DISPATCH_EVENT = "workflow_dispatch"
 MAIN_BRANCH = "refs/remotes/origin/main"
-RELEASE_TAG_PREFIX = "v"
 
 
 class Release(NamedTuple):
@@ -87,11 +86,7 @@ def latest_release(root: Path) -> Release:
     releases: list[tuple[StableVersion, Release]] = []
     for row in rows.splitlines():
         name, commit = row.split("\t")
-        version = (
-            parse_stable_version(name.removeprefix(RELEASE_TAG_PREFIX))
-            if name.startswith(RELEASE_TAG_PREFIX)
-            else None
-        )
+        version = parse_release_tag(name)
         if version is not None:
             releases.append((version, Release(name, commit)))
     if not releases:

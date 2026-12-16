@@ -1,3 +1,4 @@
+import dataclasses
 import io
 import json
 import tempfile
@@ -7,15 +8,9 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-from scripts.common import ROOT, version
+from scripts.common import PYTHON_CONSUMER, ROOT, RUST_CONSUMER, version
 from scripts.release.artifacts import main
-from scripts.release.consumers import (
-    CHECKOUT,
-    PYTHON_CONSUMER,
-    RUST_CONSUMER,
-    ConsumerSources,
-    PythonConsumer,
-)
+from scripts.release.consumers import CHECKOUT, ConsumerSources, PythonConsumer
 from scripts.release.manifest import core_archive_name
 from scripts.release.registry import (
     PUBLICATION_MAX_ATTEMPTS,
@@ -346,8 +341,8 @@ class PublicationTests(unittest.TestCase):
 
     def test_source_provenance_is_checked_before_any_network(self) -> None:
         for source in (
-            SOURCE._replace(run_id="1"),
-            SOURCE._replace(head="b" * 40),
+            dataclasses.replace(SOURCE, run_id="1"),
+            dataclasses.replace(SOURCE, head="b" * 40),
         ):
             with (
                 self.subTest(source=source),
@@ -366,7 +361,7 @@ class PublicationTests(unittest.TestCase):
         with patch("scripts.release.registry.version", return_value="99.0.0"):
             self.verify(wait=False, registries=["pypi", "crates"], source=SOURCE)
         self.extract.assert_called_once()
-        self.assertEqual(self.extract.call_args.args[:2], (SOURCE_TAG, SOURCE_HEAD))
+        self.assertEqual(self.extract.call_args.args[0], SOURCE)
         consumers = self.consume.call_args.args[3]
         self.assertEqual(consumers.rust, self.tree / RUST_CONSUMER)
         self.assertEqual(
@@ -388,7 +383,6 @@ class PublicationTests(unittest.TestCase):
 
     def test_tag_versions_and_consumers_are_required_before_any_network(self) -> None:
         cases = (
-            ("v1.2", self.tree, "stable release tag"),
             (SOURCE_TAG, self.tag_tree("0.0.1"), "differ"),
             ("v0.0.1", self.tag_tree("0.0.1"), "differ"),
             (SOURCE_TAG, self.tag_tree(python=False), "installed-wheel"),
@@ -400,7 +394,7 @@ class PublicationTests(unittest.TestCase):
                 self.assertRaisesRegex(RuntimeError, message),
             ):
                 # The checkout's matching consumers are never a fallback.
-                self.verify(wait=False, source=SOURCE._replace(tag=tag))
+                self.verify(wait=False, source=dataclasses.replace(SOURCE, tag=tag))
             self.fetch.assert_not_called()
             self.assertFalse(self.output.exists())
 

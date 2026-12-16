@@ -4,20 +4,20 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from scripts.common import PYTHON_CONSUMER, RUST_CONSUMER
 from scripts.release.consumers import (
-    PYTHON_CONSUMER,
     PYTHON_LEGACY_CONSUMER,
-    PYTHON_PACKAGE_CONSUMER,
-    RUST_CONSUMER,
     ConsumerSources,
     PythonConsumer,
     check_tag_versions,
     detect,
     tag_tree,
 )
+from scripts.release.source import SourceProvenance
 
 RELEASE = "1.2.3"
 TAG = "v" + RELEASE
+RUN_ID = "40506752379"
 # Deterministic, isolated commits: no user, system or signing configuration.
 GIT_ENVIRONMENT = {
     "GIT_CONFIG_NOSYSTEM": "1",
@@ -69,7 +69,8 @@ class TagTreeTests(unittest.TestCase):
     def extract(self, tag: str = TAG, head: str | None = None) -> Path:
         destination = self.directory / "tree"
         destination.mkdir(exist_ok=True)
-        return tag_tree(tag, head or self.head, destination, self.repository)
+        source = SourceProvenance(RUN_ID, head or self.head, tag)
+        return tag_tree(source, destination, self.repository)
 
     def test_extracts_only_the_tagged_consumer_tooling(self) -> None:
         tree = self.extract()
@@ -85,7 +86,6 @@ class TagTreeTests(unittest.TestCase):
         for tag, head, message in (
             ("v9.9.9", self.head, "local v9.9.9 tag"),
             (TAG, self.later, "does not identify"),
-            (TAG, self.head[:12], "full commit ID"),
         ):
             with (
                 self.subTest(tag=tag, head=head),
@@ -111,7 +111,6 @@ class DetectionTests(unittest.TestCase):
     def test_python_entry_follows_the_tag_layout(self) -> None:
         expected = (
             (PYTHON_LEGACY_CONSUMER, "legacy", ("-m", "scripts.verification")),
-            (PYTHON_PACKAGE_CONSUMER, "package", ("-m", "scripts.verification.run")),
             (PYTHON_CONSUMER, "standalone", ("-I", str(self.root / PYTHON_CONSUMER))),
         )
         # Each newer layout takes precedence over the files that remain beside it.
@@ -129,6 +128,12 @@ class DetectionTests(unittest.TestCase):
             ).command(Path("python"), Path("out")),
             ["python", "-m", "scripts.verification", "consume", "out"],
         )
+
+    def test_verification_runner_is_not_a_wheel_consumer(self) -> None:
+        # Trees after v0.10.0 keep this runner, which has no `consume` action.
+        write(self.root, "scripts/verification/run.py", "")
+        with self.assertRaisesRegex(RuntimeError, "no installed-wheel"):
+            detect(self.root, ["pypi"], "tag")
 
     def test_only_requested_registries_need_a_consumer(self) -> None:
         self.assertEqual(

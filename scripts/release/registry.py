@@ -14,7 +14,14 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import Any, NotRequired, Protocol, TypedDict
 
-from scripts.common import ROOT, JsonMapping, sha, version, write
+from scripts.common import (
+    PYTHON_CONSUMER_REPORT,
+    ROOT,
+    JsonMapping,
+    sha,
+    version,
+    write,
+)
 
 from .consumers import (
     CHECKOUT,
@@ -22,11 +29,10 @@ from .consumers import (
     PythonConsumer,
     check_tag_versions,
     detect,
-    tag_origin,
     tag_tree,
 )
 from .manifest import core_archive_name
-from .source import SourceProvenance, check_manifest_provenance, release_tag
+from .source import SourceProvenance, check_manifest_provenance
 
 NETWORK_TIMEOUT = 30
 DOWNLOAD_CHUNK_BYTES = 1024 * 1024
@@ -201,11 +207,11 @@ def consume_pypi(
         ],
         check=True,
     )
-    (directory / "reports").mkdir()
+    report_path = directory / PYTHON_CONSUMER_REPORT
+    # Archived consumers write into this directory without creating it.
+    report_path.parent.mkdir()
     subprocess.run(consumer.command(python, directory), cwd=consumer.cwd, check=True)
-    report = json.loads(
-        (directory / "reports/python-consumer.json").read_text(encoding="utf-8")
-    )
+    report = json.loads(report_path.read_text(encoding="utf-8"))
     if report["normalizer_id"] != "normalizer-tr/" + record["version"]:
         raise RuntimeError("installed registry consumer identity differs from release")
 
@@ -309,10 +315,9 @@ def release_consumers(
             )
         return detect(ROOT, registries, CHECKOUT)
     check_manifest_provenance(record, source)
-    tag = release_tag(source.tag)
-    tree = tag_tree(tag, source.head, scratch)
-    check_tag_versions(tag, tree, record["version"])
-    return detect(tree, registries, tag_origin(tag, source.head))
+    tree = tag_tree(source, scratch)
+    check_tag_versions(source.tag, tree, record["version"])
+    return detect(tree, registries, source.origin)
 
 
 def verify_registries(

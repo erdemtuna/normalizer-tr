@@ -1,9 +1,11 @@
 """Locate the consumer sources that registry verification runs.
 
 Verifying an existing release must exercise the consumers that shipped with it,
-not the dispatch checkout's newer ones, which may use unreleased APIs. Their
-paths are therefore read from archived release tags: moving or renaming them
-breaks verification of earlier releases unless detection keeps the old layout.
+not the dispatch checkout's newer ones, which may use unreleased APIs. The
+newest verifier therefore drives archived consumers: their paths and the Python
+consumer's interface (`<output>` argument, an existing `<output>/reports`
+directory, the report path and its `normalizer_id`) stay compatible unless
+detection keeps the older layout.
 """
 
 import subprocess
@@ -12,14 +14,17 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from scripts.common import COMMIT_SHA, ROOT, version
+from scripts.common import (
+    PYTHON_CONSUMER,
+    ROOT,
+    RUST_CONSUMER,
+    release_tag_name,
+    version,
+)
 
-RUST_CONSUMER = Path("scripts/rust/core_consumer.rs")
-PYTHON_CONSUMER = Path("scripts/python/wheel_consumer.py")
-# Before the standalone file, the checks ran in the verification package: as the
-# `scripts/verification.py` module in tags up to v0.10.0, then as
-# `scripts/verification/run.py` on main until the standalone consumer replaced it.
-PYTHON_PACKAGE_CONSUMER = Path("scripts/verification/run.py")
+from .source import SourceProvenance
+
+# Release tags up to v0.10.0 ran the checks inside this verification module.
 PYTHON_LEGACY_CONSUMER = Path("scripts/verification.py")
 # Only the version source and the consumer tooling are extracted from a tag.
 TAG_TREE_PATHS = ("Cargo.toml", "scripts")
@@ -50,10 +55,6 @@ class ConsumerSources:
 def python_consumer(root: Path) -> PythonConsumer | None:
     if (root / PYTHON_CONSUMER).is_file():
         return PythonConsumer("standalone", ("-I", str(root / PYTHON_CONSUMER)), root)
-    if (root / PYTHON_PACKAGE_CONSUMER).is_file():
-        return PythonConsumer(
-            "package", ("-m", "scripts.verification.run", "consume"), root
-        )
     if (root / PYTHON_LEGACY_CONSUMER).is_file():
         return PythonConsumer("legacy", ("-m", "scripts.verification", "consume"), root)
     return None
@@ -70,14 +71,14 @@ def detect(root: Path, registries: Sequence[str], origin: str) -> ConsumerSource
     return ConsumerSources(origin, rust, python)
 
 
-def tag_tree(tag: str, head: str, destination: Path, repository: Path = ROOT) -> Path:
+def tag_tree(
+    source: SourceProvenance, destination: Path, repository: Path = ROOT
+) -> Path:
     """Extract the consumer tooling of the validated tag commit into `destination`.
 
-    The caller validates `tag` as a stable release tag; the local tag must name
-    the same commit the source run was validated against.
+    The local tag must name the same commit the source run was validated against.
     """
-    if not COMMIT_SHA.fullmatch(head):
-        raise RuntimeError("source revision must be a full commit ID")
+    tag, head = source.tag, source.head
     git = ["git", "-C", str(repository)]
     local = subprocess.run(
         [*git, "rev-parse", "--verify", "--quiet", f"refs/tags/{tag}^{{commit}}"],
@@ -110,12 +111,8 @@ def tag_tree(tag: str, head: str, destination: Path, repository: Path = ROOT) ->
 
 def check_tag_versions(tag: str, tree: Path, release: str) -> None:
     tagged = version(tree)
-    if tag != f"v{release}" or tagged != release:
+    if tag != release_tag_name(release) or tagged != release:
         raise RuntimeError(
             f"release tag {tag}, its Cargo.toml version {tagged} and manifest"
             f" version {release} differ"
         )
-
-
-def tag_origin(tag: str, head: str) -> str:
-    return f"{tag} at {head}"
