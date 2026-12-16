@@ -56,6 +56,15 @@ changes; regenerate cached audio keyed by input text and golden outputs.
   `PartialOrd` and `Ord` implementations. Ordering is lexicographic by `(start, end)`;
   reversed ranges have zero length and are empty. The constructor remains unchecked,
   and normalization still validates hints. No migration is needed.
+- Add `NormalizeOptions::with_ambiguity_policy`, `with_hints`, and the
+  `ambiguity_policy()` and `hints()` accessors. `with_hints` replaces the hints and
+  accepts a `Vec` without copying it; it does not validate them. Struct literals
+  still compile, but the builder is the supported way to construct options.
+- Add `as_str()` on `SegmentKind`, `IssueCategory`, `FallbackClass`,
+  `FallbackReason`, `FallbackStrategy` and `LimitKind`, and
+  `NormalizeError::code()`. They return the lowercase labels and codes the Python
+  binding already reports, such as `"unknown_abbreviation"` and `"limit_exceeded"`.
+  The Python binding now maps through them; its labels are unchanged.
 
 ### Cancellation state
 

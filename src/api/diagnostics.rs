@@ -31,6 +31,21 @@ pub enum FallbackClass {
     Pronunciation,
 }
 
+labels!(FallbackClass {
+    Number => "number",
+    Date => "date",
+    Time => "time",
+    Percent => "percent",
+    Quantity => "quantity",
+    Abbreviation => "abbreviation",
+    Identifier => "identifier",
+    Roman => "roman",
+    Electronic => "electronic",
+    Expression => "expression",
+    Symbol => "symbol",
+    Pronunciation => "pronunciation",
+});
+
 /// Why a primary reading was unavailable; contains no copied source values.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
@@ -51,6 +66,16 @@ pub enum FallbackReason {
     UnhandledSymbol,
 }
 
+labels!(FallbackReason {
+    MissingIntent => "missing_intent",
+    LeadingZeroes => "leading_zeroes",
+    InvalidForm => "invalid_form",
+    ProtectedIdentifier => "protected_identifier",
+    UnsupportedForm => "unsupported_form",
+    UnapprovedAbbreviation => "unapproved_abbreviation",
+    UnhandledSymbol => "unhandled_symbol",
+});
+
 /// Applied source-faithful rendering strategy.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
@@ -70,6 +95,16 @@ pub enum FallbackStrategy {
     /// One or more unnamed scalars spoken as conventional hexadecimal U+ codes.
     UnicodeCodePoint,
 }
+
+labels!(FallbackStrategy {
+    PreferredNumber => "preferred_number",
+    PreferredDate => "preferred_date",
+    PreferredTime => "preferred_time",
+    SurfaceDate => "surface_date",
+    SurfaceTime => "surface_time",
+    Literal => "literal",
+    UnicodeCodePoint => "unicode_code_point",
+});
 
 /// Immutable provenance for one handled original-source fallback span.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -120,6 +155,14 @@ pub enum IssueCategory {
     /// Unapproved uppercase abbreviation.
     UnknownAbbreviation,
 }
+
+labels!(IssueCategory {
+    Ambiguous => "ambiguous",
+    InvalidExpression => "invalid_expression",
+    ProtectedIdentifier => "protected_identifier",
+    Unsupported => "unsupported",
+    UnknownAbbreviation => "unknown_abbreviation",
+});
 
 /// Non-sensitive diagnostic for an unresolved original-source range.
 #[derive(Clone, Debug, Eq, PartialEq)]

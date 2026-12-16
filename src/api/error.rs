@@ -15,6 +15,13 @@ pub enum LimitKind {
     Result,
 }
 
+labels!(LimitKind {
+    Input => "input",
+    Hints => "hints",
+    Candidates => "candidates",
+    Result => "result",
+});
+
 impl LimitKind {
     const fn resource(self) -> &'static str {
         match self {
@@ -49,6 +56,24 @@ pub enum NormalizeError {
     Internal,
 }
 
+impl NormalizeError {
+    /// Stable lowercase error code, identical to the Python binding's `code`.
+    ///
+    /// The code identifies the variant only; read [`LimitKind`] or the
+    /// unresolved issues from the variant itself.
+    pub const fn code(&self) -> &'static str {
+        match self {
+            Self::InvalidInput => "invalid_input",
+            Self::InvalidHint => "invalid_hint",
+            Self::InvalidConfiguration => "invalid_configuration",
+            Self::LimitExceeded(_) => "limit_exceeded",
+            Self::Cancelled => "cancelled",
+            Self::Unresolved(_) => "unresolved",
+            Self::Internal => "internal",
+        }
+    }
+}
+
 impl fmt::Display for NormalizeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let message = match self {
@@ -75,6 +100,23 @@ impl std::error::Error for NormalizeError {}
 #[cfg(test)]
 mod tests {
     use super::{LimitKind, NormalizeError};
+
+    #[test]
+    fn error_codes_are_unique() {
+        let errors = [
+            NormalizeError::InvalidInput,
+            NormalizeError::InvalidHint,
+            NormalizeError::InvalidConfiguration,
+            NormalizeError::LimitExceeded(LimitKind::Input),
+            NormalizeError::Cancelled,
+            NormalizeError::Unresolved(Vec::new()),
+            NormalizeError::Internal,
+        ];
+        let codes = errors.each_ref().map(NormalizeError::code);
+        for (index, code) in codes.iter().enumerate() {
+            assert!(!codes[..index].contains(code), "{code}");
+        }
+    }
 
     #[test]
     fn limit_messages_identify_the_bounded_resource() {

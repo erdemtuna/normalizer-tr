@@ -12,10 +12,7 @@ const POLICIES: [AmbiguityPolicy; 3] = [
 ];
 
 fn options(policy: AmbiguityPolicy) -> NormalizeOptions {
-    NormalizeOptions {
-        ambiguity_policy: policy,
-        ..Default::default()
-    }
+    NormalizeOptions::default().with_ambiguity_policy(policy)
 }
 
 #[test]
@@ -73,13 +70,10 @@ fn cached_fallback_runs_keep_valid_remaining_suffix_preferences() {
     let result = n
         .normalize(
             &padded,
-            &NormalizeOptions {
-                hints: vec![Hint::new(
-                    SourceRange::new(0, padded.len()),
-                    HintKind::Cardinal,
-                )],
-                ..Default::default()
-            },
+            &NormalizeOptions::default().with_hints(vec![Hint::new(
+                SourceRange::new(0, padded.len()),
+                HintKind::Cardinal,
+            )]),
         )
         .unwrap();
     assert_eq!(result.normalized_text(), "sıfır");

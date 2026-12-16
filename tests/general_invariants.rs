@@ -30,10 +30,7 @@ fn partition(input: &str, n: &Normalizer) {
         assert_eq!(
             n.normalize(
                 input,
-                &NormalizeOptions {
-                    ambiguity_policy: AmbiguityPolicy::Reject,
-                    ..Default::default()
-                }
+                &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Reject)
             ),
             Err(NormalizeError::Unresolved(r.issues().to_vec()))
         );
@@ -63,10 +60,7 @@ fn normalized_text_transfers_its_buffer_without_losing_partial_output() {
         let result = n
             .normalize(
                 "25 TL",
-                &NormalizeOptions {
-                    ambiguity_policy: policy,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(policy),
             )
             .unwrap();
         assert!(result.complete());
@@ -82,10 +76,7 @@ fn normalized_text_transfers_its_buffer_without_losing_partial_output() {
         let result = n
             .normalize(
                 "AB12 25 TL",
-                &NormalizeOptions {
-                    ambiguity_policy: policy,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(policy),
             )
             .unwrap();
         let expected = if policy == AmbiguityPolicy::Preserve {
@@ -112,10 +103,7 @@ fn normalized_text_transfers_its_buffer_without_losing_partial_output() {
 fn hints_use_original_unicode_coordinates() {
     let text = "ö IV";
     let hint = Hint::new(SourceRange::new(3, 5), HintKind::Roman);
-    let options = NormalizeOptions {
-        hints: vec![hint],
-        ..Default::default()
-    };
+    let options = NormalizeOptions::default().with_hints(vec![hint]);
     let r = Normalizer::new()
         .unwrap()
         .normalize(text, &options)
@@ -131,10 +119,8 @@ fn hints_use_original_unicode_coordinates() {
         assert_eq!(
             Normalizer::new().unwrap().normalize(
                 input,
-                &NormalizeOptions {
-                    hints: vec![Hint::new(SourceRange::new(0, end), kind)],
-                    ..Default::default()
-                }
+                &NormalizeOptions::default()
+                    .with_hints(vec![Hint::new(SourceRange::new(0, end), kind)])
             ),
             Err(NormalizeError::InvalidHint),
             "{input}"
@@ -153,10 +139,7 @@ fn financial_is_exact_in_both_policies() {
         let r = n
             .normalize(
                 input,
-                &NormalizeOptions {
-                    ambiguity_policy: policy,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(policy),
             )
             .unwrap();
         assert_eq!(r.normalizer_id(), NORMALIZER_ID);

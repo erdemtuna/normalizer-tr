@@ -40,10 +40,8 @@ fn padded_period_does_not_split_invalid_quantity_notation() {
         assert_eq!(preserved.issues().len(), 1);
         assert_eq!(preserved.issues()[0].range(), range);
         assert_eq!(preserved.issues()[0].category(), category);
-        let options = |ambiguity_policy| NormalizeOptions {
-            ambiguity_policy,
-            ..Default::default()
-        };
+        let options =
+            |ambiguity_policy| NormalizeOptions::default().with_ambiguity_policy(ambiguity_policy);
         assert_eq!(
             normalizer.normalize(source, &options(AmbiguityPolicy::Reject)),
             Err(NormalizeError::Unresolved(preserved.issues().to_vec()))
@@ -67,10 +65,7 @@ fn electronic_neighbors_do_not_keep_a_period_inside_a_padded_code() {
         let source = format!("Kod 0042. {url}");
         let control = format!("Kod 0042! {url}");
         for ambiguity_policy in POLICIES {
-            let options = NormalizeOptions {
-                ambiguity_policy,
-                ..Default::default()
-            };
+            let options = NormalizeOptions::default().with_ambiguity_policy(ambiguity_policy);
             let result = normalizer.normalize(&source, &options);
             let control = normalizer.normalize(&control, &options);
             if ambiguity_policy == AmbiguityPolicy::Reject {
@@ -114,10 +109,7 @@ fn sentence_periods_are_outside_zero_padded_code_diagnostics() {
         let punctuated_control = format!("{prefix}{digits}!”\nSonra");
         let range = SourceRange::new(prefix.len(), prefix.len() + digits.len());
         for policy in POLICIES {
-            let options = NormalizeOptions {
-                ambiguity_policy: policy,
-                ..Default::default()
-            };
+            let options = NormalizeOptions::default().with_ambiguity_policy(policy);
             let result = normalizer.normalize(&source, &options);
             let control = normalizer.normalize(&punctuated_control, &options);
             if policy == AmbiguityPolicy::Reject {
@@ -170,10 +162,9 @@ fn code_hints_keep_the_period_outside_unless_it_is_explicitly_selected() {
             let result = normalizer
                 .normalize(
                     "0042.",
-                    &NormalizeOptions {
-                        ambiguity_policy: policy,
-                        hints: vec![Hint::new(SourceRange::new(0, end), kind)],
-                    },
+                    &NormalizeOptions::default()
+                        .with_ambiguity_policy(policy)
+                        .with_hints(vec![Hint::new(SourceRange::new(0, end), kind)]),
                 )
                 .unwrap();
             assert_eq!(result.normalized_text(), expected);
@@ -186,10 +177,7 @@ fn code_hints_keep_the_period_outside_unless_it_is_explicitly_selected() {
 }
 
 fn options() -> NormalizeOptions {
-    NormalizeOptions {
-        ambiguity_policy: AmbiguityPolicy::Fallback,
-        ..Default::default()
-    }
+    NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Fallback)
 }
 
 fn assert_partition(input: &str, result: &NormalizeResult) {
@@ -260,10 +248,7 @@ fn unicode_scalar_sequences_keep_exact_speech_and_one_original_owner() {
         ("\u{10FFFF}", "unikod u artı bir sıfır fe fe fe fe"),
     ] {
         for policy in POLICIES {
-            let options = NormalizeOptions {
-                ambiguity_policy: policy,
-                ..Default::default()
-            };
+            let options = NormalizeOptions::default().with_ambiguity_policy(policy);
             let result = normalizer.normalize(input, &options).unwrap();
             if policy == AmbiguityPolicy::Fallback {
                 assert_symbol_owner(
@@ -309,10 +294,7 @@ fn unicode_18_conjunct_linkers_join_the_following_consonant_in_every_policy() {
     assert_eq!(boundaries, [0, 1, 2]);
     let normalizer = Normalizer::new().unwrap();
     for policy in POLICIES {
-        let options = NormalizeOptions {
-            ambiguity_policy: policy,
-            ..Default::default()
-        };
+        let options = NormalizeOptions::default().with_ambiguity_policy(policy);
         let result = normalizer.normalize(input, &options).unwrap();
         assert_eq!(result.normalized_text(), input, "{policy:?}");
         assert!(result.complete());
@@ -337,10 +319,7 @@ fn unicode_spelling_uses_nfc_recognition_with_original_identifier_provenance() {
     ] {
         let mut preserved_issues = None;
         for policy in POLICIES {
-            let options = NormalizeOptions {
-                ambiguity_policy: policy,
-                ..Default::default()
-            };
+            let options = NormalizeOptions::default().with_ambiguity_policy(policy);
             match normalizer.normalize(input, &options) {
                 Ok(result) => {
                     assert_partition(input, &result);
@@ -423,20 +402,16 @@ fn unicode_owners_keep_decomposed_neighbors_padding_crlf_and_hint_protection() {
                 Hint::new(SourceRange::new("Ж".len(), "Ж12".len()), HintKind::Digits),
             ),
         ] {
-            let options = NormalizeOptions {
-                ambiguity_policy: policy,
-                hints: vec![hint],
-            };
+            let options = NormalizeOptions::default()
+                .with_ambiguity_policy(policy)
+                .with_hints(vec![hint]);
             assert_eq!(
                 normalizer.normalize(source, &options),
                 Err(NormalizeError::InvalidHint)
             );
         }
         for source in ["\u{0}", "a\u{202E}b"] {
-            let options = NormalizeOptions {
-                ambiguity_policy: policy,
-                ..Default::default()
-            };
+            let options = NormalizeOptions::default().with_ambiguity_policy(policy);
             assert_eq!(
                 normalizer.normalize(source, &options),
                 Err(NormalizeError::InvalidInput)
@@ -494,10 +469,7 @@ fn unicode_result_boundary_neighbors_follow_actual_target_record_sizes() {
 fn all_policies_keep_named_symbols_primary_readings_and_ordinary_combining_prose() {
     let normalizer = Normalizer::new().unwrap();
     for policy in POLICIES {
-        let mut options = NormalizeOptions {
-            ambiguity_policy: policy,
-            ..Default::default()
-        };
+        let mut options = NormalizeOptions::default().with_ambiguity_policy(policy);
         for source in ["25 TL; saat 09:30", "q\u{301}", "προ Hello"] {
             let expected = normalizer
                 .normalize(source, &NormalizeOptions::default())
@@ -520,9 +492,7 @@ fn all_policies_keep_named_symbols_primary_readings_and_ordinary_combining_prose
             assert_eq!(result.normalized_text(), source);
             assert!(result.complete() && !result.fallback_used());
         }
-        options
-            .hints
-            .push(Hint::new(SourceRange::new(0, 2), HintKind::Roman));
+        options = options.with_hints([Hint::new(SourceRange::new(0, 2), HintKind::Roman)]);
         let result = normalizer.normalize("IV", &options).unwrap();
         assert_eq!(result.normalized_text(), "dört");
         assert!(result.complete() && !result.fallback_used());
@@ -593,10 +563,7 @@ fn normal_readings_and_valid_hints_win() {
         assert_eq!(fallback.segments(), primary.segments());
         assert!(!fallback.fallback_used());
     }
-    let mut hinted = options();
-    hinted
-        .hints
-        .push(Hint::new(SourceRange::new(0, 2), HintKind::Roman));
+    let hinted = options().with_hints([Hint::new(SourceRange::new(0, 2), HintKind::Roman)]);
     let result = normalizer.normalize("IV", &hinted).unwrap();
     assert_eq!(result.normalized_text(), "dört");
     assert!(!result.fallback_used());
@@ -661,10 +628,8 @@ fn errors_remain_errors_and_hints_cannot_be_ignored() {
             Err(NormalizeError::InvalidInput)
         );
     }
-    let mut invalid_hint = options();
-    invalid_hint
-        .hints
-        .push(Hint::new(SourceRange::new(0, 1), HintKind::Cardinal));
+    let invalid_hint =
+        options().with_hints([Hint::new(SourceRange::new(0, 1), HintKind::Cardinal)]);
     assert_eq!(
         normalizer.normalize("3 + 4", &invalid_hint),
         Err(NormalizeError::InvalidHint)

@@ -15,10 +15,7 @@ fn exact_financial_baseline_and_original_partition() {
         let result = normalizer
             .normalize(
                 input,
-                &NormalizeOptions {
-                    ambiguity_policy: policy,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(policy),
             )
             .unwrap();
         assert_eq!(result.normalized_text(), expected);
@@ -106,10 +103,7 @@ fn dot_minor_money_reads_the_kurus_that_american_usage_writes() {
             let result = normalizer
                 .normalize(
                     input,
-                    &NormalizeOptions {
-                        ambiguity_policy: policy,
-                        ..Default::default()
-                    },
+                    &NormalizeOptions::default().with_ambiguity_policy(policy),
                 )
                 .unwrap();
             assert!(result.complete(), "{input} {policy:?}");
@@ -151,20 +145,14 @@ fn grouping_and_quantity_dots_are_not_minor_units() {
         normalizer
             .normalize(
                 "Hacim 1.5 litre",
-                &NormalizeOptions {
-                    ambiguity_policy: AmbiguityPolicy::Reject,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Reject),
             )
             .is_err()
     );
     let quantity = normalizer
         .normalize(
             "Hacim 1.5 litre",
-            &NormalizeOptions {
-                ambiguity_policy: AmbiguityPolicy::Fallback,
-                ..Default::default()
-            },
+            &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Fallback),
         )
         .unwrap();
     assert_eq!(quantity.normalized_text(), "Hacim bir nokta beş litre");

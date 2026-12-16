@@ -22,14 +22,9 @@ mod unicode_fallback_scaling;
 use support::{input_fingerprint, outcome, quantiles, scaling_row};
 
 fn options(case: &Value, policy: AmbiguityPolicy) -> NormalizeOptions {
-    let mut options = NormalizeOptions {
-        ambiguity_policy: policy,
-        ..Default::default()
-    };
-    if let Some(hint) = policy_fixtures::hint(case) {
-        options.hints.push(hint);
-    }
-    options
+    NormalizeOptions::default()
+        .with_ambiguity_policy(policy)
+        .with_hints(Vec::from_iter(policy_fixtures::hint(case)))
 }
 
 fn fallback_measurements(normalizer: &Normalizer, corpus: &[Value]) -> Value {
@@ -168,17 +163,22 @@ fn policy_contract_measurements(
                     } else {
                         (257..=1024).contains(&text.len())
                     });
-                    let mut options = options(case, policy);
-                    for hint in &mut options.hints {
-                        let range = hint.range();
-                        *hint = Hint::new(
-                            SourceRange::new(
-                                range.start() + prefix.len(),
-                                range.end() + prefix.len(),
-                            ),
-                            hint.kind(),
-                        );
-                    }
+                    let options = options(case, policy);
+                    let shifted: Vec<_> = options
+                        .hints()
+                        .iter()
+                        .map(|hint| {
+                            let range = hint.range();
+                            Hint::new(
+                                SourceRange::new(
+                                    range.start() + prefix.len(),
+                                    range.end() + prefix.len(),
+                                ),
+                                hint.kind(),
+                            )
+                        })
+                        .collect();
+                    let options = options.with_hints(shifted);
                     let expected = normalizer.normalize(&text, &options);
                     check_policy_contract(case, policy, &prefix, &expected);
                     let key = format!("{cohort}:{}:{name}", case["id"].as_str().unwrap());

@@ -58,10 +58,8 @@ fn normalization_cases_have_exact_policy_outcomes_and_source_partitions() {
     let normalizer = Normalizer::new().unwrap();
     for case in cases {
         let input = case["text"].as_str().unwrap();
-        let mut options = NormalizeOptions::default();
-        if let Some(hint) = policy_fixtures::hint(&case) {
-            options.hints.push(hint);
-        }
+        let mut options =
+            NormalizeOptions::default().with_hints(Vec::from_iter(policy_fixtures::hint(&case)));
 
         let preserve = normalizer.normalize(input, &options).unwrap();
         for policy in [
@@ -69,7 +67,7 @@ fn normalization_cases_have_exact_policy_outcomes_and_source_partitions() {
             AmbiguityPolicy::Reject,
             AmbiguityPolicy::Fallback,
         ] {
-            options.ambiguity_policy = policy;
+            options = options.with_ambiguity_policy(policy);
             let result = normalizer.normalize(input, &options);
             if case.get("category").is_some() && policy == AmbiguityPolicy::Reject {
                 assert_eq!(
@@ -175,10 +173,12 @@ fn compound_hints_cannot_cut_expressions_in_any_policy() {
             assert_eq!(
                 n.normalize(
                     text,
-                    &NormalizeOptions {
-                        ambiguity_policy: policy,
-                        hints: vec![Hint::new(SourceRange::new(0, end), HintKind::Cardinal)],
-                    },
+                    &NormalizeOptions::default()
+                        .with_ambiguity_policy(policy)
+                        .with_hints(vec![Hint::new(
+                            SourceRange::new(0, end),
+                            HintKind::Cardinal
+                        )]),
                 ),
                 Err(NormalizeError::InvalidHint),
                 "{text} {policy:?}"
@@ -199,10 +199,12 @@ fn source_notation_preserves_nfd_hint_coordinates_and_address_punctuation() {
         let result = n
             .normalize(
                 text,
-                &NormalizeOptions {
-                    ambiguity_policy: policy,
-                    hints: vec![Hint::new(SourceRange::new(4, text.len()), HintKind::Date)],
-                },
+                &NormalizeOptions::default()
+                    .with_ambiguity_policy(policy)
+                    .with_hints(vec![Hint::new(
+                        SourceRange::new(4, text.len()),
+                        HintKind::Date,
+                    )]),
             )
             .unwrap();
         assert_eq!(
@@ -216,10 +218,7 @@ fn source_notation_preserves_nfd_hint_coordinates_and_address_punctuation() {
         let result = n
             .normalize(
                 "https://ornek.com/a,b;c?x=25TL&y=5kg",
-                &NormalizeOptions {
-                    ambiguity_policy: policy,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(policy),
             )
             .unwrap();
         assert!(result.complete());
@@ -263,13 +262,13 @@ proptest::proptest! {
         let preserve = normalizer.normalize(&source, &NormalizeOptions::default()).unwrap();
         let expected = selected.iter().map(|case| case.get("expected").unwrap_or(&case["text"]).as_str().unwrap()).collect::<Vec<_>>().join(" ; ");
         proptest::prop_assert_eq!(preserve.normalized_text(), expected);
-        let reject = normalizer.normalize(&source, &NormalizeOptions { ambiguity_policy: AmbiguityPolicy::Reject, ..Default::default() });
+        let reject = normalizer.normalize(&source, &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Reject));
         if preserve.complete() {
             proptest::prop_assert_eq!(reject.unwrap(), preserve);
         } else {
             proptest::prop_assert_eq!(reject, Err(NormalizeError::Unresolved(preserve.issues().to_vec())));
         }
-        let fallback = normalizer.normalize(&source, &NormalizeOptions { ambiguity_policy: AmbiguityPolicy::Fallback, ..Default::default() }).unwrap();
+        let fallback = normalizer.normalize(&source, &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Fallback)).unwrap();
         let expected = selected.iter().map(|case| case.get("expected").unwrap_or(&case["fallback"]).as_str().unwrap()).collect::<Vec<_>>().join(" ; ");
         proptest::prop_assert_eq!(fallback.normalized_text(), expected);
         proptest::prop_assert!(fallback.complete() && fallback.issues().is_empty());

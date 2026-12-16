@@ -99,10 +99,7 @@ fn main() -> Result<(), NormalizeError> {
 
     let strict = normalizer.normalize(
         partial_input,
-        &NormalizeOptions {
-            ambiguity_policy: AmbiguityPolicy::Reject,
-            ..Default::default()
-        },
+        &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Reject),
     );
     assert_eq!(
         strict,

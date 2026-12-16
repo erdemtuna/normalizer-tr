@@ -32,7 +32,10 @@ mod tests {
             ("2026/12/31", "otuz bir Aralık iki bin yirmi altı"),
             ("13:00-17:00 arasında", "on üç ile on yedi arasında"),
             ("2 x 5kg", "iki çarpı beş kilogram"),
-            ("adres No:5 2 x 3 Kat:3", "adres numara beş iki çarpı üç kat üç"),
+            (
+                "adres No:5 2 x 3 Kat:3",
+                "adres numara beş iki çarpı üç kat üç",
+            ),
         ] {
             for policy in [
                 AmbiguityPolicy::Preserve,
@@ -42,10 +45,7 @@ mod tests {
                 let r = n
                     .normalize(
                         input,
-                        &NormalizeOptions {
-                            ambiguity_policy: policy,
-                            ..Default::default()
-                        },
+                        &NormalizeOptions::default().with_ambiguity_policy(policy),
                     )
                     .unwrap();
                 assert!(r.complete());
@@ -61,10 +61,8 @@ mod tests {
         let r = n
             .normalize(
                 "IV",
-                &NormalizeOptions {
-                    hints: vec![Hint::new(SourceRange::new(0, 2), HintKind::Roman)],
-                    ..Default::default()
-                },
+                &NormalizeOptions::default()
+                    .with_hints(vec![Hint::new(SourceRange::new(0, 2), HintKind::Roman)]),
             )
             .unwrap();
         assert_eq!(r.normalized_text(), "dört");
@@ -81,10 +79,7 @@ mod tests {
             .unwrap()
             .normalize(
                 "AB12; 40.03.2026; 🫠",
-                &NormalizeOptions {
-                    ambiguity_policy: AmbiguityPolicy::Fallback,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Fallback),
             )
             .unwrap();
         assert_eq!(

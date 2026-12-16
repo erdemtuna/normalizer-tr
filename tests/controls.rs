@@ -17,10 +17,7 @@ fn engineering_failures_are_errors_in_all_policies() {
         AmbiguityPolicy::Reject,
         AmbiguityPolicy::Fallback,
     ] {
-        let options = NormalizeOptions {
-            ambiguity_policy: policy,
-            ..Default::default()
-        };
+        let options = NormalizeOptions::default().with_ambiguity_policy(policy);
         for input in [
             "",
             " \n\t\r ",
@@ -51,9 +48,11 @@ fn engineering_failures_are_errors_in_all_policies() {
             normalizer.normalize(&"a".repeat(MAX_INPUT_BYTES + 1), &options),
             Err(NormalizeError::LimitExceeded(LimitKind::Input))
         );
-        let mut many_hints = options.clone();
-        many_hints.hints =
-            vec![Hint::new(SourceRange::new(0, 1), HintKind::Cardinal); MAX_HINTS + 1];
+        let many_hints =
+            options.clone().with_hints(vec![
+                Hint::new(SourceRange::new(0, 1), HintKind::Cardinal);
+                MAX_HINTS + 1
+            ]);
         assert_eq!(
             normalizer.normalize("1", &many_hints),
             Err(NormalizeError::LimitExceeded(LimitKind::Hints))
@@ -138,10 +137,7 @@ fn derived_deadlines_are_independent_but_cancellation_is_shared() {
         AmbiguityPolicy::Reject,
         AmbiguityPolicy::Fallback,
     ] {
-        let options = NormalizeOptions {
-            ambiguity_policy: policy,
-            ..Default::default()
-        };
+        let options = NormalizeOptions::default().with_ambiguity_policy(policy);
         let expected = normalizer.normalize(input, &options).unwrap();
         let control = WorkControl::default();
         let expired = control.with_deadline(Some(Instant::now() - Duration::from_secs(1)));
@@ -190,10 +186,7 @@ fn result_allocation_limit_counts_segment_and_final_text_buffers() {
         assert!(matches!(
             normalizer.normalize(
                 &input,
-                &NormalizeOptions {
-                    ambiguity_policy: policy,
-                    ..Default::default()
-                }
+                &NormalizeOptions::default().with_ambiguity_policy(policy)
             ),
             Err(NormalizeError::LimitExceeded(LimitKind::Result))
         ));

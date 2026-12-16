@@ -75,10 +75,7 @@ fn contextual_ranges_and_prefixed_money_keep_their_original_span() {
             let result = normalizer()
                 .normalize(
                     &source,
-                    &NormalizeOptions {
-                        ambiguity_policy,
-                        ..Default::default()
-                    },
+                    &NormalizeOptions::default().with_ambiguity_policy(ambiguity_policy),
                 )
                 .unwrap();
             partition(&source, &result);
@@ -118,11 +115,11 @@ proptest! {
         owner(&preserved, expected_range);
         partition(&source, &preserved);
         prop_assert_eq!(
-            n.normalize(&source, &NormalizeOptions { ambiguity_policy: AmbiguityPolicy::Reject, ..Default::default() }),
+            n.normalize(&source, &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Reject)),
             Err(NormalizeError::Unresolved(preserved.issues().to_vec()))
         );
         for policy in [AmbiguityPolicy::Preserve, AmbiguityPolicy::Fallback] {
-            let options = NormalizeOptions { ambiguity_policy: policy, ..Default::default() };
+            let options = NormalizeOptions::default().with_ambiguity_policy(policy);
             let result = n.normalize(&source, &options).unwrap();
             let expected = parts.iter().map(|part| n.normalize(part, &options).unwrap().normalized_text().to_owned()).collect::<Vec<_>>().join(SEPARATOR);
             prop_assert_eq!(result.normalized_text(), expected);

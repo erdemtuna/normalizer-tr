@@ -1,4 +1,24 @@
 //! Public contract facade; crate-root import paths remain unchanged.
+
+/// Generate `as_str` and a crate-private `ALL` table from one variant list.
+///
+/// The `match` is exhaustive, so a new variant fails to compile until it is
+/// labelled here, and `ALL` is complete by construction.
+macro_rules! labels {
+    ($ty:ident { $($variant:ident => $label:literal),+ $(,)? }) => {
+        impl $ty {
+            #[cfg_attr(not(test), allow(dead_code))]
+            pub(crate) const ALL: &'static [Self] = &[$(Self::$variant),+];
+            /// Stable lowercase label, identical to the Python binding's label.
+            pub const fn as_str(self) -> &'static str {
+                match self {
+                    $(Self::$variant => $label),+
+                }
+            }
+        }
+    };
+}
+
 mod control;
 mod diagnostics;
 mod error;
@@ -14,3 +34,41 @@ pub use error::{LimitKind, NormalizeError};
 pub use options::{AmbiguityPolicy, Hint, HintKind, NormalizeOptions};
 pub use result::{NormalizeResult, Segment, SegmentKind};
 pub use source::SourceRange;
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        FallbackClass, FallbackReason, FallbackStrategy, IssueCategory, LimitKind, SegmentKind,
+    };
+    use std::{collections::HashSet, fmt::Debug};
+
+    fn snake_case(name: &str) -> String {
+        let mut label = String::with_capacity(name.len() + 4);
+        for (index, c) in name.char_indices() {
+            if c.is_ascii_uppercase() && index > 0 {
+                label.push('_');
+            }
+            label.push(c.to_ascii_lowercase());
+        }
+        label
+    }
+
+    fn assert_labels<T: Copy + Debug>(all: &[T], as_str: fn(T) -> &'static str) {
+        let mut seen = HashSet::new();
+        for &value in all {
+            let label = as_str(value);
+            assert_eq!(label, snake_case(&format!("{value:?}")), "{value:?}");
+            assert!(seen.insert(label), "duplicate label {label}");
+        }
+    }
+
+    #[test]
+    fn labels_are_unique_snake_case_variant_names() {
+        assert_labels(SegmentKind::ALL, SegmentKind::as_str);
+        assert_labels(IssueCategory::ALL, IssueCategory::as_str);
+        assert_labels(FallbackClass::ALL, FallbackClass::as_str);
+        assert_labels(FallbackReason::ALL, FallbackReason::as_str);
+        assert_labels(FallbackStrategy::ALL, FallbackStrategy::as_str);
+        assert_labels(LimitKind::ALL, LimitKind::as_str);
+    }
+}

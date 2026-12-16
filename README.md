@@ -133,8 +133,9 @@ assert result.complete and not result.issues
 assert result.fallback_used
 ```
 
-In Rust, set `NormalizeOptions.ambiguity_policy` to
-`AmbiguityPolicy::Fallback` or `AmbiguityPolicy::Reject`.
+In Rust, pass
+`NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Fallback)`
+(or `AmbiguityPolicy::Reject`).
 
 Fallback prefers clear formats, then literal readings and named symbols, then
 spoken Unicode codes. It does not correct invalid facts or certify identifiers.

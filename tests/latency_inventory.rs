@@ -77,7 +77,7 @@ fn existing_limit_control_recipes_and_order_are_unchanged() {
         assert_eq!(case.id, id);
         assert_eq!(case.text, text);
     }
-    assert_eq!(cases[0].options.hints.len(), 256);
+    assert_eq!(cases[0].options.hints().len(), 256);
     assert_eq!(cases[2].text.len(), 16018);
 }
 

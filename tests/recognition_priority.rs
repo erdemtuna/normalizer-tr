@@ -16,10 +16,10 @@ fn structured_claims_cannot_be_cut_by_numeric_hints() {
         assert_eq!(
             n.normalize(
                 text,
-                &NormalizeOptions {
-                    hints: vec![Hint::new(SourceRange::new(0, end), HintKind::Cardinal)],
-                    ..Default::default()
-                }
+                &NormalizeOptions::default().with_hints(vec![Hint::new(
+                    SourceRange::new(0, end),
+                    HintKind::Cardinal
+                )])
             ),
             Err(NormalizeError::InvalidHint),
             "{text}"
@@ -29,13 +29,10 @@ fn structured_claims_cannot_be_cut_by_numeric_hints() {
     let r = n
         .normalize(
             input,
-            &NormalizeOptions {
-                hints: vec![Hint::new(
-                    SourceRange::new(0, input.len()),
-                    HintKind::Digits,
-                )],
-                ..Default::default()
-            },
+            &NormalizeOptions::default().with_hints(vec![Hint::new(
+                SourceRange::new(0, input.len()),
+                HintKind::Digits,
+            )]),
         )
         .unwrap();
     assert_eq!(r.segments()[0].kind(), SegmentKind::Digits);

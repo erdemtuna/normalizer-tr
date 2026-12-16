@@ -18,14 +18,11 @@ fn current_readings_ranges_issues_and_errors_survive_refactoring() {
     let normalizer = Normalizer::new().unwrap();
     for case in corpus {
         for reject in [false, true] {
-            let mut options = NormalizeOptions {
-                ambiguity_policy: if reject {
-                    AmbiguityPolicy::Reject
-                } else {
-                    AmbiguityPolicy::Preserve
-                },
-                ..Default::default()
-            };
+            let mut options = NormalizeOptions::default().with_ambiguity_policy(if reject {
+                AmbiguityPolicy::Reject
+            } else {
+                AmbiguityPolicy::Preserve
+            });
             if let Some(hint) = case.get("hint") {
                 let kind = match hint["kind"].as_str().unwrap() {
                     "cardinal" => HintKind::Cardinal,
@@ -39,13 +36,13 @@ fn current_readings_ranges_issues_and_errors_survive_refactoring() {
                     "electronic" => HintKind::Electronic,
                     _ => unreachable!(),
                 };
-                options.hints.push(Hint::new(
+                options = options.with_hints([Hint::new(
                     SourceRange::new(
                         hint["start"].as_u64().unwrap() as usize,
                         hint["end"].as_u64().unwrap() as usize,
                     ),
                     kind,
-                ));
+                )]);
             }
             let mut actual = match normalizer.normalize(case["text"].as_str().unwrap(), &options) {
                 Ok(result) => json!({"result":result}),

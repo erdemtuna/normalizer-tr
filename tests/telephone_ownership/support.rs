@@ -16,10 +16,7 @@ pub(super) const POLICIES: [AmbiguityPolicy; 3] = [
 ];
 
 pub(super) fn options(policy: AmbiguityPolicy) -> NormalizeOptions {
-    NormalizeOptions {
-        ambiguity_policy: policy,
-        ..Default::default()
-    }
+    NormalizeOptions::default().with_ambiguity_policy(policy)
 }
 
 pub(super) fn partition(input: &str, result: &NormalizeResult) {

@@ -36,11 +36,10 @@ fn terminal_singletons_keep_exact_claims_before_queued_address_fields() {
             );
         }
         for policy in POLICIES {
-            let mut opts = options(policy);
-            opts.hints = vec![Hint::new(
+            let mut opts = options(policy).with_hints(vec![Hint::new(
                 SourceRange::new(before.len() - 2, before.len() - 1),
                 HintKind::Roman,
-            )];
+            )]);
             if policy == AmbiguityPolicy::Reject {
                 assert_eq!(
                     normalizer.normalize(&source, &opts),
@@ -59,10 +58,10 @@ fn terminal_singletons_keep_exact_claims_before_queued_address_fields() {
                 );
                 partition(&source, &hinted);
             }
-            opts.hints = vec![Hint::new(
+            opts = opts.with_hints(vec![Hint::new(
                 SourceRange::new(owner.start(), owner.end() - 1),
                 HintKind::Digits,
-            )];
+            )]);
             assert_eq!(
                 normalizer.normalize(&source, &opts),
                 Err(NormalizeError::InvalidHint)

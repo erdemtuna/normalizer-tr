@@ -50,10 +50,7 @@ pub(super) fn cases() -> Vec<ScalingCase> {
                 cases.push(ScalingCase {
                     id,
                     text: text.clone(),
-                    options: NormalizeOptions {
-                        ambiguity_policy,
-                        ..Default::default()
-                    },
+                    options: NormalizeOptions::default().with_ambiguity_policy(ambiguity_policy),
                 });
             }
         }
@@ -108,7 +105,7 @@ pub(super) fn check(case: &ScalingCase, outcome: &Result<NormalizeResult, Normal
         ),
         id => panic!("unknown Unicode fallback workload: {id}"),
     };
-    assert!(case.options.hints.is_empty());
+    assert!(case.options.hints().is_empty());
     assert!(sizes.contains(&case.text.len()), "{}", case.id);
     assert!(case.text.len() <= MAX_INPUT_BYTES);
     let count = case.text.len() / pattern.len();
@@ -117,7 +114,7 @@ pub(super) fn check(case: &ScalingCase, outcome: &Result<NormalizeResult, Normal
     assert_eq!(&case.text[..run_bytes], source_run, "{}", case.id);
     let padding = &case.text[run_bytes..];
     assert_eq!(padding, " ".repeat(case.text.len() - run_bytes));
-    if case.options.ambiguity_policy == AmbiguityPolicy::Fallback && result_limit {
+    if case.options.ambiguity_policy() == AmbiguityPolicy::Fallback && result_limit {
         assert_eq!(
             *outcome,
             Err(NormalizeError::LimitExceeded(LimitKind::Result)),
@@ -130,7 +127,7 @@ pub(super) fn check(case: &ScalingCase, outcome: &Result<NormalizeResult, Normal
     assert!(result.complete());
     assert!(result.issues().is_empty());
     assert_eq!(result.locale(), "tr-TR");
-    if case.options.ambiguity_policy == AmbiguityPolicy::Fallback {
+    if case.options.ambiguity_policy() == AmbiguityPolicy::Fallback {
         let expected = format!("{}{padding}", vec![speech; count].join(" "));
         assert_eq!(result.normalized_text(), expected, "{}", case.id);
         assert!(result.fallback_used());

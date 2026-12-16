@@ -15,10 +15,7 @@ const POLICIES: [AmbiguityPolicy; 3] = [
 ];
 
 fn options(policy: AmbiguityPolicy) -> NormalizeOptions {
-    NormalizeOptions {
-        ambiguity_policy: policy,
-        ..Default::default()
-    }
+    NormalizeOptions::default().with_ambiguity_policy(policy)
 }
 
 fn partition(source: &str, result: &NormalizeResult) {
@@ -248,13 +245,12 @@ fn existing_owners_and_hints_remain_authoritative() {
     }
 
     for policy in POLICIES {
-        let mut opts = options(policy);
-        opts.hints
-            .push(Hint::new(SourceRange::new(0, 1), HintKind::Roman));
+        let mut opts =
+            options(policy).with_hints([Hint::new(SourceRange::new(0, 1), HintKind::Roman)]);
         let r = n.normalize("V yaka", &opts).unwrap();
         assert_eq!(r.normalized_text(), "beş yaka");
         assert_eq!(r.segments()[0].kind(), SegmentKind::Roman);
-        opts.hints = vec![Hint::new(SourceRange::new(3, 4), HintKind::Roman)];
+        opts = opts.with_hints(vec![Hint::new(SourceRange::new(3, 4), HintKind::Roman)]);
         let quoted = n.normalize("“V”", &opts).unwrap();
         assert_eq!(quoted.normalized_text(), "“beş”");
         assert_eq!(quoted.segments()[1].kind(), SegmentKind::Roman);
@@ -265,7 +261,7 @@ fn existing_owners_and_hints_remain_authoritative() {
             ("1 x S", SourceRange::new(4, 5)),
             ("I\u{307}", SourceRange::new(0, 1)),
         ] {
-            opts.hints = vec![Hint::new(range, HintKind::Cardinal)];
+            opts = opts.with_hints(vec![Hint::new(range, HintKind::Cardinal)]);
             assert_eq!(n.normalize(source, &opts), Err(NormalizeError::InvalidHint));
         }
         let r = n.normalize("V 5", &options(policy)).unwrap();
@@ -491,8 +487,8 @@ fn certified_wrappers_bound_other_readers_without_repairing_their_contents() {
             assert!(r.segments().iter().all(|s| s.rule_id() != "letter.name"));
             partition(source, &r);
         }
-        let mut hinted = options(policy);
-        hinted.hints = vec![Hint::new(SourceRange::new(4, 5), HintKind::Roman)];
+        let mut hinted =
+            options(policy).with_hints(vec![Hint::new(SourceRange::new(4, 5), HintKind::Roman)]);
         let r = n.normalize("‘'V'’", &hinted).unwrap();
         assert_eq!(r.normalized_text(), "‘'beş'’");
         assert_eq!(r.segments()[1].kind(), SegmentKind::Roman);
@@ -501,7 +497,7 @@ fn certified_wrappers_bound_other_readers_without_repairing_their_contents() {
             ("' S123'", SourceRange::new(3, 6)),
             ("' 01 V'", SourceRange::new(5, 6)),
         ] {
-            hinted.hints = vec![Hint::new(range, HintKind::Cardinal)];
+            hinted = hinted.with_hints(vec![Hint::new(range, HintKind::Cardinal)]);
             assert_eq!(
                 n.normalize(source, &hinted),
                 Err(NormalizeError::InvalidHint)

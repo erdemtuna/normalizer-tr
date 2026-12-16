@@ -18,20 +18,14 @@ fn declined_short_phone_prefixes_keep_individual_diagnostics_and_limits() {
         assert_eq!(
             n.normalize(
                 &input,
-                &NormalizeOptions {
-                    ambiguity_policy: AmbiguityPolicy::Reject,
-                    ..Default::default()
-                }
+                &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Reject)
             ),
             Err(NormalizeError::Unresolved(result.issues().to_vec()))
         );
         let fallback = n
             .normalize(
                 &input,
-                &NormalizeOptions {
-                    ambiguity_policy: AmbiguityPolicy::Fallback,
-                    ..Default::default()
-                },
+                &NormalizeOptions::default().with_ambiguity_policy(AmbiguityPolicy::Fallback),
             )
             .unwrap();
         assert_eq!(fallback.fallbacks().len(), count);
@@ -45,10 +39,7 @@ fn declined_short_phone_prefixes_keep_individual_diagnostics_and_limits() {
         assert_eq!(
             n.normalize(
                 &input,
-                &NormalizeOptions {
-                    ambiguity_policy,
-                    ..Default::default()
-                }
+                &NormalizeOptions::default().with_ambiguity_policy(ambiguity_policy)
             ),
             Err(NormalizeError::LimitExceeded(LimitKind::Candidates))
         );
@@ -71,10 +62,7 @@ fn excess_electronic_parentheses_are_prose_without_repeated_prefix_counts() {
             let result = n
                 .normalize(
                     &input,
-                    &NormalizeOptions {
-                        ambiguity_policy,
-                        ..Default::default()
-                    },
+                    &NormalizeOptions::default().with_ambiguity_policy(ambiguity_policy),
                 )
                 .unwrap();
             assert_eq!(result.normalized_text(), format!("{speech}{tail}"));

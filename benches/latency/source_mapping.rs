@@ -32,10 +32,9 @@ fn with_policies(cases: &mut Vec<ScalingCase>, id: &'static str, text: String, h
         cases.push(ScalingCase {
             id,
             text: text.clone(),
-            options: NormalizeOptions {
-                ambiguity_policy: policy,
-                hints: hints.clone(),
-            },
+            options: NormalizeOptions::default()
+                .with_ambiguity_policy(policy)
+                .with_hints(hints.clone()),
         });
     }
 }
@@ -183,7 +182,7 @@ pub(super) fn check(case: &ScalingCase, outcome: &Result<NormalizeResult, Normal
             assert_eq!(*outcome, Err(NormalizeError::InvalidHint));
         }
         "policy-unresolved" => {
-            if case.options.ambiguity_policy == AmbiguityPolicy::Reject {
+            if case.options.ambiguity_policy() == AmbiguityPolicy::Reject {
                 let Err(NormalizeError::Unresolved(issues)) = outcome else {
                     panic!("expected unresolved diagnostics, got {outcome:?}");
                 };
@@ -192,7 +191,7 @@ pub(super) fn check(case: &ScalingCase, outcome: &Result<NormalizeResult, Normal
             }
             let result = outcome.as_ref().unwrap();
             check_partition(&case.text, result);
-            let fallback = case.options.ambiguity_policy == AmbiguityPolicy::Fallback;
+            let fallback = case.options.ambiguity_policy() == AmbiguityPolicy::Fallback;
             assert_eq!(result.complete(), fallback);
             assert_eq!(result.fallback_used(), fallback);
             assert_eq!(result.segments().len(), 2);

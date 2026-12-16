@@ -233,13 +233,12 @@ fn repeated_post_closer_tails_cannot_quote_away_a_later_phone_failure() {
                 assert_eq!(
                     normalizer.normalize(
                         &source,
-                        &NormalizeOptions {
-                            ambiguity_policy: policy,
-                            hints: vec![Hint::new(
+                        &NormalizeOptions::default()
+                            .with_ambiguity_policy(policy)
+                            .with_hints(vec![Hint::new(
                                 SourceRange::new(second_start, second_range.end() - 1),
                                 HintKind::Telephone
-                            )],
-                        }
+                            )])
                     ),
                     Err(NormalizeError::InvalidHint)
                 );

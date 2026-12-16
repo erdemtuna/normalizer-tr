@@ -17,7 +17,7 @@ fn all_48_cases_have_distinct_keys_and_independently_checked_outcomes() {
         assert!(keys.insert((
             case.id,
             case.text.len(),
-            format!("{:?}", case.options.ambiguity_policy),
+            format!("{:?}", case.options.ambiguity_policy()),
         )));
         unicode_fallback_scaling::check(case, &normalizer.normalize(&case.text, &case.options));
     }
