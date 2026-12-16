@@ -4,7 +4,12 @@ import tomllib
 import unittest
 
 from scripts.common import ROOT, version
-from scripts.release.inspection import check_members, check_metadata, wheel_platform
+from scripts.release.inspection import (
+    TOOLCHAIN_FILES,
+    check_members,
+    check_metadata,
+    wheel_platform,
+)
 
 VERSION = version()
 
@@ -116,6 +121,7 @@ class InspectionTests(unittest.TestCase):
             "integrations/example.py",
             "decoder.pt",
             ".git/config",
+            *(f"normalizer_tr-{VERSION}/{name}" for name in TOOLCHAIN_FILES),
         ):
             with self.subTest(name=name), self.assertRaises(RuntimeError):
                 check_members([name])

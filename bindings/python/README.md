@@ -20,8 +20,10 @@ normalization subprocess.
 
 ## Build from source
 
-Source builds require Rust. On Windows, also install the MSVC C++ build tools.
-From a repository checkout on Windows, in PowerShell:
+Building the published sdist, when no compatible wheel exists, requires Rust
+1.94 or newer. A repository checkout uses the toolchain pinned in
+`rust-toolchain.toml` (1.99.0). On Windows, also install the MSVC C++ build
+tools. From a repository checkout on Windows, in PowerShell:
 
 ```powershell
 py -3.13 -m venv .venv

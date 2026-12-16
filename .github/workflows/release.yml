@@ -167,6 +167,8 @@ jobs:
         with:
           toolchain: "1.99.0"
           components: rustfmt, clippy
+      - name: Install the declared minimum Rust
+        run: rustup toolchain install 1.94.0 --profile minimal
       - name: Build and consume sdist
         run: |
           uv sync --locked --no-default-groups --group build --group test --group release
@@ -176,6 +178,12 @@ jobs:
           python -m twine check --strict dist/*
           uv pip install --no-deps dist/*.tar.gz
           python -m pytest bindings/python/tests -q
+      - name: Build a wheel from the sdist with the declared minimum Rust
+        env:
+          RUSTUP_TOOLCHAIN: "1.94.0"
+        run: |
+          rustc --version | grep -F "rustc 1.94.0 "
+          uv build --wheel --out-dir "$RUNNER_TEMP/msrv-wheel" dist/*.tar.gz
       - name: Package and dry-run core publication
         run: |
           cargo package -p normalizer-tr --locked

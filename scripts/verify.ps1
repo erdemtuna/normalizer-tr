@@ -9,7 +9,7 @@ $PSNativeCommandUseErrorActionPreference = $false
 $root = Split-Path $PSScriptRoot -Parent
 $oldLocation = Get-Location
 $saved = @{}
-foreach ($name in @('RUSTUP_HOME', 'PYO3_PYTHON', 'PYTHONIOENCODING', 'RUSTDOCFLAGS', 'PATH')) {
+foreach ($name in @('RUSTUP_HOME', 'RUSTUP_TOOLCHAIN', 'PYO3_PYTHON', 'PYTHONIOENCODING', 'RUSTDOCFLAGS', 'PATH')) {
     $saved[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
 }
 $stages = [System.Collections.Generic.List[object]]::new()
@@ -97,7 +97,12 @@ try {
     Invoke-Step 'build-sdist' $PythonPath @('-m','maturin','sdist','--manifest-path','bindings\python\Cargo.toml','--out',(Join-Path $OutputDirectory 'packages'))
     $sdist = (Get-ChildItem (Join-Path $OutputDirectory 'packages') -Filter '*.tar.gz').FullName
     Invoke-Step 'inspect-sdist' $PythonPath @('-c','import sys; from pathlib import Path; from scripts.release.inspection import inspect_python; print(inspect_python(Path(sys.argv[1])))',$sdist)
+    # The sdist omits rust-toolchain.toml and unpacks under the output directory,
+    # so pin its build to the repository toolchain instead of the rustup default.
+    $env:RUSTUP_TOOLCHAIN = & $PythonPath -c "import tomllib; print(tomllib.load(open('rust-toolchain.toml', 'rb'))['toolchain']['channel'])"
+    if ($LASTEXITCODE -ne 0 -or -not $env:RUSTUP_TOOLCHAIN) {throw 'Could not read the rust-toolchain.toml channel.'}
     Invoke-Step 'build-sdist-consumer' 'uv' @('build','--wheel','--offline','--no-build-isolation','--python',$PythonPath,'--out-dir',(Join-Path $OutputDirectory 'sdist-wheels'),$sdist)
+    $env:RUSTUP_TOOLCHAIN = $saved['RUSTUP_TOOLCHAIN']
     Invoke-Step 'fresh-python-env' $PythonPath @('-m','venv',(Join-Path $OutputDirectory 'py'))
     $consumerPython = Join-Path $OutputDirectory 'py\Scripts\python.exe'
     $wheel = (Get-ChildItem (Join-Path $OutputDirectory 'packages') -Filter '*.whl').FullName

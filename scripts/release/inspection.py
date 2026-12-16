@@ -15,6 +15,7 @@ PLATFORMS = ("windows", "linux", "macos-x64", "macos-arm64")
 
 # The sdist bundles both the core crate and the binding crate.
 SDIST_CARGO_MANIFESTS = 2
+TOOLCHAIN_FILES = frozenset({"rust-toolchain", "rust-toolchain.toml"})
 
 
 class PythonArtifact(TypedDict):
@@ -56,6 +57,8 @@ def check_members(names: Iterable[str]) -> None:
             or path.suffix.lower() in {".pt", ".wav", ".exe", ".pem", ".key"}
             or path.name.startswith(".env")
             or path.name in {".pypirc", "credentials.toml"}
+            # Source builds use the consumer's Rust, not the release pin.
+            or path.name in TOOLCHAIN_FILES
         ):
             raise RuntimeError(f"excluded or unsafe release entry: {name}")
 
