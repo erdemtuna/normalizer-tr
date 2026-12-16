@@ -1,21 +1,24 @@
 """Select the cargo-semver-checks release type from the base and head versions."""
 
-import re
 from pathlib import Path
 
-from scripts.common import version
+from scripts.common import (
+    FIRST_STABLE_MAJOR,
+    StableVersion,
+    parse_stable_version,
+    release_level,
+    version,
+)
 
 PATCH = "patch"
 MAJOR = "major"
-_VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 
 
-def _version(text: str) -> tuple[int, int, int]:
-    match = _VERSION.fullmatch(text)
-    if match is None:
+def _stable(text: str) -> StableVersion:
+    parsed = parse_stable_version(text)
+    if parsed is None:
         raise RuntimeError(f"unsupported core version {text!r}; expected X.Y.Z")
-    major, minor, patch = (int(part) for part in match.groups())
-    return major, minor, patch
+    return parsed
 
 
 def release_type(base: str, head: str) -> str:
@@ -24,12 +27,11 @@ def release_type(base: str, head: str) -> str:
     Before 1.0 a minor bump is the documented breaking release. Any other version
     pair, including equal versions and post-1.0 versions, keeps patch strictness.
     """
-    base_version, head_version = _version(base), _version(head)
-    if head_version < base_version:
-        raise RuntimeError(f"core version decreased from {base} to {head}")
-    base_major, base_minor, _ = base_version
-    head_major, head_minor, _ = head_version
-    if base_major == head_major == 0 and head_minor > base_minor:
+    base_version, head_version = _stable(base), _stable(head)
+    if head_version == base_version:
+        return PATCH
+    level = release_level(base_version, head_version)
+    if head_version[0] < FIRST_STABLE_MAJOR and level == "minor":
         return MAJOR
     return PATCH
 

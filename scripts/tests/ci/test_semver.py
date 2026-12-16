@@ -25,6 +25,7 @@ class SemverReleaseTypeTests(unittest.TestCase):
             ("0.10.1", "0.10.0"),
             ("0.10.0", "0.11.0-rc.1"),
             ("0.10", "0.11.0"),
+            ("0.010.0", "0.11.0"),
         ):
             with self.subTest(base=base, head=head), self.assertRaises(RuntimeError):
                 release_type(base, head)

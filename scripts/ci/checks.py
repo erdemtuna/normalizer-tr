@@ -66,7 +66,7 @@ def main() -> None:
     elif args.action == "semver-release-type":
         if not args.base_checkout:
             parser.error("semver-release-type requires --base-checkout")
-        print(checkout_release_type(args.base_checkout, Path.cwd()))
+        print(checkout_release_type(args.base_checkout, ROOT))
 
 
 if __name__ == "__main__":

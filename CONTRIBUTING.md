@@ -149,6 +149,15 @@ breaking release (`scripts/ci/semver.py`). Every other PR, including later ones
 in the same release cycle, must stay patch-compatible. After 1.0 the check stays
 patch-level until a post-1.0 policy is decided.
 
+Public result and error enums are `#[non_exhaustive]`, so bindings match them
+with a wildcard and the compiler no longer lists what a new variant must update.
+When adding a variant, update the core label (`labels!` or
+`NormalizeError::code()` and `every_error()`), the WASM `Failure` code and
+`bindings/wasm/js/index.d.mts`, the admitted outcomes in
+`scripts/performance/outcomes.py`, and the code lists in the binding READMEs
+and `docs/normalization.md`. Add a fixture or test that produces the variant
+through each binding; otherwise WASM reports a new error as `Internal`.
+
 Add positive, negative and mixed-sentence tests. Assert completeness, issue
 scope and byte ranges as well as text. Preserve matched-invalid compounds
 instead of rewriting their fragments. Reuse exact-number/morphology helpers;
