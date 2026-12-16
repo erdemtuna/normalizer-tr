@@ -31,6 +31,8 @@ UNVERSIONED_RESULT_FIELDS = ("normalizer_id",)
 """Result provenance that changes every release; never compared."""
 UNVERSIONED_ISSUE_FIELDS = ("explanation",)
 """Human-readable issue text: reported, but not a versioned change."""
+FAILURE_ERRORS = frozenset({"Internal", "Panic"})
+"""Base errors whose replacement by a result is the documented patch exception."""
 
 ProbeKey: TypeAlias = tuple[str, str]
 
@@ -65,26 +67,38 @@ def versioned_outcome(outcome: JsonObject) -> JsonObject:
     return value
 
 
+def is_failure_fix(change: ContractChange) -> bool:
+    """A panic or internal error at the base that now returns a result."""
+    return (
+        change["before"].get("error") in FAILURE_ERRORS and "result" in change["after"]
+    )
+
+
 def behavior_changes(changes: Iterable[ContractChange]) -> list[ContractChange]:
     return [
         change
         for change in changes
-        if versioned_outcome(change["before"]) != versioned_outcome(change["after"])
+        if not is_failure_fix(change)
+        and versioned_outcome(change["before"]) != versioned_outcome(change["after"])
     ]
 
 
 def require_recorded_behavior_changes(
     base_changelog: str, head_changelog: str, changes: Sequence[ContractChange]
 ) -> None:
-    """Versioned outcome changes need a new Unreleased `Behavior changes` entry."""
+    """Versioned outcome changes need an edit to Unreleased `Behavior changes`.
+
+    Any edit counts, including removing an unreleased entry whose change a pull
+    request reverts; reviewers judge whether the text describes the change.
+    """
     changed = behavior_changes(changes)
     if not changed:
         return
     base = entry(base_changelog, UNRELEASED)
     head = entry(head_changelog, UNRELEASED)
-    recorded = None if head is None else head.section(BEHAVIOR_CHANGES)
-    previous = None if base is None else base.section(BEHAVIOR_CHANGES)
-    if recorded and recorded != previous:
+    recorded = (None if head is None else head.section(BEHAVIOR_CHANGES)) or None
+    previous = (None if base is None else base.section(BEHAVIOR_CHANGES)) or None
+    if recorded != previous:
         return
     policies: dict[str, list[str]] = {}
     for change in changed:
@@ -273,7 +287,10 @@ def run_comparison(base: Path, head: Path, output: Path) -> list[ContractChange]
                     for key in sorted(old["result"].keys() | new["result"].keys())
                     if old["result"].get(key) != new["result"].get(key)
                 ]
-            marker = "yes" if (row["id"], row["policy"]) in versioned else "no"
+            if is_failure_fix(row):
+                marker = "failure fix"
+            else:
+                marker = "yes" if (row["id"], row["policy"]) in versioned else "no"
             summary += (
                 f"| {row['id']} | {row['policy']} | {marker} | {', '.join(fields)} |\n"
             )

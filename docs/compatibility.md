@@ -59,10 +59,16 @@ reserved headings and come first, in that order. Behavior entries name the
 affected inputs, with the old and new outcome for each policy that differs.
 Higher minimum runtime versions are listed in the entry as well.
 
-CI fails a pull request whose shared fixture outcomes change without a new
-`Behavior changes` entry. Release preflight rejects a patch release that lists
+CI fails a pull request whose shared fixture outcomes change without an edit to
+the Unreleased `Behavior changes` section; removing an unreleased entry counts
+when the pull request reverts that change. Release preflight rejects a patch
+release that lists
 either reserved section and, from 1.0, a non-major release with breaking
 changes. The checks cover the shared fixtures only, so review still decides.
+
+A fix for the patch exception goes under another heading, such as `### Fixes`.
+The CI check does not require a behavior entry when an outcome that panicked or
+returned an internal error at the base becomes a result.
 
 ## Upgrading and caching
 
@@ -79,5 +85,6 @@ changes. The checks cover the shared fixtures only, so review still decides.
 ## History
 
 Releases before 0.11.0 predate this policy. Readings and diagnostics changed in
-most minor releases and in the 0.8.2 patch release; 0.8.1 and 0.10.0 left them
-unchanged. The [changelog](../CHANGELOG.md) describes each change.
+most minor releases and in the 0.8.2 patch release; the 0.8.1 and 0.10.0 notes
+state that no intentional reading change was made. The [changelog](../CHANGELOG.md)
+describes each change.

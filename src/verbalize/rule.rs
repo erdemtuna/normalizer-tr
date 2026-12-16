@@ -40,33 +40,52 @@ const fn is_documented(id: &str) -> bool {
     !at_word_start
 }
 
-pub(crate) const NUMBER: RuleId = RuleId::new("number");
-pub(crate) const QUANTITY: RuleId = RuleId::new("quantity");
-pub(crate) const PERCENT: RuleId = RuleId::new("percent");
-pub(crate) const DIGITS_HINT: RuleId = RuleId::new("digits.hint");
-pub(crate) const DIGITS_IDENTIFIER: RuleId = RuleId::new("digits.identifier");
-pub(crate) const DATE: RuleId = RuleId::new("date.gregorian");
-pub(crate) const TIME: RuleId = RuleId::new("time.digital");
-pub(crate) const ABBREVIATION: RuleId = RuleId::new("abbreviation");
-pub(crate) const PRONUNCIATION: RuleId = RuleId::new("pronunciation.name");
-pub(crate) const RANGE: RuleId = RuleId::new("range.context");
-pub(crate) const CLOCK_RANGE: RuleId = RuleId::new("range.clock");
-pub(crate) const TELEPHONE: RuleId = RuleId::new("telephone.tr");
-pub(crate) const IBAN: RuleId = RuleId::new("iban.tr.mod97");
-pub(crate) const ROMAN: RuleId = RuleId::new("roman.canonical");
-pub(crate) const ELECTRONIC: RuleId = RuleId::new("electronic.ascii");
-pub(crate) const SYMBOL: RuleId = RuleId::new("symbol.prose");
-pub(crate) const LETTER: RuleId = RuleId::new("letter.name");
-pub(crate) const DIVISION: RuleId = RuleId::new("expression.division");
-pub(crate) const MULTIPLICATION: RuleId = RuleId::new("expression.multiplication");
-pub(crate) const ADDRESS: RuleId = RuleId::new("address.field");
-pub(crate) const VERBATIM: RuleId = RuleId::new("source.verbatim");
-pub(crate) const UNRESOLVED: RuleId = RuleId::new("source.unresolved");
-pub(crate) const FALLBACK: RuleId = RuleId::new("source.fallback");
+/// Declares each identifier once; tests also see the whole catalog.
+macro_rules! catalog {
+    ($($name:ident = $id:literal,)+) => {
+        $(pub(crate) const $name: RuleId = RuleId::new($id);)+
+
+        #[cfg(test)]
+        const ALL: &[RuleId] = &[$($name),+];
+    };
+}
+
+catalog! {
+    NUMBER = "number",
+    QUANTITY = "quantity",
+    PERCENT = "percent",
+    DIGITS_HINT = "digits.hint",
+    DIGITS_IDENTIFIER = "digits.identifier",
+    DATE = "date.gregorian",
+    TIME = "time.digital",
+    ABBREVIATION = "abbreviation",
+    PRONUNCIATION = "pronunciation.name",
+    RANGE = "range.context",
+    CLOCK_RANGE = "range.clock",
+    TELEPHONE = "telephone.tr",
+    IBAN = "iban.tr.mod97",
+    ROMAN = "roman.canonical",
+    ELECTRONIC = "electronic.ascii",
+    SYMBOL = "symbol.prose",
+    LETTER = "letter.name",
+    DIVISION = "expression.division",
+    MULTIPLICATION = "expression.multiplication",
+    ADDRESS = "address.field",
+    VERBATIM = "source.verbatim",
+    UNRESOLVED = "source.unresolved",
+    FALLBACK = "source.fallback",
+}
 
 #[cfg(test)]
 mod tests {
-    use super::is_documented;
+    use super::{ALL, is_documented};
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn catalog_identifiers_are_distinct() {
+        let distinct: BTreeSet<_> = ALL.iter().map(|id| id.as_str()).collect();
+        assert_eq!(distinct.len(), ALL.len(), "two rules share an identifier");
+    }
 
     #[test]
     fn format_accepts_dotted_lowercase_words_only() {

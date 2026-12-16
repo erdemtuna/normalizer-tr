@@ -131,6 +131,9 @@ class RecordedBehaviorTests(unittest.TestCase):
             require_recorded_behavior_changes(changelog(None), head, self.text_change())
 
     def test_new_or_extended_behavior_entry_satisfies_the_check(self) -> None:
+        reverted = changelog("- Unreleased change.")
+        require_recorded_behavior_changes(reverted, changelog(None), self.text_change())
+        require_recorded_behavior_changes(reverted, changelog(""), self.text_change())
         for base in (changelog(None), changelog("- Earlier.")):
             with self.subTest(base=base):
                 require_recorded_behavior_changes(
@@ -138,6 +141,29 @@ class RecordedBehaviorTests(unittest.TestCase):
                     changelog("- Earlier.\n- `5 kg` now reads..."),
                     self.text_change(),
                 )
+
+    def test_fixed_internal_errors_and_panics_are_the_patch_exception(self) -> None:
+        for error in ("Internal", "Panic"):
+            before = rows()
+            before[0]["outcome"] = {"error": error}
+            with self.subTest(error=error):
+                changes = compare(before, rows())
+                self.assertEqual(len(changes), 1)
+                require_recorded_behavior_changes(
+                    changelog(None), changelog(None), changes
+                )
+        regressed = rows()
+        regressed[0]["outcome"] = {"error": "Internal"}
+        with self.assertRaisesRegex(RuntimeError, "quantity: preserve"):
+            require_recorded_behavior_changes(
+                changelog(None), changelog(None), compare(rows(), regressed)
+            )
+        unresolved = rows()
+        unresolved[1]["outcome"] = {"error": "Unresolved", "issues": []}
+        with self.assertRaisesRegex(RuntimeError, "quantity: reject"):
+            require_recorded_behavior_changes(
+                changelog(None), changelog(None), compare(unresolved, rows())
+            )
 
     def test_explanation_text_is_not_a_versioned_change(self) -> None:
         before, after = rows(), rows()

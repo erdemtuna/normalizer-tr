@@ -47,6 +47,7 @@ export interface Segment {
 export interface Issue {
   range: SourceRange;
   category: string;
+  /** Human-readable text, not a stable contract; may change in any release. Use category instead. */
   explanation: string;
 }
 
