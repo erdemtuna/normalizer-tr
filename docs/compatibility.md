@@ -39,6 +39,12 @@ variant, and with it a label, error code or limit kind in every binding. Match
 with a default branch. Removing or renaming a variant or label is a breaking
 change.
 
+The typed label aliases follow the same rule. Python's `Literal` aliases and the
+TypeScript `ErrorCode` and `LimitKind` unions list the labels of the installed
+version and widen in a minor release, so an `assert_never` or `never`
+exhaustiveness check can stop type-checking after an upgrade. The TypeScript
+result-label aliases also accept any string, so later labels type-check.
+
 ### Rule identifiers
 
 A `rule_id` is dot-separated lowercase ASCII alphanumeric words. The first word

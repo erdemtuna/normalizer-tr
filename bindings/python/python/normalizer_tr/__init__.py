@@ -2,8 +2,17 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal, get_args
+from typing import Literal, cast, get_args
 
+from ._labels import (
+    ErrorCode,
+    FallbackClass,
+    FallbackReason,
+    FallbackStrategy,
+    IssueCategory,
+    LimitKind,
+    SegmentKind,
+)
 from ._native import (
     BUILD_VERSION,
     NORMALIZER_ID,
@@ -16,14 +25,21 @@ __all__ = [
     "BUILD_VERSION",
     "NORMALIZER_ID",
     "CancellationToken",
+    "ErrorCode",
+    "FallbackClass",
     "FallbackDiagnostic",
+    "FallbackReason",
+    "FallbackStrategy",
     "Hint",
     "HintKind",
     "Issue",
+    "IssueCategory",
+    "LimitKind",
     "NormalizationError",
     "NormalizeResult",
     "Normalizer",
     "Segment",
+    "SegmentKind",
 ]
 
 HintKind = Literal[
@@ -67,7 +83,7 @@ class Hint:
 class Issue:
     start_byte: int
     end_byte: int
-    category: str
+    category: IssueCategory
     explanation: str
     """Human-readable text, not a stable contract; match on ``category``."""
 
@@ -76,7 +92,7 @@ class Issue:
 class Segment:
     start_byte: int
     end_byte: int
-    kind: str
+    kind: SegmentKind
     text: str
     rule_id: str
 
@@ -87,10 +103,10 @@ class FallbackDiagnostic:
 
     start_byte: int
     end_byte: int
-    attempted_class: str
-    reason: str
-    original_category: str | None
-    strategy: str
+    attempted_class: FallbackClass
+    reason: FallbackReason
+    original_category: IssueCategory | None
+    strategy: FallbackStrategy
 
 
 @dataclass(frozen=True, slots=True)
@@ -124,16 +140,16 @@ class NormalizationError(Exception):
         self._limit_kind = limit_kind
 
     @property
-    def code(self) -> str:
-        return self._code
+    def code(self) -> ErrorCode:
+        return cast("ErrorCode", self._code)
 
     @property
     def issues(self) -> tuple[Issue, ...]:
         return self._issues
 
     @property
-    def limit_kind(self) -> str | None:
-        return self._limit_kind
+    def limit_kind(self) -> LimitKind | None:
+        return cast("LimitKind | None", self._limit_kind)
 
 
 def _error(exc: NativeNormalizationError) -> NormalizationError:

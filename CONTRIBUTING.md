@@ -155,12 +155,15 @@ default and limit changes the Rust check cannot see.
 Public result and error enums are `#[non_exhaustive]`, so bindings match them
 with a wildcard and the compiler no longer lists what a new variant must update.
 When adding a variant, update the core label (`labels!` or
-`NormalizeError::code()` and `every_error()`), the WASM `Failure` code and
-`bindings/wasm/js/index.d.mts`, the admitted outcomes in
+`NormalizeError::code()` and `every_error()`), the label manifest
+`tests/fixtures/labels.json`, the Python aliases in
+`bindings/python/python/normalizer_tr/_labels.py`, the WASM `Failure` code,
+`bindings/wasm/js/index.d.mts`, the label sets in
 `scripts/performance/outcomes.py`, and the code lists in the binding READMEs
-and `docs/normalization.md`. Add a fixture or test that produces the variant
-through each binding that can report it; otherwise WASM reports a new error as
-`Internal`. A new `HintKind` also needs the Python hint parser
+and `docs/normalization.md`. Tests tie the manifest to the core and every
+listed copy to the manifest, except the README and docs lists and which error
+codes measurements admit. Add a fixture or test that produces the variant
+through each binding that can report it. A new `HintKind` also needs the Python hint parser
 (`bindings/python/src/lib.rs`), the facade's `HintKind` literal and the
 longest-label assumption in the WASM options-size bound.
 

@@ -1,6 +1,14 @@
 from collections.abc import Sequence
 from typing import final
 
+from ._labels import (
+    FallbackClass,
+    FallbackReason,
+    FallbackStrategy,
+    IssueCategory,
+    SegmentKind,
+)
+
 __all__ = [
     "BUILD_VERSION",
     "NORMALIZER_ID",
@@ -37,7 +45,16 @@ class NativeNormalizer:
         str,
         str,
         bool,
-        list[tuple[int, int, str, str, str]],
-        list[tuple[int, int, str, str]],
-        list[tuple[int, int, str, str, str | None, str]],
+        list[tuple[int, int, SegmentKind, str, str]],
+        list[tuple[int, int, IssueCategory, str]],
+        list[
+            tuple[
+                int,
+                int,
+                FallbackClass,
+                FallbackReason,
+                IssueCategory | None,
+                FallbackStrategy,
+            ]
+        ],
     ]: ...

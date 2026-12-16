@@ -38,7 +38,7 @@ def test_single_identity_current_coverage_and_frozen_records() -> None:
         assert result.normalizer_id == n.normalizer_id
         assert result.segments[0].kind == kind
         with pytest.raises(dataclasses.FrozenInstanceError):
-            result.segments[0].kind = "changed"  # type: ignore[misc]  # asserts the runtime freeze
+            result.segments[0].kind = "verbatim"  # type: ignore[misc]  # asserts the runtime freeze
 
 
 @pytest.mark.parametrize(

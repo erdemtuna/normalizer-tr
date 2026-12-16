@@ -126,6 +126,18 @@ deadline expiry is a separate error, Rust enums gain `#[non_exhaustive]` and
 
 - Include the existing `HintKind` literal alias in `normalizer_tr.__all__`;
   it was already importable by name.
+- Export `Literal` aliases `SegmentKind`, `IssueCategory`, `FallbackClass`,
+  `FallbackReason`, `FallbackStrategy`, `ErrorCode` and `LimitKind`, and use them
+  for record fields, `NormalizationError.code` and `limit_kind`, so type checkers
+  can flag misspelled labels. Each lists the installed version's labels; later
+  minor releases can add labels. Runtime values, runtime validation and record
+  shapes are unchanged. Type checkers now require these aliases, or a `cast`,
+  when constructing `Segment`, `Issue` or `FallbackDiagnostic` from a plain
+  `str`; `NormalizationError` still accepts `str`.
+- The npm declarations export the same aliases with Rust/Serde names. Result label
+  aliases also accept any string, so later labels type-check; `ErrorCode` and
+  `LimitKind` are closed per release. A parity test checks the Python and
+  TypeScript aliases and the measurement tooling against the core labels.
 - Convert result text directly from borrowed Rust strings to Python strings,
   removing redundant text copies and the intermediate Rust segment-record vector.
   Python result fields and native record shapes are unchanged.
