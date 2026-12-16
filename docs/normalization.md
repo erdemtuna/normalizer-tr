@@ -1,7 +1,9 @@
 # Normalization reference
 
 This document describes the single built-in normalizer, not selectable reading
-profiles. `NORMALIZER_ID` / `normalizer_id` is diagnostic package metadata.
+profiles. `NORMALIZER_ID` / `normalizer_id` is diagnostic package metadata that
+changes with every release; see [compatibility](compatibility.md#upgrading-and-caching)
+for cache keys and release levels.
 `complete` means all recognized normalization work was resolved; it is not a
 claim about native-language or speech quality.
 
@@ -649,6 +651,7 @@ deadlines, resource limits and internal failures remain real errors in every pol
 Error messages are human-readable, not a stable contract, and may change in any
 release. Match on Rust error variants and `LimitKind`, Python `code` and
 `limit_kind`, or JavaScript `code` and `limit` instead of parsing the message.
+Issue explanations follow the same rule; match on the issue category.
 
 | Limit | Bound |
 |---|---|

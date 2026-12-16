@@ -152,14 +152,16 @@ UTF-8 byte offsets, not character positions.
 | [Python API](https://github.com/erdemtuna/normalizer-tr/blob/main/bindings/python/README.md) | Hints, errors, cancellation and building |
 | [Normalization reference](https://github.com/erdemtuna/normalizer-tr/blob/main/docs/normalization.md) | Supported formats and boundaries |
 | [Fallback](https://github.com/erdemtuna/normalizer-tr/blob/main/docs/fallback.md) | Reading strategies and diagnostics |
+| [Compatibility](https://github.com/erdemtuna/normalizer-tr/blob/main/docs/compatibility.md) | Release levels, readings and cache keys |
 | [Contributing](https://github.com/erdemtuna/normalizer-tr/blob/main/CONTRIBUTING.md) | Repository setup, architecture and verification |
 | [Performance](https://github.com/erdemtuna/normalizer-tr/blob/main/PERFORMANCE.md) | Running and interpreting development measurements |
 
 This is a pre 1.0 library with bounded coverage, not a universal pronunciation
 engine. Repository guides follow `main`; the Rust API link documents the latest
-published crate. Before upgrading, read the
-[changelog](https://github.com/erdemtuna/normalizer-tr/blob/main/CHANGELOG.md)
-for changed readings, diagnostics and exhaustive Rust enum matches.
+published crate. Patch releases keep readings and diagnostics unchanged. Minor
+releases list changed inputs under *Behavior changes* and, before 1.0, API breaks
+under *Breaking changes* in the
+[changelog](https://github.com/erdemtuna/normalizer-tr/blob/main/CHANGELOG.md).
 
 ## License
 

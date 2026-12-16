@@ -140,6 +140,9 @@ impl Issue {
         self.category
     }
     /// Static explanation; contains no copied input values.
+    ///
+    /// The text is human-readable, not a stable contract, and may change in any
+    /// release. Match on [`Issue::category`] instead.
     pub const fn explanation(&self) -> &'static str {
         self.explanation
     }

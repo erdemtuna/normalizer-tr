@@ -1,5 +1,9 @@
 //! Development-only public result probe, compiled against each compared core.
-use std::{error::Error, io::Read};
+use std::{
+    error::Error,
+    io::Read,
+    panic::{self, AssertUnwindSafe},
+};
 
 use normalizer_tr::{AmbiguityPolicy, NormalizeError, NormalizeOptions, Normalizer};
 use serde_json::{Value, json};
@@ -28,15 +32,20 @@ fn main() -> Result<(), Box<dyn Error>> {
             if let Some(hint) = policy_fixtures::hint(&case) {
                 options.hints.push(hint);
             }
-            let outcome = match normalizer.normalize(text, &options) {
-                Ok(result) => json!({"result": result}),
-                Err(NormalizeError::Unresolved(issues)) => {
+            // A panic is recorded, not fatal: a fixed base panic is the documented
+            // patch exception, and the comparison fails on any head panic.
+            let outcome = match panic::catch_unwind(AssertUnwindSafe(|| {
+                normalizer.normalize(text, &options)
+            })) {
+                Err(_) => json!({"error": "Panic"}),
+                Ok(Ok(result)) => json!({"result": result}),
+                Ok(Err(NormalizeError::Unresolved(issues))) => {
                     json!({"error": "Unresolved", "issues": issues})
                 }
-                Err(NormalizeError::LimitExceeded(kind)) => {
+                Ok(Err(NormalizeError::LimitExceeded(kind))) => {
                     json!({"error": "LimitExceeded", "limit": format!("{kind:?}")})
                 }
-                Err(error) => json!({"error": format!("{error:?}")}),
+                Ok(Err(error)) => json!({"error": format!("{error:?}")}),
             };
             rows.push(json!({"id": case["id"], "policy": name, "outcome": outcome}));
         }

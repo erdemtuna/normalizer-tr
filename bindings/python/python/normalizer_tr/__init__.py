@@ -69,6 +69,7 @@ class Issue:
     end_byte: int
     category: str
     explanation: str
+    """Human-readable text, not a stable contract; match on ``category``."""
 
 
 @dataclass(frozen=True, slots=True)

@@ -270,8 +270,10 @@ jobs:
           sha256sum --check "$RUNNER_TEMP/semver/source-locks.sha256"
           "$RUNNER_TEMP/semver/cargo-semver-checks" --current-rustdoc "$RUNNER_TEMP/semver/head-api.json" --baseline-rustdoc "$RUNNER_TEMP/semver/base-api.json" --release-type patch
       - name: Compare public policy outcomes
-        run: python -m scripts.verification.contracts --base ../base --output "$RUNNER_TEMP/contracts"
+        id: outcomes
+        run: python -m scripts.verification.contracts --base ../base --output "$RUNNER_TEMP/contracts" --require-changelog
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !cancelled() && steps.outcomes.outcome != 'skipped' }}
         with:
           name: public-contract-comparison
           path: |

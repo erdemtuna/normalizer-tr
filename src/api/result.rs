@@ -71,7 +71,12 @@ impl Segment {
     pub fn text(&self) -> &str {
         &self.text
     }
-    /// Diagnostic identifier of the reader that emitted this segment.
+    /// Identifier of the reading rule that emitted this segment, such as
+    /// `date.gregorian`.
+    ///
+    /// Dot-separated lowercase ASCII alphanumeric words; the first names the
+    /// reading family. Renaming, splitting or merging an identifier is a
+    /// behavior change listed in the changelog.
     pub const fn rule_id(&self) -> &'static str {
         self.rule_id
     }

@@ -8,7 +8,22 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts.common import ROOT
-from scripts.verification.contracts import ProbeRow, compare, run_comparison
+from scripts.verification.contracts import (
+    ContractChange,
+    ProbeRow,
+    compare,
+    require_recorded_behavior_changes,
+    run_comparison,
+)
+
+
+def changelog(behavior: str | None) -> str:
+    section = "" if behavior is None else f"### Behavior changes\n\n{behavior}\n\n"
+    return (
+        "# Changelog\n\n## Unreleased\n\n"
+        f"{section}### Rust API\n\n- Unrelated.\n\n"
+        "## 0.10.0 - 2026-12-11\n\n### Behavior changes\n\n- Released.\n"
+    )
 
 
 def rows() -> list[ProbeRow]:
@@ -82,6 +97,172 @@ class ComparisonTests(unittest.TestCase):
             row["id"] = "second"
             complete.append(row)
         self.assertEqual(compare(complete, complete, {"quantity", "second"}), [])
+
+
+class RecordedBehaviorTests(unittest.TestCase):
+    def text_change(self) -> list[ContractChange]:
+        after = rows()
+        for row in after[:2]:
+            row["outcome"]["result"]["normalized_text"] = "different"
+        return compare(rows(), after)
+
+    def test_changed_outcomes_require_a_new_behavior_entry(self) -> None:
+        for base, head in (
+            (changelog(None), changelog(None)),
+            (changelog("- Earlier."), changelog("- Earlier.")),
+            (changelog(None), changelog("")),
+        ):
+            with (
+                self.subTest(head=head),
+                self.assertRaisesRegex(
+                    RuntimeError, r"2 public outcomes changed across 1 inputs"
+                ) as raised,
+            ):
+                require_recorded_behavior_changes(base, head, self.text_change())
+            self.assertIn("quantity: preserve, reject", str(raised.exception))
+
+    def test_misspelled_behavior_heading_is_named_in_the_failure(self) -> None:
+        head = changelog(None).replace(
+            "### Rust API", "### Behaviour changes\n\n- `5 kg`...\n\n### Rust API"
+        )
+        with self.assertRaisesRegex(
+            RuntimeError, r"Rename '### Behaviour changes' to '### Behavior changes'"
+        ):
+            require_recorded_behavior_changes(changelog(None), head, self.text_change())
+
+    def test_new_or_extended_behavior_entry_satisfies_the_check(self) -> None:
+        reverted = changelog("- Unreleased change.")
+        require_recorded_behavior_changes(reverted, changelog(None), self.text_change())
+        require_recorded_behavior_changes(reverted, changelog(""), self.text_change())
+        for base in (changelog(None), changelog("- Earlier.")):
+            with self.subTest(base=base):
+                require_recorded_behavior_changes(
+                    base,
+                    changelog("- Earlier.\n- `5 kg` now reads..."),
+                    self.text_change(),
+                )
+
+    def test_fixed_internal_errors_and_panics_are_the_patch_exception(self) -> None:
+        for error in ("Internal", "Panic"):
+            before = rows()
+            before[0]["outcome"] = {"error": error}
+            before[1]["outcome"] = {"error": error}
+            after = rows()
+            after[1]["outcome"] = {"error": "Unresolved", "issues": []}
+            with self.subTest(error=error):
+                changes = compare(before, after)
+                self.assertEqual(len(changes), 2)
+                require_recorded_behavior_changes(
+                    changelog(None), changelog(None), changes
+                )
+        for regressed in ({"error": "Internal"}, {"error": "Panic"}):
+            after = rows()
+            after[0]["outcome"] = regressed
+            with (
+                self.subTest(regressed=regressed),
+                self.assertRaisesRegex(RuntimeError, "quantity: preserve"),
+            ):
+                require_recorded_behavior_changes(
+                    changelog(None), changelog(None), compare(rows(), after)
+                )
+        unresolved = rows()
+        unresolved[1]["outcome"] = {"error": "Unresolved", "issues": []}
+        with self.assertRaisesRegex(RuntimeError, "quantity: reject"):
+            require_recorded_behavior_changes(
+                changelog(None), changelog(None), compare(unresolved, rows())
+            )
+
+    def test_head_panics_fail_the_comparison_after_writing_evidence(self) -> None:
+        panicked = rows()
+        panicked[2]["outcome"] = {"error": "Panic"}
+        base, head = Path("base"), Path("head")
+        for before in (rows(), copy.deepcopy(panicked)):
+            with tempfile.TemporaryDirectory() as directory:
+                output = Path(directory) / "report"
+                with (
+                    self.subTest(base_panicked=before == panicked),
+                    patch(
+                        "scripts.verification.contracts.source_revisions",
+                        return_value={base: "b", head: "h", ROOT: "t"},
+                    ),
+                    patch(
+                        "scripts.verification.contracts.inputs",
+                        return_value=[{"id": "quantity"}],
+                    ),
+                    patch(
+                        "scripts.verification.contracts.probe",
+                        side_effect=[before, copy.deepcopy(panicked)],
+                    ),
+                    patch("scripts.verification.contracts.check_source_revisions"),
+                    self.assertRaisesRegex(RuntimeError, "head panicked on 1"),
+                ):
+                    run_comparison(base, head, output)
+                summary = (output / "summary.md").read_text(encoding="utf-8")
+                self.assertIn("- quantity:fallback", summary)
+                self.assertTrue((output / "comparison.json").exists())
+
+    def test_explanation_text_is_not_a_versioned_change(self) -> None:
+        before, after = rows(), rows()
+        for outcomes, text in ((before, "old"), (after, "new")):
+            outcomes[0]["outcome"]["result"]["issues"] = [
+                {"category": "Ambiguous", "explanation": text}
+            ]
+            outcomes[1]["outcome"] = {
+                "error": "Unresolved",
+                "issues": [{"category": "Ambiguous", "explanation": text}],
+            }
+        changes = compare(before, after)
+        self.assertEqual(len(changes), 2)
+        require_recorded_behavior_changes(changelog(None), changelog(None), changes)
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "report"
+            with (
+                patch(
+                    "scripts.verification.contracts.source_revisions",
+                    return_value={Path("base"): "b", Path("head"): "h", ROOT: "t"},
+                ),
+                patch(
+                    "scripts.verification.contracts.inputs",
+                    return_value=[{"id": "quantity"}],
+                ),
+                patch(
+                    "scripts.verification.contracts.probe", side_effect=[before, after]
+                ),
+                patch("scripts.verification.contracts.check_source_revisions"),
+            ):
+                run_comparison(Path("base"), Path("head"), output)
+            summary = (output / "summary.md").read_text(encoding="utf-8")
+        self.assertIn("0 change versioned fields", summary)
+        self.assertIn("| quantity | preserve | no | result.issues |", summary)
+        after[0]["outcome"]["result"]["issues"][0]["category"] = "Unsupported"
+        with self.assertRaisesRegex(RuntimeError, "quantity: preserve"):
+            require_recorded_behavior_changes(
+                changelog(None), changelog(None), compare(before, after)
+            )
+
+    def test_fixture_added_for_existing_behavior_needs_no_entry(self) -> None:
+        added = [{**row, "id": "head:added"} for row in rows()]
+        base, head = Path("base"), Path("head")
+        revisions = {base: "base-A", head: "head-A", ROOT: "tooling-A"}
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch(
+                "scripts.verification.contracts.source_revisions",
+                return_value=revisions,
+            ),
+            patch(
+                "scripts.verification.contracts.inputs",
+                return_value=[{"id": "quantity"}, {"id": "head:added"}],
+            ),
+            patch(
+                "scripts.verification.contracts.probe",
+                side_effect=[rows() + added, rows() + added],
+            ),
+            patch("scripts.verification.contracts.check_source_revisions"),
+        ):
+            changes = run_comparison(base, head, Path(directory) / "report")
+        self.assertEqual(changes, [])
+        require_recorded_behavior_changes(changelog(None), changelog(None), changes)
 
 
 class ComparisonSourceTests(unittest.TestCase):

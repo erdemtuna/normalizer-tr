@@ -18,6 +18,10 @@ JsonObject: TypeAlias = dict[str, Any]
 """A decoded JSON object whose schema the caller validates before trusting it."""
 JsonMapping: TypeAlias = Mapping[str, Any]
 """A read-only view of a decoded JSON object, such as release or registry metadata."""
+StableVersion: TypeAlias = tuple[int, int, int]
+"""A published MAJOR.MINOR.PATCH release, ordered numerically."""
+
+STABLE_VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 
 
 class FileRecord(TypedDict):
@@ -62,6 +66,15 @@ def version(root: Path | None = None) -> str:
     if not isinstance(release, str):
         raise TypeError("Cargo.toml package.version must be a string")
     return release
+
+
+def parse_stable_version(value: str) -> StableVersion | None:
+    """Parse a release version without pre-release, build or leading-zero parts."""
+    match = STABLE_VERSION.fullmatch(value)
+    if match is None:
+        return None
+    major, minor, patch = (int(part) for part in match.groups())
+    return major, minor, patch
 
 
 def command(*args: str) -> str:
