@@ -11,7 +11,7 @@ second implementation. This guide follows the repository API; see the
 python -m pip install normalizer-tr
 ```
 
-Wheels support ordinary CPython 3.11–3.14 on Windows/Linux x64 and macOS
+Wheels support ordinary CPython 3.11–3.15 on Windows/Linux x64 and macOS
 x64/arm64. Linux requires glibc 2.28+; macOS requires 12.0+. Release wheels are
 built with Rust 1.99.0, but compatible wheels need no Rust compiler to install.
 ABI3, PyPy, free-threaded Python and other architectures are not promised.

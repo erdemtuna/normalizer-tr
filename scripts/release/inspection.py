@@ -10,7 +10,8 @@ from typing import IO, NotRequired, TypedDict
 from scripts.common import sha, version
 from scripts.verification.wheel import inspect_wheel
 
-PYTHONS = ("3.11", "3.12", "3.13", "3.14")
+# The tested CPython matrix; the declared Requires-Python bounds derive from it.
+PYTHONS = ("3.11", "3.12", "3.13", "3.14", "3.15")
 PLATFORMS = ("windows", "linux", "macos-x64", "macos-arm64")
 
 # The sdist bundles both the core crate and the binding crate.
@@ -63,15 +64,22 @@ def check_members(names: Iterable[str]) -> None:
             raise RuntimeError(f"excluded or unsafe release entry: {name}")
 
 
+def python_requirement() -> frozenset[str]:
+    """Return the Requires-Python specifiers that admit exactly `PYTHONS`."""
+    major, newest = PYTHONS[-1].split(".")
+    return frozenset({f">={PYTHONS[0]}", f"<{major}.{int(newest) + 1}"})
+
+
+def requirement_parts(requirement: str) -> frozenset[str]:
+    return frozenset(part.strip() for part in requirement.split(","))
+
+
 def check_metadata(data: bytes) -> None:
     metadata = email.parser.Parser().parsestr(data.decode("utf-8"))
     if metadata["Name"] != "normalizer-tr" or metadata["Version"] != version():
         raise RuntimeError("distribution name/version differs from the core")
     requirement = metadata["Requires-Python"]
-    if requirement is None or {part.strip() for part in requirement.split(",")} != {
-        ">=3.11",
-        "<3.15",
-    }:
+    if requirement is None or requirement_parts(requirement) != python_requirement():
         raise RuntimeError("Python requirement differs from the tested matrix")
     if metadata.get_all("Requires-Dist"):
         raise RuntimeError("standalone binding acquired a runtime dependency")

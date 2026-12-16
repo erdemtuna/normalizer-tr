@@ -5,7 +5,7 @@
 name = "normalizer-tr-development"
 version = "0"
 description = "Unpublished development environment for the normalizer-tr repository"
-requires-python = ">=3.11,<3.15"
+requires-python = ">=3.11,<3.16"
 
 # Exact direct tool pins; uv.lock pins and hashes the full universal closure.
 [dependency-groups]

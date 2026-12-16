@@ -68,7 +68,7 @@ assert result.normalized_text == "yirmi beş Türk lirası; beş kilogram"
 assert result.complete
 ```
 
-Wheels support CPython 3.11 to 3.14 on Windows and Linux x64, and macOS
+Wheels support CPython 3.11 to 3.15 on Windows and Linux x64, and macOS
 x64 and arm64. Compatible wheels need no Rust compiler.
 [Platform requirements and source builds](https://github.com/erdemtuna/normalizer-tr/blob/main/bindings/python/README.md#install).
 
