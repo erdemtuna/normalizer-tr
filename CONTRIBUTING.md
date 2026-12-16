@@ -7,10 +7,11 @@ Do not include credentials, real account identifiers or private customer text.
 ## Set up
 
 The release toolchain is Rust 1.99.0. The declared minimum is 1.94: CI tests the
-core and builds the Python and WASM bindings with 1.94.0, and each release
-builds the published sdist with it. `rust-toolchain.toml` pins repository and
-release builds only; the crate and sdist omit it, so source builds use the
-consumer's Rust. The toolchain file includes rustfmt/Clippy. Python release tests
+core, builds the Python binding and checks the WASM binding with 1.94.0, and each
+release builds the published sdist with it. `rust-toolchain.toml` pins
+repository and release builds only; the crate and sdist omit it, so source
+builds use the consumer's Rust. The toolchain file includes rustfmt/Clippy.
+Python release tests
 cover ordinary CPython 3.11–3.14 on the selected Windows/Linux/macOS platforms.
 On Windows, install the MSVC C++ build tools.
 

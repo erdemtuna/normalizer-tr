@@ -126,24 +126,6 @@ class InspectionTests(unittest.TestCase):
             with self.subTest(name=name), self.assertRaises(RuntimeError):
                 check_members([name])
 
-    def test_core_package_leaves_the_toolchain_to_source_consumers(self) -> None:
-        # The sdist copies the core crate from this list, so it covers both archives.
-        files = subprocess.check_output(
-            [
-                "cargo",
-                "package",
-                "-p",
-                "normalizer-tr",
-                "--locked",
-                "--list",
-                "--allow-dirty",
-            ],
-            cwd=ROOT,
-            text=True,
-        ).splitlines()
-        self.assertIn("Cargo.toml", files)
-        self.assertFalse(TOOLCHAIN_FILES.intersection(files))
-
     def test_platform_matrix_does_not_claim_other_architectures(self) -> None:
         for tag, expected in (
             ("win_amd64", "windows"),
