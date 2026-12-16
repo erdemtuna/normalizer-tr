@@ -36,8 +36,8 @@ impl LimitKind {
 /// Explicit input, policy, resource, control, or engine failure.
 ///
 /// [`Display`](fmt::Display) messages are human-readable, not a stable contract,
-/// and may change in any release. Match on the error variant and [`LimitKind`]
-/// instead of parsing the message.
+/// and may change in any release. Match on the error variant and [`LimitKind`],
+/// or use the stable [`code`](Self::code), instead of parsing the message.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum NormalizeError {
     /// Empty/all-whitespace input or unsupported control/Bidi_Control characters.
@@ -57,7 +57,8 @@ pub enum NormalizeError {
 }
 
 impl NormalizeError {
-    /// Stable lowercase error code, identical to the Python binding's `code`.
+    /// Stable snake_case error code, such as `"limit_exceeded"`; the Python
+    /// binding reports it as `code`.
     ///
     /// The code identifies the variant only; read [`LimitKind`] or the
     /// unresolved issues from the variant itself.
