@@ -1,6 +1,5 @@
 import unittest
 
-from scripts.common import label_manifest, serde_label
 from scripts.performance.outcomes import (
     CATEGORIES,
     CLASSES,
@@ -13,6 +12,7 @@ from scripts.performance.outcomes import (
     REASONS,
     STRATEGIES,
 )
+from scripts.tests.labels import label_manifest, serde_label
 
 
 class OutcomeLabelTests(unittest.TestCase):

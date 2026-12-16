@@ -62,5 +62,10 @@ def test_records_and_errors_are_typed_with_the_aliases() -> None:
     assert_type(error.value.code, ErrorCode)
     assert_type(error.value.limit_kind, LimitKind | None)
     assert (error.value.code, error.value.limit_kind) == ("limit_exceeded", "input")
-    # Literal labels let type checkers flag values this version cannot report.
-    assert segment.kind != "currency"  # type: ignore[comparison-overlap]
+    assert not _is_unreported_kind(segment.kind)
+
+
+def _is_unreported_kind(kind: SegmentKind) -> bool:
+    # The parameter is not narrowed, so strict mypy compares against the whole
+    # alias: an unused ignore would mean the alias accepts "currency".
+    return kind == "currency"  # type: ignore[comparison-overlap]

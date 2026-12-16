@@ -1,7 +1,8 @@
 import re
 import unittest
 
-from scripts.common import ROOT, label_manifest, serde_label
+from scripts.common import ROOT
+from scripts.tests.labels import label_manifest, serde_label
 
 DECLARATIONS = ROOT / "bindings" / "wasm" / "js" / "index.d.mts"
 WIRE = ROOT / "bindings" / "wasm" / "src" / "lib.rs"
