@@ -380,7 +380,10 @@ def test_deadline_is_a_real_monotonic_core_error(policy: str) -> None:
             cancellation=token,
             deadline_ms=1,
         )
-    assert cancelled.value.code == "cancelled", "cancellation wins over the deadline"
+    # Precedence over an expired deadline is owned and tested by the core.
+    assert cancelled.value.code == "cancelled", (
+        "explicit cancellation maps to cancelled"
+    )
 
 
 def test_actual_concurrent_calls_and_other_thread_cancellation() -> None:

@@ -15,7 +15,8 @@ Normalized text and diagnostics change for the inputs listed under Behavior
 changes; regenerate cached audio keyed by input text and golden outputs. Rust,
 Python and JavaScript callers need the migrations under Breaking changes:
 deadline expiry is a separate error, Rust enums gain `#[non_exhaustive]` and
-`NormalizeOptions` fields become private.
+`NormalizeOptions` fields become private. Package and build identity becomes
+`0.11.0`, including `normalizer-tr/0.11.0`.
 
 ### Breaking changes
 
@@ -24,8 +25,10 @@ deadline expiry is a separate error, Rust enums gain `#[non_exhaustive]` and
   reports an expired monotonic deadline. `Cancelled` (`"cancelled"`) means
   explicit cancellation only; when a call is cancelled and its deadline has also
   expired, `Cancelled` wins. Code that treated `Cancelled` as "cancelled or timed
-  out" must also handle the new error. The npm API has no deadline, so JavaScript
-  receives `DeadlineExceeded` only for parity of the declared codes.
+  out" must also handle the new error. The npm API has no deadline and never
+  reports this code, but its declared `code` union gains `"DeadlineExceeded"` to
+  match the core, so a TypeScript `never` exhaustiveness check over `code` needs
+  a new branch.
 - **Rust enums are open.** `SegmentKind`, `IssueCategory`, `FallbackClass`,
   `FallbackReason`, `FallbackStrategy`, `LimitKind`, `NormalizeError` and
   `HintKind` are `#[non_exhaustive]`, so later minor releases can add variants.
@@ -48,7 +51,6 @@ deadline expiry is a separate error, Rust enums gain `#[non_exhaustive]` and
 
   Use `with_hints(vec)` instead of assigning or pushing to `hints`, and
   `ambiguity_policy()` and `hints()` to read them. Defaults are unchanged.
-- Package and build identity becomes `0.11.0`, including `normalizer-tr/0.11.0`.
 
 ### Behavior changes
 

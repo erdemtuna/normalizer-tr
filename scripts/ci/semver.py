@@ -25,7 +25,10 @@ def release_type(base: str, head: str) -> str:
     """Relax API checks only for a 0.x minor bump; otherwise keep patch strictness.
 
     Before 1.0 a minor bump is the documented breaking release. Any other version
-    pair, including equal versions and post-1.0 versions, keeps patch strictness.
+    pair keeps patch strictness: equal versions, patch bumps, the `0.x -> 1.0.0`
+    bump and every post-1.0 change, until a post-1.0 policy is decided. Release
+    preflight (`scripts/release/preflight.py`) applies the broader changelog rule
+    that also covers non-Rust breaks, so it may accept notes this gate would not.
     """
     base_version, head_version = _stable(base), _stable(head)
     if head_version == base_version:

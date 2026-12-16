@@ -146,8 +146,11 @@ under another heading, such as `### Fixes`. Any head panic fails the job. The Ru
 check is patch-level unless the core version's 0.x minor increases, as in the
 breaking PR that bumps `0.10.0` to `0.11.0`; that PR is then checked as a
 breaking release (`scripts/ci/semver.py`). Every other PR, including later ones
-in the same release cycle, must stay patch-compatible. After 1.0 the check stays
-patch-level until a post-1.0 policy is decided.
+in the same release cycle, must stay patch-compatible. The PR that bumps to
+`1.0.0`, and every later PR, stays patch-level until a post-1.0 policy is
+decided. Release preflight checks the changelog's `### Breaking changes`
+section separately, because that section also covers Python, JavaScript,
+default and limit changes the Rust check cannot see.
 
 Public result and error enums are `#[non_exhaustive]`, so bindings match them
 with a wildcard and the compiler no longer lists what a new variant must update.

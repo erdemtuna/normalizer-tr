@@ -245,6 +245,7 @@ jobs:
         run: |
           release_type=$(python -m scripts.ci.checks semver-release-type --base-checkout ../base)
           echo "release-type=$release_type" >> "$GITHUB_OUTPUT"
+          echo "Rust API compatibility level: \`$release_type\`" >> "$GITHUB_STEP_SUMMARY"
       - name: Check default public API against PR base
         env:
           RELEASE_TYPE: ${{ steps.semver.outputs.release-type }}
@@ -277,6 +278,16 @@ jobs:
           done
           sha256sum --check "$RUNNER_TEMP/semver/source-locks.sha256"
           "$RUNNER_TEMP/semver/cargo-semver-checks" --current-rustdoc "$RUNNER_TEMP/semver/head-api.json" --baseline-rustdoc "$RUNNER_TEMP/semver/base-api.json" --release-type "$RELEASE_TYPE"
+      - name: List the Rust API breaks the major level accepts
+        # The major level runs no lints; record what a patch release would reject for review.
+        if: steps.semver.outputs.release-type == 'major'
+        run: |
+          "$RUNNER_TEMP/semver/cargo-semver-checks" --current-rustdoc "$RUNNER_TEMP/semver/head-api.json" --baseline-rustdoc "$RUNNER_TEMP/semver/base-api.json" --release-type patch > "$RUNNER_TEMP/semver/accepted-breaks.txt" 2>&1 || true
+          cat "$RUNNER_TEMP/semver/accepted-breaks.txt"
+          {
+            echo "Rust API breaks accepted at the major level:"
+            grep -E '^--- failure' "$RUNNER_TEMP/semver/accepted-breaks.txt" || echo "none"
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Compare public policy outcomes
         id: outcomes
         run: python -m scripts.verification.contracts --base ../base --output "$RUNNER_TEMP/contracts" --require-changelog
