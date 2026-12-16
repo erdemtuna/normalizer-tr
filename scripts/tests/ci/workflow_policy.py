@@ -39,8 +39,9 @@ write-capable token on behalf of untrusted events. Such workflows grant nothing
 at the top level (`permissions: {}`), declare a `permissions` mapping on every
 job, and interpolate no expression into a step's `run`, `shell` (including an
 inherited `defaults.run.shell`) or inline-script input: values reach scripts
-only through `env`, where the shell treats them as data. Expressions in other action inputs, and steps of composite
-actions or called workflows, are out of scope for this rule.
+only through `env`, where the shell treats them as data. Expressions in other
+action inputs, and steps of composite actions or called workflows, are out of
+scope for this rule.
 """
 
 import re
@@ -241,7 +242,7 @@ def trigger_names(node: Node, label: str) -> frozenset[str]:
 def step_models(
     label: str, env: dict[str, Node], steps: list[Node], shell: str
 ) -> tuple[Step, ...]:
-    """Model `steps` with their inherited `env` and, for `run` steps, default `shell`."""
+    """Model `steps` with their inherited `env` and, for `run` steps, `shell`."""
     models = []
     for number, node in enumerate(steps, 1):
         context = f"{label}: step {number}"
@@ -287,7 +288,7 @@ def job_violations(job: Job, workflow: Workflow) -> Iterator[str]:
 
 
 def privileged_violations(label: str, workflow: Workflow) -> Iterator[str]:
-    """Require explicit token grants and env-only script values under privileged triggers."""
+    """Require explicit grants and env-only script values for privileged triggers."""
     privileged = (workflow.triggers or UNPRIVILEGED_TRIGGERS) - UNPRIVILEGED_TRIGGERS
     if not privileged:
         return
