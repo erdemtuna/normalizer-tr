@@ -9,8 +9,8 @@ macro_rules! labels {
         impl $ty {
             #[cfg_attr(not(test), allow(dead_code))]
             pub(crate) const ALL: &'static [Self] = &[$(Self::$variant),+];
-            /// Stable snake_case label, such as `"unicode_code_point"`; the Python
-            /// binding reports it. Serde serialization uses the variant name instead.
+            /// Stable snake_case label; the Python binding reports it. Where the enum
+            /// serializes with Serde, it uses the variant name instead.
             pub const fn as_str(self) -> &'static str {
                 match self {
                     $(Self::$variant => $label),+
