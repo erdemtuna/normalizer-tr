@@ -3,12 +3,12 @@ import json
 import os
 from pathlib import Path
 
-from scripts.common import ROOT, append_step_summary
+from scripts.common import ROOT, append_step_summary, append_to_file_from_env
 
 from .dependencies import check_tool_pins, tool_version, write_locked_requirements
 from .gate import require_ci
 from .performance_scope import select_performance_changes
-from .scope import append_to_file_from_env, select_ci_scope
+from .scope import select_ci_scope
 
 
 def main() -> None:

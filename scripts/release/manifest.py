@@ -11,6 +11,10 @@ from scripts.common import sha, version, write
 from .inspection import PLATFORMS, PYTHONS, artifact_record, check_members, open_member
 
 
+def core_archive_name(release: str) -> str:
+    return f"normalizer-tr-{release}.crate"
+
+
 def manifest(directory: Path, core_directory: Path, output: Path) -> None:
     artifacts = [artifact_record(path) for path in sorted(directory.iterdir())]
     actual = [
@@ -24,7 +28,7 @@ def manifest(directory: Path, core_directory: Path, output: Path) -> None:
     if sum(record["kind"] == "sdist" for record in artifacts) != 1:
         raise RuntimeError("release requires exactly one tested sdist")
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-    core = list(core_directory.glob(f"normalizer-tr-{version()}.crate"))
+    core = list(core_directory.glob(core_archive_name(version())))
     if len(core) != 1:
         raise RuntimeError("expected one core archive")
     with tarfile.open(core[0]) as archive:

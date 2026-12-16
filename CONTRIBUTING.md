@@ -387,9 +387,14 @@ an exact checksum manifest. No PR or ordinary push publishes packages.
 
 For verification-only recovery, set `verify_run` to the numeric run ID that
 produced the original `verified-release` artifact and leave `publish=false`.
-Only the read-only registry-verification job runs: it downloads that immutable
-artifact set, checks live bytes and exercises fresh PyPI/crates.io consumers.
-The tooling version must match the archived release version. It does not rebuild,
+Only the read-only registry-verification job runs. Before downloading, it checks
+that the run is this repository's `release.yml` dispatch on the commit of the
+`v<version>` tag, that it completed and that its artifact inspection succeeded.
+A run whose publication or post-publication check failed remains usable. It then
+downloads that artifact by ID with a digest check, requires the manifest to name
+the same run and commit, checks live bytes and exercises fresh PyPI/crates.io
+consumers. The tooling version must match the archived release version, and the
+job may run from a fix branch with that version. It does not rebuild,
 upload or rerun publication; `publish=true` with `verify_run` is rejected.
 The retained report does not change the original run's conclusion.
 

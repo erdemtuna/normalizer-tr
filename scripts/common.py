@@ -39,6 +39,12 @@ def write(path: Path, value: object) -> None:
         json.dump(value, stream, ensure_ascii=False, indent=2)
 
 
+def append_to_file_from_env(variable: str, text: str) -> None:
+    """Append to a GitHub Actions file command such as `GITHUB_OUTPUT`."""
+    with Path(os.environ[variable]).open("a", encoding="utf-8") as stream:
+        stream.write(text)
+
+
 def append_step_summary(summary: str) -> None:
     """Append Markdown to the GitHub Actions job summary when one is configured."""
     if os.environ.get("GITHUB_STEP_SUMMARY"):

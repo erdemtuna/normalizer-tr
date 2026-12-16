@@ -304,13 +304,25 @@ jobs:
         with:
           toolchain: "1.99.0"
           components: rustfmt, clippy
-      - name: Download the immutable verified release set
+      - id: source
+        name: Validate the source release run
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_RUN: ${{ inputs.verify_run }}
-        run: gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name verified-release --dir verified
+          REPOSITORY: ${{ github.repository }}
+        run: python -m scripts.release.artifacts source-run --run "$SOURCE_RUN" --repository "$REPOSITORY"
+      - name: Download the validated verified release set
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ steps.source.outputs.artifact-id }}
+          run-id: ${{ steps.source.outputs.run-id }}
+          github-token: ${{ github.token }}
+          path: verified
       - name: Verify published bytes and fresh consumers
-        run: python -m scripts.release.artifacts registry verified --registry pypi --registry crates --output "$RUNNER_TEMP/registry-verification"
+        env:
+          SOURCE_RUN: ${{ steps.source.outputs.run-id }}
+          SOURCE_HEAD: ${{ steps.source.outputs.head }}
+        run: python -m scripts.release.artifacts registry verified --registry pypi --registry crates --source-run "$SOURCE_RUN" --source-head "$SOURCE_HEAD" --output "$RUNNER_TEMP/registry-verification"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

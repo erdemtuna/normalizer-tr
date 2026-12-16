@@ -1,10 +1,9 @@
-import os
 import subprocess
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from scripts.common import COMMIT_SHA, ROOT
+from scripts.common import COMMIT_SHA, ROOT, append_to_file_from_env
 
 from .dependencies import BINDING_PROJECT, DEVELOPMENT_LOCK, DEVELOPMENT_PROJECT
 
@@ -71,12 +70,6 @@ NARROW_SCOPES = (
         files=frozenset({DEVELOPMENT_PROJECT, DEVELOPMENT_LOCK}),
     ),
 )
-
-
-def append_to_file_from_env(variable: str, text: str) -> None:
-    """Append to a GitHub Actions file command such as `GITHUB_OUTPUT`."""
-    with Path(os.environ[variable]).open("a", encoding="utf-8") as stream:
-        stream.write(text)
 
 
 def dependency_changes(paths: Iterable[str]) -> bool:
