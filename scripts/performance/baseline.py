@@ -9,6 +9,9 @@ from scripts.common import COMMIT_SHA
 
 PRE_V2_BASE_SHA = "e82bb205c091ca65d97ea8d24a7dcdb6d4fb511b"
 V2_REFERENCE_SHA = "233c099cf25599ee13193d10e0a2260851f3eced"
+# PR bases that predate version-two instrumentation, and the frozen reference
+# measured instead; the comparison report accepts exactly these substitutions.
+V2_INSTRUMENTED_REFERENCES = {PRE_V2_BASE_SHA: V2_REFERENCE_SHA}
 DISPATCH_EVENT = "workflow_dispatch"
 MAIN_BRANCH = "refs/remotes/origin/main"
 RELEASE_TAG = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
@@ -48,9 +51,11 @@ def trusted_baseline(event_name: str, pr_base: str, root: Path) -> Baseline:
 def select_reference(pr_base: str) -> Baseline:
     """Measure the exact PR base, substituting only the frozen pre-v2 reference."""
     require_commit(pr_base)
-    if pr_base == PRE_V2_BASE_SHA:
-        return Baseline(pr_base, V2_REFERENCE_SHA)
-    return Baseline(pr_base, pr_base)
+    return Baseline(pr_base, V2_INSTRUMENTED_REFERENCES.get(pr_base, pr_base))
+
+
+def is_v2_instrumented_substitution(requested: str, measured: str) -> bool:
+    return V2_INSTRUMENTED_REFERENCES.get(requested) == measured
 
 
 def require_commit(value: str) -> None:

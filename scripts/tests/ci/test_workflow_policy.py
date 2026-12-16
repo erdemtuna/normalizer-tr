@@ -151,6 +151,38 @@ class WorkflowPolicyTests(unittest.TestCase):
         self.assertEqual(len(problems), 2, problems)
         self.assertTrue(all("composite action" in row for row in problems))
 
+    def test_step_derived_refs_require_classified_triggers_without_inputs(
+        self,
+    ) -> None:
+        # A producing script can read `$GITHUB_EVENT_PATH`, so its trigger matters.
+        for trigger in ("pull_request:", "[push, workflow_dispatch, schedule]"):
+            with self.subTest(trigger=trigger):
+                self.assertEqual(
+                    violations("derived", workflow(trigger, TRUSTED_BASELINE)), []
+                )
+        unclassified = "step-derived checkout with unclassified trigger"
+        for trigger, message in (
+            ("pull_request_target:", unclassified),
+            ("workflow_run:", unclassified),
+            ("repository_dispatch:", unclassified),
+            ("issue_comment:", unclassified),
+            (
+                "workflow_dispatch:\n  inputs:\n    base:\n      type: string",
+                "step-derived checkout beside declared dispatch inputs",
+            ),
+        ):
+            with self.subTest(trigger=trigger):
+                problems = violations("derived", workflow(trigger, TRUSTED_BASELINE))
+                self.assertEqual(len(problems), 1, problems)
+                self.assertIn(message, problems[0])
+        composite = "runs:\n  using: composite\n  steps:\n" + indent(
+            TRUSTED_BASELINE, "    "
+        )
+        self.assertEqual(
+            [row.split(": ", 2)[-1] for row in violations("action", composite)],
+            ["step-derived checkout in a composite action"],
+        )
+
     def test_jobs_checking_out_pr_or_step_derived_code_cannot_configure_caches(
         self,
     ) -> None:
@@ -202,6 +234,13 @@ class WorkflowPolicyTests(unittest.TestCase):
             ('|\n    git fetch origin \\\n      "${{ inputs.base }}"', 1),
             ('git checkout --detach "$TRUSTED"', 0),
             ('git -C "$RUNNER_TEMP/base" fetch origin "$GITHUB_SHA"', 0),
+            ("git reset --hard ${{ inputs.base }}", 1),
+            ("git restore --source ${{ inputs.base }} .", 1),
+            ("git merge ${{ inputs.base }}", 1),
+            ("gh repo clone ${{ inputs.repository }}", 1),
+            ('git fetch origin "$(cat base.txt)"', 1),
+            ('git checkout --detach "$1"', 1),
+            ("git checkout --detach `cat base.txt`", 1),
             ('echo "$REF" && git diff HEAD', 0),
         ):
             steps = (

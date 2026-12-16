@@ -17,7 +17,7 @@ from scripts.common import (
     source_revisions,
     write,
 )
-from scripts.performance.baseline import PRE_V2_BASE_SHA, V2_REFERENCE_SHA
+from scripts.performance.baseline import is_v2_instrumented_substitution
 from scripts.performance.comparison import Comparison, compare
 from scripts.performance.report import VERSION, inventory, load
 from scripts.performance.summary import render_summary
@@ -37,7 +37,7 @@ def comparison_basis(requested_sha: str, measured_sha: str) -> ComparisonBasis:
     if requested_sha == measured_sha:
         kind = "requested-base"
         explanation = "Measurements use the requested base revision."
-    elif (requested_sha, measured_sha) == (PRE_V2_BASE_SHA, V2_REFERENCE_SHA):
+    elif is_v2_instrumented_substitution(requested_sha, measured_sha):
         kind = "v2-instrumented-reference"
         explanation = (
             "The requested PR base predates version-two instrumentation. "

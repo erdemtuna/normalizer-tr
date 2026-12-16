@@ -59,6 +59,10 @@ Platform requirements are in the [README](README.md) and
 - Development commands moved into packages by responsibility. Update local
   automation to use the new module after `python -m`; arguments are unchanged.
   The former entry points were removed. See [current checks](CONTRIBUTING.md#checks).
+- Manual **Performance evidence** dispatch no longer accepts a `base` input. It
+  measures the dispatched ref against the newest earlier `vX.Y.Z` release on
+  `main`. Remove `-f base=...` from `gh workflow run performance.yml` automation;
+  compare other bases with the [local procedure](PERFORMANCE.md#run-a-comparison).
 
 | Former module | Current module |
 | --- | --- |

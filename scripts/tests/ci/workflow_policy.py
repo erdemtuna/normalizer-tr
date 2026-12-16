@@ -1,7 +1,14 @@
 """Checkout-source and cache rules that keep untrusted code out of shared caches.
 
-Every `actions/checkout` `ref`/`repository` and every git/gh checkout command
-in a `run` script must draw only on classified contexts:
+Threat model: a job whose cache scope is the default branch must not build or
+run code selected by someone without write access. GitHub already confines
+`pull_request` runs, including their triggering merge commit, to the PR's cache
+scope; that is why `github.sha` is trusted and CI may cache it. This policy
+guards the refs a workflow selects explicitly.
+
+Every `actions/checkout` `ref`/`repository` and every git/gh command that
+fetches or rewrites source in a `run` script must draw only on classified
+contexts:
 
 * trusted: the triggering commit and repository, or the PR's target branch;
 * PR-confined: PR head values and `github.event.before`, which carry untrusted
@@ -10,17 +17,21 @@ in a `run` script must draw only on classified contexts:
 
 Step outputs are at least step-derived and inherit the least trusted context
 their producing step reads. Anything else, notably dispatch `inputs`, is
-rejected. Shell variables in checkout commands must come from the workflow
-`env` or name a runner value; variables exported through `$GITHUB_ENV` or
-assigned in scripts are rejected.
+rejected. Shell variables in those commands must come from the workflow `env`
+or name a runner value; variables exported through `$GITHUB_ENV` or assigned
+in scripts are rejected, and command substitution or positional parameters are
+reported as `shell.dynamic`.
 
-PR-confined values are allowed only under triggers classified as unprivileged;
-composite actions cannot know their caller's trigger and may not use them.
-Jobs checking out PR-confined or step-derived code may use only actions whose
-caching is classified, with every cache switch off. Reusable-workflow jobs
-(job-level `uses:`) are checked in the called workflow, where `inputs` are
-rejected. Scripts called by a step are not inspected; refs reach them only
-through the expressions checked here.
+PR-confined and step-derived checkouts are allowed only under classified
+triggers, and step-derived ones never beside declared dispatch inputs, because
+a producing script can read the event payload. Composite actions cannot know
+their caller's trigger and may use neither. As defense in depth, matching the
+rule that jobs checking out untrusted refs configure no caches, such jobs may
+use only actions whose caching is classified, with every cache switch off.
+
+Reusable-workflow jobs (job-level `uses:`) are checked in the called workflow,
+where `inputs` are rejected. Out of scope: code executed by called scripts
+beyond the refs passed to them, and artifacts downloaded from other runs.
 """
 
 import re
@@ -55,16 +66,21 @@ PR_CONFINED_CONTEXTS = frozenset(
     }
 )
 CONTROL_CONTEXTS = frozenset({"github.event.action", "github.event_name"})
-# Triggers where PR-confined values are empty, main history, or in PR scope.
-PR_CONFINED_TRIGGERS = frozenset(
+# Triggers whose payload and refs are writer-controlled, main history, or PR-scoped.
+CLASSIFIED_TRIGGERS = frozenset(
     {"pull_request", "push", "workflow_dispatch", "schedule"}
 )
+DISPATCH_TRIGGER = "workflow_dispatch"
 CHECKOUT_ACTION = "actions/checkout"
 CHECKOUT_ARGUMENTS = ("ref", "repository")
+# Git and gh verbs that fetch objects or rewrite HEAD, the index or the tree.
 CHECKOUT_COMMAND = re.compile(
-    r"\bgit\b[^|;&\n]*?\s(?:fetch|pull|checkout|switch|worktree|clone)\b"
-    r"|\bgh\s+pr\s+checkout\b"
+    r"\bgit\b[^|;&\n]*?\s(?:fetch|pull|checkout|switch|worktree|clone|reset"
+    r"|restore|merge|rebase|cherry-pick|am|apply|read-tree|submodule)\b"
+    r"|\bgh\s+(?:pr\s+checkout|repo\s+clone)\b"
 )
+DYNAMIC_SHELL_VALUE = re.compile(r"\$\(|`|\$\{?[0-9@*#?!$-]")
+DYNAMIC_SOURCE = "${{ shell.dynamic }}"
 EXPRESSION = re.compile(r"\$\{\{(.*?)\}\}", re.DOTALL)
 STRING_LITERAL = re.compile(r"'(?:[^']|'')*'")
 CONTEXT_PATH = re.compile(r"[A-Za-z_][\w-]*(?:\.[\w-]+|\[\d+\])*(?P<call>\s*\()?")
@@ -122,6 +138,7 @@ class Workflow:
 
     triggers: frozenset[str] | None
     jobs: tuple[Job, ...]
+    dispatch_inputs: bool = False
 
 
 class UntrustedSourceError(ValueError):
@@ -138,9 +155,7 @@ def repository_files(root: Path) -> list[Path]:
 def violations(label: str, text: str) -> list[str]:
     workflow = workflow_model(label, text)
     return [
-        problem
-        for job in workflow.jobs
-        for problem in job_violations(job, workflow.triggers)
+        problem for job in workflow.jobs for problem in job_violations(job, workflow)
     ]
 
 
@@ -158,7 +173,17 @@ def workflow_model(label: str, text: str) -> Workflow:
         env = {**workflow_env, **mapping(job.get("env"), f"{context}: env")}
         steps = sequence(job.get("steps"), f"{context}: steps")
         jobs.append(job_model(context, env, steps, scalar(job.get("uses"), context)))
-    return Workflow(trigger_names(document.get("on"), label), tuple(jobs))
+    on = document.get("on")
+    dispatch = (
+        mapping(on, f"{label}: on").get(DISPATCH_TRIGGER)
+        if isinstance(on, dict)
+        else None
+    )
+    return Workflow(
+        trigger_names(on, label),
+        tuple(jobs),
+        bool(mapping(dispatch, f"{label}: {DISPATCH_TRIGGER}").get("inputs")),
+    )
 
 
 def trigger_names(node: Node, label: str) -> frozenset[str]:
@@ -191,7 +216,7 @@ def job_model(
     return Job(label, tuple(models), reusable_workflow)
 
 
-def job_violations(job: Job, triggers: frozenset[str] | None) -> Iterator[str]:
+def job_violations(job: Job, workflow: Workflow) -> Iterator[str]:
     producers = {step.id: step for step in job.steps if step.id}
     least_trusted = Trust.TRUSTED
     for step, sink in checkout_sinks(job):
@@ -201,18 +226,27 @@ def job_violations(job: Job, triggers: frozenset[str] | None) -> Iterator[str]:
             yield f"{step.label}: checkout source {error}"
             continue
         least_trusted = max(least_trusted, trust)
-        if trust is Trust.PR_CONFINED:
-            if triggers is None:
-                yield f"{step.label}: PR-derived checkout in a composite action"
-            elif unclassified := triggers - PR_CONFINED_TRIGGERS:
-                yield (
-                    f"{step.label}: PR-derived checkout with unclassified trigger(s) "
-                    f"{', '.join(sorted(unclassified))}"
-                )
+        if trust >= Trust.STEP_DERIVED:
+            yield from trigger_problems(step, trust, workflow)
     if least_trusted >= Trust.STEP_DERIVED:
         for step in job.steps:
             if step.uses and (problem := cache_problem(step)):
                 yield f"{step.label}: {problem} beside PR or step-derived checkouts"
+
+
+def trigger_problems(step: Step, trust: Trust, workflow: Workflow) -> Iterator[str]:
+    """Reject triggers whose payload could choose a derived checkout's code."""
+    kind = "PR-derived" if trust is Trust.PR_CONFINED else "step-derived"
+    if workflow.triggers is None:
+        yield f"{step.label}: {kind} checkout in a composite action"
+        return
+    if unclassified := workflow.triggers - CLASSIFIED_TRIGGERS:
+        yield (
+            f"{step.label}: {kind} checkout with unclassified trigger(s) "
+            f"{', '.join(sorted(unclassified))}"
+        )
+    if workflow.dispatch_inputs:
+        yield f"{step.label}: {kind} checkout beside declared dispatch inputs"
 
 
 def checkout_sinks(job: Job) -> Iterator[tuple[Step, str]]:
@@ -225,6 +259,8 @@ def checkout_sinks(job: Job) -> Iterator[tuple[Step, str]]:
         for line in LINE_CONTINUATION.sub(" ", step.run).splitlines():
             if CHECKOUT_COMMAND.search(line):
                 yield step, line
+                if DYNAMIC_SHELL_VALUE.search(line):
+                    yield step, DYNAMIC_SOURCE
                 for match in SHELL_VARIABLE.finditer(line):
                     yield step, shell_variable_source(step, match["name"])
 
