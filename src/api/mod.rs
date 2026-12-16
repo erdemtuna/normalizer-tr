@@ -40,6 +40,7 @@ pub use source::SourceRange;
 mod tests {
     use super::{
         FallbackClass, FallbackReason, FallbackStrategy, IssueCategory, LimitKind, SegmentKind,
+        error::every_error,
     };
     use std::{collections::HashSet, fmt::Debug};
 
@@ -71,5 +72,16 @@ mod tests {
         assert_labels(FallbackReason::ALL, FallbackReason::as_str);
         assert_labels(FallbackStrategy::ALL, FallbackStrategy::as_str);
         assert_labels(LimitKind::ALL, LimitKind::as_str);
+    }
+
+    #[test]
+    fn error_codes_are_unique_snake_case_variant_names() {
+        let mut seen = HashSet::new();
+        for error in every_error() {
+            let debug = format!("{error:?}");
+            let variant = debug.split('(').next().unwrap_or_default();
+            assert_eq!(error.code(), snake_case(variant), "{debug}");
+            assert!(seen.insert(error.code()), "duplicate code {}", error.code());
+        }
     }
 }

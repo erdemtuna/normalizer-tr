@@ -98,26 +98,36 @@ impl fmt::Display for NormalizeError {
 
 impl std::error::Error for NormalizeError {}
 
+/// One value of every error variant, for label tests.
+#[cfg(test)]
+pub(crate) fn every_error() -> [NormalizeError; 7] {
+    let errors = [
+        NormalizeError::InvalidInput,
+        NormalizeError::InvalidHint,
+        NormalizeError::InvalidConfiguration,
+        NormalizeError::LimitExceeded(LimitKind::Input),
+        NormalizeError::Cancelled,
+        NormalizeError::Unresolved(Vec::new()),
+        NormalizeError::Internal,
+    ];
+    for error in &errors {
+        // No wildcard: a new variant fails to compile here until it is listed above.
+        match error {
+            NormalizeError::InvalidInput
+            | NormalizeError::InvalidHint
+            | NormalizeError::InvalidConfiguration
+            | NormalizeError::LimitExceeded(_)
+            | NormalizeError::Cancelled
+            | NormalizeError::Unresolved(_)
+            | NormalizeError::Internal => {}
+        }
+    }
+    errors
+}
+
 #[cfg(test)]
 mod tests {
     use super::{LimitKind, NormalizeError};
-
-    #[test]
-    fn error_codes_are_unique() {
-        let errors = [
-            NormalizeError::InvalidInput,
-            NormalizeError::InvalidHint,
-            NormalizeError::InvalidConfiguration,
-            NormalizeError::LimitExceeded(LimitKind::Input),
-            NormalizeError::Cancelled,
-            NormalizeError::Unresolved(Vec::new()),
-            NormalizeError::Internal,
-        ];
-        let codes = errors.each_ref().map(NormalizeError::code);
-        for (index, code) in codes.iter().enumerate() {
-            assert!(!codes[..index].contains(code), "{code}");
-        }
-    }
 
     #[test]
     fn limit_messages_identify_the_bounded_resource() {
