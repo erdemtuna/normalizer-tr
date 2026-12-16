@@ -43,8 +43,9 @@ enum Failure {
     InvalidInput,
     InvalidHint,
     InvalidConfiguration,
-    LimitExceeded { limit: &'static str },
+    LimitExceeded { limit: LimitKind },
     Cancelled,
+    DeadlineExceeded,
     Unresolved { issues: Vec<Issue> },
     Internal,
 }
@@ -69,17 +70,13 @@ impl From<NormalizeError> for Outcome {
             NormalizeError::InvalidInput => Failure::InvalidInput,
             NormalizeError::InvalidHint => Failure::InvalidHint,
             NormalizeError::InvalidConfiguration => Failure::InvalidConfiguration,
-            NormalizeError::LimitExceeded(kind) => Failure::LimitExceeded {
-                limit: match kind {
-                    LimitKind::Input => "Input",
-                    LimitKind::Hints => "Hints",
-                    LimitKind::Candidates => "Candidates",
-                    LimitKind::Result => "Result",
-                },
-            },
+            NormalizeError::LimitExceeded(limit) => Failure::LimitExceeded { limit },
             NormalizeError::Cancelled => Failure::Cancelled,
+            NormalizeError::DeadlineExceeded => Failure::DeadlineExceeded,
             NormalizeError::Unresolved(issues) => Failure::Unresolved { issues },
             NormalizeError::Internal => Failure::Internal,
+            // An error added to the core without a wire code is an engine fault.
+            _ => Failure::Internal,
         };
         Self::Error { failure, message }
     }

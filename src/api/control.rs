@@ -43,8 +43,10 @@ impl WorkControl {
     ///
     /// This is a snapshot, not a guarantee that future work can proceed. It does
     /// not report deadline expiry or synchronize access to other data. Cooperative
-    /// checks still apply; an expired deadline can produce
-    /// [`NormalizeError::Cancelled`] even when this returns `false`.
+    /// checks still apply: an expired deadline produces
+    /// [`NormalizeError::DeadlineExceeded`] while this returns `false`, and
+    /// explicit cancellation produces [`NormalizeError::Cancelled`] even when the
+    /// deadline has also expired.
     ///
     /// ```
     /// use normalizer_tr::WorkControl;
@@ -60,13 +62,15 @@ impl WorkControl {
     pub fn is_cancelled(&self) -> bool {
         self.cancelled.load(Ordering::Relaxed)
     }
+    /// Explicit cancellation wins over an expired deadline.
     pub(crate) fn check(&self) -> Result<(), NormalizeError> {
-        if self.is_cancelled()
-            || self
-                .deadline
-                .is_some_and(|deadline| Instant::now() >= deadline)
-        {
+        if self.is_cancelled() {
             Err(NormalizeError::Cancelled)
+        } else if self
+            .deadline
+            .is_some_and(|deadline| Instant::now() >= deadline)
+        {
+            Err(NormalizeError::DeadlineExceeded)
         } else {
             Ok(())
         }

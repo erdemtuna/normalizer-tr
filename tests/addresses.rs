@@ -559,11 +559,14 @@ fn repeated_fields_respect_controls_and_existing_work_limits() {
     let cancelled = WorkControl::default();
     cancelled.cancel();
     let deadline = WorkControl::new(Some(Instant::now() - Duration::from_secs(1)));
-    for control in [cancelled, deadline] {
+    for (control, expected) in [
+        (cancelled, NormalizeError::Cancelled),
+        (deadline, NormalizeError::DeadlineExceeded),
+    ] {
         for policy in POLICIES {
             assert_eq!(
                 normalizer.normalize_controlled(&input, &options(policy), &control),
-                Err(NormalizeError::Cancelled)
+                Err(expected.clone())
             );
         }
     }

@@ -3,7 +3,7 @@
 
 use normalizer_tr::{
     AmbiguityPolicy, FallbackClass, FallbackReason, FallbackStrategy, HintKind, IssueCategory,
-    NormalizeOptions, Normalizer, SegmentKind,
+    LimitKind, NormalizeOptions, Normalizer, SegmentKind,
 };
 
 fn labels<T: serde::Serialize>(values: &[T]) -> Vec<serde_json::Value> {
@@ -200,6 +200,18 @@ fn serialized_public_labels_remain_explicit() {
         .as_array()
         .unwrap()
         .to_vec()
+    );
+    assert_eq!(
+        labels(&[
+            LimitKind::Input,
+            LimitKind::Hints,
+            LimitKind::Candidates,
+            LimitKind::Result,
+        ]),
+        serde_json::json!(["Input", "Hints", "Candidates", "Result"])
+            .as_array()
+            .unwrap()
+            .to_vec()
     );
 }
 

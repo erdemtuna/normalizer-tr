@@ -647,6 +647,8 @@ Default Preserve returns useful partial work, `complete = false` and structured
 issues. Reject returns `NormalizeError::Unresolved` with the same diagnostics
 and no normalized result. Invalid input/hints/configuration, cancellation,
 deadlines, resource limits and internal failures remain real errors in every policy.
+Explicit cancellation returns `Cancelled`; an expired deadline returns
+`DeadlineExceeded`. When both hold, `Cancelled` wins.
 
 Error messages are human-readable, not a stable contract, and may change in any
 release. Match on Rust error variants and `LimitKind`, Python `code` and

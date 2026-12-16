@@ -30,6 +30,15 @@ JavaScript `message`), issue `explanation` text, the `NORMALIZER_ID` value,
 which changes with every release, and performance. Match on error codes and
 issue categories instead of text.
 
+### Open enums and labels
+
+`SegmentKind`, `IssueCategory`, `FallbackClass`, `FallbackReason`,
+`FallbackStrategy`, `LimitKind`, `NormalizeError` and `HintKind` are
+`#[non_exhaustive]`; `AmbiguityPolicy` is exhaustive. A minor release can add a
+variant, and with it a label, error code or limit kind in every binding. Match
+with a default branch. Removing or renaming a variant or label is a breaking
+change.
+
 ### Rule identifiers
 
 A `rule_id` is dot-separated lowercase ASCII alphanumeric words. The first word
@@ -42,6 +51,7 @@ change, and the changelog lists the old and new values.
 | Change | Before 1.0 | From 1.0 |
 |---|---|---|
 | Breaking API change, such as a new variant in an exhaustive enum, a renamed label, a changed default or a lowered limit | minor | major |
+| New variant in a `#[non_exhaustive]` enum, with its label, error code or limit kind | minor | minor |
 | Intentional behavior change | minor | minor |
 | Higher minimum Rust, Python or Node.js version | minor | minor |
 | Backward-compatible API addition | minor or patch | minor |

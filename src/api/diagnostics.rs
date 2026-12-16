@@ -4,6 +4,7 @@ use super::SourceRange;
 /// Source family attempted before fallback rendering.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[non_exhaustive]
 pub enum FallbackClass {
     /// Exact numeric notation.
     Number,
@@ -49,6 +50,7 @@ labels!(FallbackClass {
 /// Why a primary reading was unavailable; contains no copied source values.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[non_exhaustive]
 pub enum FallbackReason {
     /// Insufficient source reading intent or context.
     MissingIntent,
@@ -79,6 +81,7 @@ labels!(FallbackReason {
 /// Applied source-faithful rendering strategy.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[non_exhaustive]
 pub enum FallbackStrategy {
     /// A validated number or neutral sentence-final numeric period.
     PreferredNumber,
@@ -143,6 +146,7 @@ impl FallbackDiagnostic {
 /// Machine-readable reason for preserved linguistic work.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[non_exhaustive]
 pub enum IssueCategory {
     /// Multiple or insufficiently cued readings.
     Ambiguous,

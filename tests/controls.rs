@@ -77,9 +77,15 @@ fn engineering_failures_are_errors_in_all_policies() {
         assert!(!deadline.is_cancelled());
         assert_eq!(
             normalizer.normalize_controlled("25 TL", &options, &deadline),
-            Err(NormalizeError::Cancelled)
+            Err(NormalizeError::DeadlineExceeded)
         );
         assert!(!deadline.is_cancelled());
+        deadline.cancel();
+        assert_eq!(
+            normalizer.normalize_controlled("25 TL", &options, &deadline),
+            Err(NormalizeError::Cancelled),
+            "explicit cancellation wins over an expired deadline"
+        );
     }
     assert!(
         normalizer
@@ -144,7 +150,7 @@ fn derived_deadlines_are_independent_but_cancellation_is_shared() {
         let unbounded = expired.with_deadline(None);
         assert_eq!(
             normalizer.normalize_controlled(input, &options, &expired),
-            Err(NormalizeError::Cancelled)
+            Err(NormalizeError::DeadlineExceeded)
         );
         assert!(!expired.is_cancelled());
         for active in [&control, &unbounded] {

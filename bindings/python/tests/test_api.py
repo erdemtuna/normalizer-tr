@@ -368,10 +368,19 @@ def test_deadline_is_a_real_monotonic_core_error(policy: str) -> None:
         except NormalizationError as error:
             errors.append(error.code)
         assert token.is_cancelled() is False
-    assert set(errors) == {"cancelled"}
+    assert set(errors) == {"deadline_exceeded"}
     assert n.normalize(
         "ö 25 TL", ambiguity_policy=policy, cancellation=token
     ) == n.normalize("ö 25 TL", ambiguity_policy=policy)
+    token.cancel()
+    with pytest.raises(NormalizationError) as cancelled:
+        n.normalize(
+            "a" + "\u0315\u0300" * 8000,
+            ambiguity_policy=policy,
+            cancellation=token,
+            deadline_ms=1,
+        )
+    assert cancelled.value.code == "cancelled", "cancellation wins over the deadline"
 
 
 def test_actual_concurrent_calls_and_other_thread_cancellation() -> None:

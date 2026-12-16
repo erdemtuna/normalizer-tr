@@ -870,7 +870,10 @@ fn following_hint_does_not_hide_cancellation_or_expired_deadlines() {
         let cancelled = normalizer_tr::WorkControl::default();
         cancelled.cancel();
         let expired = normalizer_tr::WorkControl::new(Some(std::time::Instant::now()));
-        for control in [cancelled, expired] {
+        for (control, expected) in [
+            (cancelled, NormalizeError::Cancelled),
+            (expired, NormalizeError::DeadlineExceeded),
+        ] {
             assert_eq!(
                 n.normalize_controlled(
                     "3/4 /12",
@@ -879,7 +882,7 @@ fn following_hint_does_not_hide_cancellation_or_expired_deadlines() {
                         .with_hints(vec![Hint::new(SourceRange::new(4, 7), HintKind::Digits)]),
                     &control
                 ),
-                Err(NormalizeError::Cancelled)
+                Err(expected.clone())
             );
         }
     }

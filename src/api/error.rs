@@ -4,6 +4,8 @@ use std::fmt;
 
 /// Resource limit which was exceeded.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[non_exhaustive]
 pub enum LimitKind {
     /// Original UTF-8 input length.
     Input,
@@ -39,6 +41,7 @@ impl LimitKind {
 /// and may change in any release. Match on the error variant and [`LimitKind`],
 /// or use the stable [`code`](Self::code), instead of parsing the message.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum NormalizeError {
     /// Empty/all-whitespace input or unsupported control/Bidi_Control characters.
     InvalidInput,
@@ -48,8 +51,14 @@ pub enum NormalizeError {
     InvalidConfiguration,
     /// A documented resource limit was exceeded.
     LimitExceeded(LimitKind),
-    /// Cooperative cancellation or monotonic deadline.
+    /// Explicit cooperative cancellation through [`WorkControl::cancel`].
+    ///
+    /// [`WorkControl::cancel`]: crate::WorkControl::cancel
     Cancelled,
+    /// The monotonic deadline expired before work finished.
+    ///
+    /// Explicit cancellation takes precedence when both conditions hold.
+    DeadlineExceeded,
     /// Strict-mode unresolved linguistic diagnostics.
     Unresolved(Vec<Issue>),
     /// Unexpected violated internal invariant.
@@ -69,6 +78,7 @@ impl NormalizeError {
             Self::InvalidConfiguration => "invalid_configuration",
             Self::LimitExceeded(_) => "limit_exceeded",
             Self::Cancelled => "cancelled",
+            Self::DeadlineExceeded => "deadline_exceeded",
             Self::Unresolved(_) => "unresolved",
             Self::Internal => "internal",
         }
@@ -88,7 +98,8 @@ impl fmt::Display for NormalizeError {
                     kind.resource()
                 );
             }
-            Self::Cancelled => "normalization was cancelled or its deadline expired",
+            Self::Cancelled => "normalization was cancelled",
+            Self::DeadlineExceeded => "normalization deadline expired",
             Self::Unresolved(_) => "strict normalization contains unresolved linguistic work",
             Self::Internal => "normalization invariant failed",
         };
@@ -100,13 +111,14 @@ impl std::error::Error for NormalizeError {}
 
 /// One value of every error variant, for label tests.
 #[cfg(test)]
-pub(crate) fn every_error() -> [NormalizeError; 7] {
+pub(crate) fn every_error() -> [NormalizeError; 8] {
     let errors = [
         NormalizeError::InvalidInput,
         NormalizeError::InvalidHint,
         NormalizeError::InvalidConfiguration,
         NormalizeError::LimitExceeded(LimitKind::Input),
         NormalizeError::Cancelled,
+        NormalizeError::DeadlineExceeded,
         NormalizeError::Unresolved(Vec::new()),
         NormalizeError::Internal,
     ];
@@ -119,6 +131,7 @@ pub(crate) fn every_error() -> [NormalizeError; 7] {
             | NormalizeError::InvalidConfiguration
             | NormalizeError::LimitExceeded(_)
             | NormalizeError::Cancelled
+            | NormalizeError::DeadlineExceeded
             | NormalizeError::Unresolved(_)
             | NormalizeError::Internal => {}
         }

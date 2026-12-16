@@ -9,6 +9,7 @@ from .dependencies import check_tool_pins, tool_version, write_locked_requiremen
 from .gate import require_ci
 from .performance_scope import select_performance_changes
 from .scope import select_ci_scope
+from .semver import checkout_release_type
 
 
 def main() -> None:
@@ -23,6 +24,7 @@ def main() -> None:
             "locked-requirements",
             "performance-reference",
             "performance-scope",
+            "semver-release-type",
         ),
     )
     parser.add_argument("--base")
@@ -61,6 +63,10 @@ def main() -> None:
             append_step_summary(summary)
     elif args.action == "performance-scope":
         select_performance_changes(args.base_checkout)
+    elif args.action == "semver-release-type":
+        if not args.base_checkout:
+            parser.error("semver-release-type requires --base-checkout")
+        print(checkout_release_type(args.base_checkout, Path.cwd()))
 
 
 if __name__ == "__main__":

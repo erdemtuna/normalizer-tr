@@ -142,9 +142,12 @@ the Unreleased `### Behavior changes` section of the changelog; the failure list
 the changed inputs and policies. A new fixture input whose outcome is the same at
 the base does not trigger it, and neither does an input that panicked or returned
 an internal error at the base and no longer does: list that patch-level fix
-under another heading, such as `### Fixes`. Any head panic fails the job. Rust breaking API
-changes fail the patch-level compatibility check even when a version is bumped;
-changing that policy requires an explicit breaking-change decision.
+under another heading, such as `### Fixes`. Any head panic fails the job. The Rust API
+check is patch-level unless the core version's 0.x minor increases, as in the
+breaking PR that bumps `0.10.0` to `0.11.0`; that PR is then checked as a
+breaking release (`scripts/ci/semver.py`). Every other PR, including later ones
+in the same release cycle, must stay patch-compatible. After 1.0 the check stays
+patch-level until a post-1.0 policy is decided.
 
 Add positive, negative and mixed-sentence tests. Assert completeness, issue
 scope and byte ranges as well as text. Preserve matched-invalid compounds

@@ -188,5 +188,11 @@ The npm version tracks the Rust/Python release and follows the shared
 for API and reading changes. For this package, the public API is the root ESM API
 and declarations, initialization, policy defaults, result and error variants,
 labels, UTF-8 ranges and documented runtime requirements.
+
+Labels are open sets: a minor release can add result labels (segment kinds,
+issue categories, fallback classes, reasons and strategies), error codes and
+limits. Error codes and limits are closed unions in each release's
+declarations, so `never`-based exhaustiveness checks may need a new branch after
+an upgrade; keep a default branch for unknown values.
 `normalizer-tr/wasm` is a static asset path, not a supported raw WASM ABI.
 Match on `code`, `limit` and issue `category`, not on `message` or `explanation` text.

@@ -238,11 +238,12 @@ mod tests {
         for input in ["", "word\r\nword", "ö", "o\u{308}"] {
             let cancelled = WorkControl::default();
             cancelled.cancel();
-            for control in [cancelled, WorkControl::new(Some(Instant::now()))] {
-                assert!(matches!(
-                    SourceMap::new(input, &control),
-                    Err(NormalizeError::Cancelled)
-                ));
+            let expired = WorkControl::new(Some(Instant::now()));
+            for (control, expected) in [
+                (cancelled, NormalizeError::Cancelled),
+                (expired, NormalizeError::DeadlineExceeded),
+            ] {
+                assert_eq!(SourceMap::new(input, &control).err(), Some(expected));
             }
         }
     }

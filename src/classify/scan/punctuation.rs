@@ -246,7 +246,7 @@ mod tests {
         let expired = WorkControl::new(Some(Instant::now() - Duration::from_secs(1)));
         assert_eq!(
             expression_range(&source, 0, &[], &expired),
-            Err(NormalizeError::Cancelled)
+            Err(NormalizeError::DeadlineExceeded)
         );
     }
 }

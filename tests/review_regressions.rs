@@ -43,7 +43,7 @@ fn malformed_comma_tokens_keep_outcomes_and_observe_controls() {
             let expired = WorkControl::new(Some(Instant::now() - Duration::from_secs(1)));
             assert_eq!(
                 n.normalize_controlled(&source, &options(policy), &expired),
-                Err(NormalizeError::Cancelled)
+                Err(NormalizeError::DeadlineExceeded)
             );
         }
     }

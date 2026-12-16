@@ -237,9 +237,11 @@ class ReportAdmissionTests(ReportTestCase):
         validate_outcome(
             {"error": "LimitExceeded", "limit": "Candidates"}, "word", "error"
         )
-        validate_outcome({"error": "Cancelled"}, "word", "deadline", deadline=True)
+        for code in ("DeadlineExceeded", "Cancelled"):
+            validate_outcome({"error": code}, "word", "deadline", deadline=True)
         for value in (
             {"error": "Cancelled"},
+            {"error": "DeadlineExceeded"},
             {"error": "Internal"},
             {"error": "InvalidConfiguration"},
             {"error": "LimitExceeded"},
@@ -250,6 +252,7 @@ class ReportAdmissionTests(ReportTestCase):
                 validate_outcome(value, "word", "error")
         for code, issues, limit in (
             ("cancelled", [], None),
+            ("deadline_exceeded", [], None),
             ("unresolved", [], None),
             ("invalid_hint", [], "input"),
             ("limit_exceeded", [], None),

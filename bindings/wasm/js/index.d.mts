@@ -70,6 +70,10 @@ export interface NormalizeResult {
   fallback_used: boolean;
 }
 
+/**
+ * Error codes and limits are closed in each release, but later minor releases can
+ * add members. Keep a default branch instead of relying on `never` exhaustiveness.
+ */
 export type NormalizeOutcome =
   | { status: "ok"; result: NormalizeResult }
   | ({
@@ -80,7 +84,14 @@ export type NormalizeOutcome =
       | { code: "Unresolved"; issues: Issue[] }
       | { code: "LimitExceeded"; limit: "Input" | "Hints" | "Candidates" | "Result" }
       | {
-          code: "InvalidOptions" | "InvalidInput" | "InvalidHint" | "InvalidConfiguration" | "Cancelled" | "Internal";
+          code:
+            | "InvalidOptions"
+            | "InvalidInput"
+            | "InvalidHint"
+            | "InvalidConfiguration"
+            | "Cancelled"
+            | "DeadlineExceeded"
+            | "Internal";
         }
     ));
 
