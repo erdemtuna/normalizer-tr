@@ -9,15 +9,24 @@ from unittest.mock import patch
 
 from scripts.common import ROOT, version
 from scripts.release.artifacts import main
+from scripts.release.manifest import core_archive_name
 from scripts.release.registry import (
     PUBLICATION_MAX_ATTEMPTS,
     PUBLICATION_RETRY_DELAY_SECONDS,
     verify_registry,
 )
+from scripts.release.source import INSPECT_JOB, SourceProvenance
 
 from .fixtures import http_error
 
 VERSION = version()
+SOURCE_RUN = "40506752379"
+SOURCE_HEAD = "a" * 40
+
+
+def workflow_job(workflow: str, job: str) -> str:
+    """Return one top-level job block from a workflow file."""
+    return workflow.split(f"\n  {job}:\n", 1)[1].split("\n\n  ", 1)[0]
 
 
 class PublicationTests(unittest.TestCase):
@@ -27,16 +36,7 @@ class PublicationTests(unittest.TestCase):
             {"name": "first.whl", "sha256": "first"},
             {"name": "second.whl", "sha256": "second"},
         ]
-        (self.root / "release-manifest.json").write_text(
-            json.dumps(
-                {
-                    "version": VERSION,
-                    "python_artifacts": self.expected,
-                    "core": {"name": "core.crate", "sha256": "core"},
-                }
-            ),
-            encoding="utf-8",
-        )
+        self.write_manifest()
         self.fetch = self.enterContext(patch("scripts.release.registry.fetch_json"))
         self.download = self.enterContext(patch("scripts.release.registry.download"))
         self.consume = self.enterContext(
@@ -45,6 +45,21 @@ class PublicationTests(unittest.TestCase):
         self.sleep = self.enterContext(patch("scripts.release.registry.time.sleep"))
         self.log = self.enterContext(patch("sys.stderr", new_callable=io.StringIO))
         self.output_number = 0
+
+    def write_manifest(self, **changes: Any) -> None:
+        (self.root / "release-manifest.json").write_text(
+            json.dumps(
+                {
+                    "version": VERSION,
+                    "workflow_run_id": SOURCE_RUN,
+                    "source_head": SOURCE_HEAD,
+                    "python_artifacts": self.expected,
+                    "core": {"name": core_archive_name(VERSION), "sha256": "core"},
+                    **changes,
+                }
+            ),
+            encoding="utf-8",
+        )
 
     def metadata(
         self, rows: list[dict[str, str]] | None = None
@@ -60,7 +75,13 @@ class PublicationTests(unittest.TestCase):
             ]
         }
 
-    def verify(self, *, wait: bool = True, registries: list[str] | None = None) -> None:
+    def verify(
+        self,
+        *,
+        wait: bool = True,
+        registries: list[str] | None = None,
+        source: SourceProvenance | None = None,
+    ) -> None:
         self.output_number += 1
         self.output = self.root / str(self.output_number)
         verify_registry(
@@ -68,6 +89,7 @@ class PublicationTests(unittest.TestCase):
             registries or ["pypi"],
             self.output,
             wait_for_publication=wait,
+            source=source,
         )
 
     def results(self) -> Any:
@@ -232,6 +254,103 @@ class PublicationTests(unittest.TestCase):
         self.fetch.assert_not_called()
         self.assertFalse(self.output.exists())
 
+    def test_unsafe_manifest_names_fail_before_any_network_or_output(self) -> None:
+        for name in (
+            "",
+            ".",
+            "..",
+            ".hidden.whl",
+            "../first.whl",
+            "dist/first.whl",
+            "/first.whl",
+            "dist\\first.whl",
+            "C:first.whl",
+            "first.whl\x00",
+            7,
+        ):
+            with self.subTest(name=name):
+                self.write_manifest(python_artifacts=[{"name": name, "sha256": "x"}])
+                with self.assertRaisesRegex(RuntimeError, "unsafe release manifest"):
+                    self.verify(wait=False)
+                self.fetch.assert_not_called()
+                self.assertFalse(self.output.exists())
+
+    def test_core_archive_name_must_match_the_release(self) -> None:
+        for name in (
+            "core.crate",
+            "../normalizer-tr.crate",
+            "normalizer-tr-0.0.0.crate",
+        ):
+            with self.subTest(name=name):
+                self.write_manifest(core={"name": name, "sha256": "core"})
+                with self.assertRaisesRegex(RuntimeError, "core archive name"):
+                    self.verify(wait=False, registries=["crates"])
+                self.fetch.assert_not_called()
+                self.assertFalse(self.output.exists())
+
+    def test_source_provenance_is_checked_before_any_network(self) -> None:
+        for source in (
+            SourceProvenance("1", SOURCE_HEAD),
+            SourceProvenance(SOURCE_RUN, "b" * 40),
+        ):
+            with (
+                self.subTest(source=source),
+                self.assertRaisesRegex(RuntimeError, "differs from the validated"),
+            ):
+                self.verify(wait=False, source=source)
+            self.fetch.assert_not_called()
+            self.assertFalse(self.output.exists())
+        self.fetch.return_value = self.metadata()
+        self.verify(wait=False, source=SourceProvenance(SOURCE_RUN, SOURCE_HEAD))
+        self.assertEqual(self.results()["pypi"], {"status": "verified", "files": 2})
+
+    def test_cli_passes_source_provenance_as_one_pair(self) -> None:
+        arguments = [
+            "release-artifacts",
+            "registry",
+            str(self.root),
+            "--registry",
+            "pypi",
+            "--output",
+            str(self.root / "out"),
+        ]
+        for flags in (["--source-run", SOURCE_RUN], ["--source-head", SOURCE_HEAD]):
+            with (
+                self.subTest(flags=flags),
+                patch("sys.argv", arguments + flags),
+                patch("scripts.release.artifacts.verify_registry") as verify,
+                self.assertRaises(SystemExit),
+            ):
+                main()
+            verify.assert_not_called()
+        pair = ["--source-run", SOURCE_RUN, "--source-head", SOURCE_HEAD]
+        with (
+            patch("sys.argv", arguments + pair),
+            patch("scripts.release.artifacts.verify_registry") as verify,
+        ):
+            main()
+        self.assertEqual(
+            verify.call_args.kwargs["source"], SourceProvenance(SOURCE_RUN, SOURCE_HEAD)
+        )
+
+    def test_cli_resolves_the_source_run(self) -> None:
+        with (
+            patch(
+                "sys.argv",
+                [
+                    "release-artifacts",
+                    "source-run",
+                    "--run",
+                    SOURCE_RUN,
+                    "--repository",
+                    "owner/repo",
+                ],
+            ),
+            patch("scripts.release.artifacts.resolve_source_run") as resolve,
+        ):
+            main()
+        resolve.assert_called_once_with(SOURCE_RUN, "owner/repo")
+
     def test_cli_passes_wait_flag_explicitly(self) -> None:
         with (
             patch(
@@ -255,6 +374,7 @@ class PublicationTests(unittest.TestCase):
             ["pypi"],
             (self.root / "out").resolve(),
             wait_for_publication=True,
+            source=None,
         )
 
     def test_workflow_waits_only_after_upload_and_isolates_recovery(self) -> None:
@@ -274,3 +394,40 @@ class PublicationTests(unittest.TestCase):
         self.assertNotIn("id-token", recovery)
         self.assertNotIn("pypa/gh-action-pypi-publish", recovery)
         self.assertNotIn("--wait-for-publication", recovery)
+
+    def test_recovery_downloads_only_a_validated_source_run(self) -> None:
+        workflow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        header, *steps = workflow_job(workflow, "verify-published").split("\n      - ")
+
+        def step(marker: str) -> int:
+            (index,) = [i for i, text in enumerate(steps) if marker in text]
+            return index
+
+        validate = step("artifacts source-run --run")
+        download = step("actions/download-artifact@")
+        verify = step("artifacts registry verified")
+        self.assertLess(validate, download)
+        self.assertLess(download, verify)
+        self.assertIn("id: source", steps[validate])
+        self.assertIn(
+            "artifact-ids: ${{ steps.source.outputs.artifact-id }}", steps[download]
+        )
+        self.assertIn("run-id: ${{ steps.source.outputs.run-id }}", steps[download])
+        self.assertNotIn("inputs.", steps[download])
+        self.assertIn("SOURCE_HEAD: ${{ steps.source.outputs.head }}", steps[verify])
+        self.assertIn(
+            '--source-run "$SOURCE_RUN" --source-head "$SOURCE_HEAD"', steps[verify]
+        )
+        readers = [text for text in steps if "inputs.verify_run" in text]
+        self.assertEqual(readers, [steps[0], steps[validate]])
+        self.assertNotIn("gh run download", workflow)
+        self.assertIn("actions: read", header)
+        self.assertNotIn("environment:", header)
+        self.assertTrue(
+            workflow_job(workflow, "inspect").startswith(f"    name: {INSPECT_JOB}\n")
+        )
+        for job in ("preflight", "wheels", "source", "inspect", "publish"):
+            with self.subTest(job=job):
+                block = workflow_job(workflow, job)
+                self.assertNotIn("run-id:", block)
+                self.assertNotIn("github-token:", block)

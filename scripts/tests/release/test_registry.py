@@ -8,6 +8,7 @@ from unittest.mock import patch
 from urllib.parse import urlsplit
 
 from scripts.common import version
+from scripts.release.manifest import core_archive_name
 from scripts.release.registry import (
     NETWORK_TIMEOUT,
     check_registry_files,
@@ -145,7 +146,7 @@ class RegistryTests(unittest.TestCase):
         record = {
             "version": VERSION,
             "python_artifacts": [{"name": "wheel.whl", "sha256": wheel_sha}],
-            "core": {"name": "normalizer-tr.crate", "sha256": core_sha},
+            "core": {"name": core_archive_name(VERSION), "sha256": core_sha},
         }
         (root / "release-manifest.json").write_text(
             json.dumps(record), encoding="utf-8"

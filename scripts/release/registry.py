@@ -1,6 +1,7 @@
 import json
 import os
 import platform
+import re
 import subprocess
 import sys
 import time
@@ -14,10 +15,16 @@ from typing import Any, NotRequired, Protocol, TypedDict
 
 from scripts.common import ROOT, JsonMapping, sha, version, write
 
+from .manifest import core_archive_name
+from .source import SourceProvenance, check_manifest_provenance
+
 NETWORK_TIMEOUT = 30
 DOWNLOAD_CHUNK_BYTES = 1024 * 1024
 PUBLICATION_MAX_ATTEMPTS = 5
 PUBLICATION_RETRY_DELAY_SECONDS = 5
+# Manifest names become registry URLs and local paths: no separators, drive
+# prefixes or leading dots.
+SAFE_FILE_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._+-]*")
 
 
 class RegistryResult(TypedDict):
@@ -233,12 +240,27 @@ def consume_crates(directory: Path, record: JsonMapping) -> None:
         )
 
 
+def check_manifest_names(record: JsonMapping, registries: Sequence[str]) -> None:
+    if "pypi" in registries:
+        for row in record["python_artifacts"]:
+            name = row["name"]
+            if not isinstance(name, str) or not SAFE_FILE_NAME.fullmatch(name):
+                raise RuntimeError(f"unsafe release manifest file name: {name!r}")
+    if "crates" in registries and record["core"]["name"] != core_archive_name(
+        record["version"]
+    ):
+        raise RuntimeError(
+            "release manifest core archive name differs from the release"
+        )
+
+
 def verify_registry(
     directory: Path,
     registries: Sequence[str],
     output: Path,
     *,
     wait_for_publication: bool = False,
+    source: SourceProvenance | None = None,
 ) -> None:
     if wait_for_publication and "pypi" not in registries:
         raise RuntimeError("publication waiting requires the PyPI registry")
@@ -249,6 +271,9 @@ def verify_registry(
         raise RuntimeError(
             "check out the release version before verifying its consumers"
         )
+    check_manifest_names(record, registries)
+    if source is not None:
+        check_manifest_provenance(record, source)
     output.mkdir()
     results: dict[str, RegistryResult] = {}
     for registry in registries:

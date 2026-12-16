@@ -5,6 +5,7 @@ from .inspection import PLATFORMS, PYTHONS, inspect
 from .manifest import manifest, verify
 from .preflight import check_versions, preflight
 from .registry import verify_registry
+from .source import SourceProvenance, resolve_source_run
 
 
 def main() -> None:
@@ -37,7 +38,20 @@ def main() -> None:
         action="store_true",
         help="Bounded waiting for missing, just-published PyPI metadata only",
     )
+    registry.add_argument(
+        "--source-run", help="Validated source run that must match the manifest"
+    )
+    registry.add_argument(
+        "--source-head", help="Validated tag commit that must match the manifest"
+    )
+    source = commands.add_parser("source-run")
+    source.add_argument("--run", required=True)
+    source.add_argument("--repository", required=True)
     args = parser.parse_args()
+    if args.action == "registry" and (args.source_run is None) != (
+        args.source_head is None
+    ):
+        parser.error("--source-run and --source-head are required together")
     if args.action == "inspect":
         inspect(args.directory, args.python, args.platform, sdist=args.sdist)
     elif args.action == "manifest":
@@ -48,12 +62,17 @@ def main() -> None:
         preflight(args.tag, args.repository)
     elif args.action == "versions":
         check_versions()
+    elif args.action == "source-run":
+        resolve_source_run(args.run, args.repository)
     else:
         verify_registry(
             args.directory.resolve(),
             args.registry,
             args.output.resolve(),
             wait_for_publication=args.wait_for_publication,
+            source=None
+            if args.source_run is None
+            else SourceProvenance(args.source_run, args.source_head),
         )
 
 
