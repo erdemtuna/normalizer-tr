@@ -11,9 +11,8 @@ core, builds the Python binding and checks the WASM binding with 1.94.0, and eac
 release builds the published sdist with it. `rust-toolchain.toml` pins
 repository and release builds only; the crate and sdist omit it, so source
 builds use the consumer's Rust. The toolchain file includes rustfmt/Clippy.
-Python release tests
-cover ordinary CPython 3.11–3.14 on the selected Windows/Linux/macOS platforms.
-On Windows, install the MSVC C++ build tools.
+Python release tests cover ordinary CPython 3.11–3.14 on the selected
+Windows/Linux/macOS platforms. On Windows, install the MSVC C++ build tools.
 
 ```powershell
 git clone https://github.com/erdemtuna/normalizer-tr.git
