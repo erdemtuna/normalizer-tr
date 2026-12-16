@@ -359,6 +359,16 @@ class WorkflowPolicyTests(unittest.TestCase):
                     )
                     self.assertEqual(len(problems), 1, problems)
                     self.assertIn("pass it through `env`", problems[0])
+        defaults = (
+            "on:\n  workflow_run:\npermissions: {}\njobs:\n  measure:\n"
+            "    runs-on: ubuntu-24.04\n    permissions: {}\n    defaults:\n"
+            "      run:\n        shell: bash ${{ github.event.workflow_run.head_branch }} {0}\n"
+            "    steps:\n      - run: echo inherited\n      - shell: bash\n        run: echo own\n"
+        )
+        self.assertEqual(
+            [row.split(": ", 3)[2] for row in violations("defaults", defaults)],
+            ["step 1 (run)"],
+        )
         # Unprivileged runs hold only their own event's token, so the rule is scoped.
         unprivileged = workflow(
             "pull_request:",

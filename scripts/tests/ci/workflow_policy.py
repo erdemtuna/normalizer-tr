@@ -37,8 +37,8 @@ Triggers outside `UNPRIVILEGED_TRIGGERS`, such as `workflow_run` and
 `pull_request_target`, may run the default branch's workflow with a
 write-capable token on behalf of untrusted events. Such workflows grant nothing
 at the top level (`permissions: {}`), declare a `permissions` mapping on every
-job, and interpolate no expression into a step's `run`, `shell` or
-inline-script input: values reach scripts only through `env`, where the shell
+job, and interpolate no expression into a step's `run`, `shell` (including the
+inherited `defaults.run.shell`) or inline-script input: values reach scripts only through `env`, where the shell
 treats them as data. Expressions in other action inputs, and steps of composite
 actions or called workflows, are out of scope for this rule.
 """
@@ -187,19 +187,20 @@ def workflow_model(label: str, text: str) -> Workflow:
     if "runs" in document:
         runs = mapping(document["runs"], f"{label}: runs")
         steps = sequence(runs.get("steps"), f"{label}: runs: steps")
-        return Workflow(None, (job_model(label, {}, steps, ""),))
+        return Workflow(None, (Job(label, step_models(label, {}, steps, ""), ""),))
     workflow_env = mapping(document.get("env"), f"{label}: env")
+    workflow_shell = default_shell(document, label)
     jobs = []
     for name, value in mapping(document.get("jobs"), f"{label}: jobs").items():
         context = f"{label}: {name}"
         job = mapping(value, context)
         env = {**workflow_env, **mapping(job.get("env"), f"{context}: env")}
         steps = sequence(job.get("steps"), f"{context}: steps")
+        shell = default_shell(job, context) or workflow_shell
         jobs.append(
-            job_model(
+            Job(
                 context,
-                env,
-                steps,
+                step_models(context, env, steps, shell),
                 scalar(job.get("uses"), context),
                 job.get("permissions"),
             )
@@ -218,6 +219,14 @@ def workflow_model(label: str, text: str) -> Workflow:
     )
 
 
+def default_shell(owner: dict[str, Node], label: str) -> str:
+    """Return the `defaults.run.shell` that steps without their own `shell` use."""
+    defaults = mapping(owner.get("defaults"), f"{label}: defaults")
+    return scalar(
+        mapping(defaults.get("run"), f"{label}: defaults: run").get("shell"), label
+    )
+
+
 def trigger_names(node: Node, label: str) -> frozenset[str]:
     if isinstance(node, str):
         return frozenset({node})
@@ -226,13 +235,10 @@ def trigger_names(node: Node, label: str) -> frozenset[str]:
     return frozenset(mapping(node, f"{label}: on"))
 
 
-def job_model(
-    label: str,
-    env: dict[str, Node],
-    steps: list[Node],
-    reusable_workflow: str,
-    permissions: Node = None,
-) -> Job:
+def step_models(
+    label: str, env: dict[str, Node], steps: list[Node], shell: str
+) -> tuple[Step, ...]:
+    """Model `steps` with their inherited `env` and default `shell`."""
     models = []
     for number, node in enumerate(steps, 1):
         context = f"{label}: step {number}"
@@ -247,10 +253,10 @@ def job_model(
                 env={**env, **mapping(step.get("env"), context)},
                 run=scalar(step.get("run"), context),
                 id=scalar(step.get("id"), context),
-                shell=scalar(step.get("shell"), context),
+                shell=scalar(step.get("shell"), context) or shell,
             )
         )
-    return Job(label, tuple(models), reusable_workflow, permissions)
+    return tuple(models)
 
 
 def job_violations(job: Job, workflow: Workflow) -> Iterator[str]:
