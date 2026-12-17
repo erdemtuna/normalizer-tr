@@ -11,6 +11,8 @@ Platform requirements are in the [README](README.md) and
 
 ## Unreleased
 
+## 0.11.0 - 2026-12-17
+
 Normalized text and diagnostics change for the inputs listed under Behavior
 changes; regenerate cached audio keyed by input text and golden outputs. Rust,
 Python and JavaScript callers need the migrations under Breaking changes:
