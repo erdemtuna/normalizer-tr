@@ -1,6 +1,11 @@
 {
   "name": "normalizer-tr",
   "description": "Turkish text normalization for speech in browsers and Node.js",
+  "keywords": ["turkish", "tts", "text-to-speech", "speech-synthesis", "text-normalization", "normalization", "wasm"],
+  "homepage": "https://erdemtuna.dev/normalizer-tr/",
+  "bugs": {
+    "url": "https://github.com/erdemtuna/normalizer-tr/issues"
+  },
   "license": "Apache-2.0",
   "repository": {
     "type": "git",

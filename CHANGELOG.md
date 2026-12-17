@@ -11,6 +11,23 @@ Platform requirements are in the [README](README.md) and
 
 ## Unreleased
 
+## 0.11.1 - 2026-12-17
+
+Normalized text and diagnostics are unchanged; cached audio and golden outputs
+stay valid. No Rust, Python or JavaScript API changes. Package and build identity
+becomes `0.11.1`, including `normalizer-tr/0.11.1`.
+
+### Package metadata and discoverability
+
+- PyPI metadata adds keywords, the Developers, Turkish, Speech and Linguistic
+  classifiers, and Homepage, Documentation and Changelog links.
+- crates.io metadata adds the `speech` keyword and the playground as homepage.
+- npm metadata adds keywords, a homepage and the issue tracker.
+- The playground site publishes [`llms.txt`](https://erdemtuna.dev/normalizer-tr/llms.txt)
+  and `llms-full.txt`, generated from the README, binding guides, reference
+  documents and this changelog on `main`.
+- `context7.json` limits Context7 indexing to user documentation.
+
 ## 0.11.0 - 2026-12-17
 
 Normalized text and diagnostics change for the inputs listed under Behavior

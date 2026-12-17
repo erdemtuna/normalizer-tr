@@ -4,14 +4,25 @@ build-backend = "maturin"
 
 [project]
 name = "normalizer-tr"
-version = "0.11.0"
+version = "0.11.1"
 description = "Typed Python binding for the bounded Rust Turkish text normalizer"
 requires-python = ">=3.11,<3.16"
 license = "Apache-2.0"
 license-files = ["LICENSE-PROJECT", "THIRD_PARTY_NOTICES-PROJECT.md", "licenses/**/*"]
 readme = "../../README.md"
+keywords = [
+    "turkish",
+    "tts",
+    "text-to-speech",
+    "speech-synthesis",
+    "text-normalization",
+    "normalization",
+    "nlp",
+]
 classifiers = [
     "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Natural Language :: Turkish",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -22,11 +33,16 @@ classifiers = [
     "Operating System :: Microsoft :: Windows",
     "Operating System :: POSIX :: Linux",
     "Operating System :: MacOS",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
     "Topic :: Text Processing",
+    "Topic :: Text Processing :: Linguistic",
     "Typing :: Typed",
 ]
 
 [project.urls]
+Homepage = "https://erdemtuna.dev/normalizer-tr/"
+Documentation = "https://github.com/erdemtuna/normalizer-tr/blob/main/bindings/python/README.md"
+Changelog = "https://github.com/erdemtuna/normalizer-tr/blob/main/CHANGELOG.md"
 Repository = "https://github.com/erdemtuna/normalizer-tr"
 Issues = "https://github.com/erdemtuna/normalizer-tr/issues"
 
