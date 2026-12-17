@@ -1,0 +1,33 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "normalizer-tr",
+  "description": "Turkish text normalization for speech with a Rust core, a typed Python API and a WebAssembly package for Node.js and browsers. Converts numbers, money, dates, measurements and other notation into spoken Turkish with original-source ranges and structured diagnostics.",
+  "excludeFolders": [
+    ".github",
+    "assets",
+    "benches",
+    "examples",
+    "scripts",
+    "src",
+    "tests",
+    "bindings/python/licenses",
+    "bindings/python/python",
+    "bindings/python/src",
+    "bindings/python/tests",
+    "bindings/wasm/js",
+    "bindings/wasm/npm",
+    "bindings/wasm/playground",
+    "bindings/wasm/src",
+    "bindings/wasm/tests"
+  ],
+  "excludeFiles": [
+    "AGENTS.md",
+    "CONTRIBUTING.md",
+    "PERFORMANCE.md",
+    "SECURITY.md",
+    "THIRD_PARTY_NOTICES.md",
+    "THIRD_PARTY_NOTICES-PROJECT.md",
+    "LICENSE",
+    "LICENSE-PROJECT"
+  ]
+}

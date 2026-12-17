@@ -351,6 +351,12 @@ publishes the [playground](https://github.com/erdemtuna/normalizer-tr/blob/main/
 from `main`. For initial setup, choose **Settings → Pages → Build and
 deployment → Source → GitHub Actions**.
 
+`scripts/wasm/build_playground` also writes the agent index `llms.txt` and the
+single-file `llms-full.txt` from the documents listed in `scripts/wasm/llms.py`;
+add a new user-facing guide there. `context7.json` limits
+Context7 indexing to user documentation; keep its exclusions in step with new
+source or tooling folders.
+
 ## CI scope
 
 Pushes to `main` and manual runs execute every CI job. A PR skips a job only

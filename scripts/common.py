@@ -66,14 +66,22 @@ def append_step_summary(summary: str) -> None:
             stream.write(summary)
 
 
-def version(root: Path | None = None) -> str:
+def _core_package_field(field: str, root: Path | None) -> str:
     manifest = tomllib.loads(
         ((ROOT if root is None else root) / "Cargo.toml").read_text(encoding="utf-8")
     )
-    release = manifest["package"]["version"]
-    if not isinstance(release, str):
-        raise TypeError("Cargo.toml package.version must be a string")
-    return release
+    value = manifest["package"][field]
+    if not isinstance(value, str):
+        raise TypeError(f"Cargo.toml package.{field} must be a string")
+    return value
+
+
+def version(root: Path | None = None) -> str:
+    return _core_package_field("version", root)
+
+
+def manifest_description(root: Path | None = None) -> str:
+    return _core_package_field("description", root)
 
 
 def parse_stable_version(value: str) -> StableVersion | None:

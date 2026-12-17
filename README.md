@@ -14,7 +14,8 @@ spoken Turkish, with original-source ranges and structured diagnostics.
 Runs offline, without a speech model or service. Decimal and money arithmetic
 is exact.
 
-[Try it in your browser](https://erdemtuna.dev/normalizer-tr/).
+[Try it in your browser](https://erdemtuna.dev/normalizer-tr/). Coding agents can
+read [llms.txt](https://erdemtuna.dev/normalizer-tr/llms.txt).
 
 [EMA Lightning](https://github.com/canberk7/ema-lightning) uses `normalizer-tr`
 to prepare Turkish text before speech synthesis.

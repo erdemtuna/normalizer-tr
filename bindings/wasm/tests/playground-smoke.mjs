@@ -18,6 +18,8 @@ const files = [
   "runtime.mjs",
   "generated/normalizer_tr.js",
   "generated/normalizer_tr_bg.wasm",
+  "llms.txt",
+  "llms-full.txt",
 ];
 const entries = await readdir(site, { recursive: true, withFileTypes: true });
 assert.deepEqual(
@@ -34,6 +36,7 @@ const mime = {
   ".js": "text/javascript",
   ".mjs": "text/javascript",
   ".wasm": "application/wasm",
+  ".txt": "text/plain; charset=utf-8",
 };
 const routes = new Map(
   await Promise.all(
@@ -430,6 +433,14 @@ async function checkPlayground(origin, { command, listen, signal }) {
   );
 
   assert.deepEqual(monitorErrors, []);
+  for (const [file, heading] of [
+    ["llms.txt", "# normalizer-tr\n\n> "],
+    ["llms-full.txt", "# normalizer-tr documentation\n\n> "],
+  ]) {
+    const response = await fetch(`${origin}${prefix}${file}`);
+    assert.equal(response.status, 200, file);
+    assert.ok((await response.text()).startsWith(heading), `${file} must open with the project heading`);
+  }
   assert.equal(monitoredWorkers, 3, "Network and CSP monitoring must cover each worker");
   assert.deepEqual(csp, [], "The page and worker must not trigger CSP violations");
   assert.ok(network.has(`${origin}${prefix}generated/normalizer_tr_bg.wasm`));
@@ -444,6 +455,6 @@ async function checkPlayground(origin, { command, listen, signal }) {
       path,
     );
   console.log(
-    "Chrome playground: three policies, UTF-8 source highlights, limits, recovery, and same-origin/CSP verified.",
+    "Chrome playground: three policies, UTF-8 source highlights, limits, recovery, same-origin/CSP and agent files verified.",
   );
 }

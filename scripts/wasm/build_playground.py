@@ -9,6 +9,7 @@ from pathlib import Path
 from scripts.common import ROOT, policy_contract_fixture, version
 
 from .bundle import BINDING, RUNTIME_FILES, build_bundle
+from .llms import write_agent_files
 
 PRESETS = (
     ("slash-bare", "Ambiguous date (policies differ)", ("slash-bare",)),
@@ -52,6 +53,7 @@ def build_site(binder: str, target_dir: Path, output: Path) -> None:
             f"export const engineVersion = {json.dumps(version())};\n",
             encoding="utf-8",
         )
+        write_agent_files(output)
 
 
 def main() -> None:
