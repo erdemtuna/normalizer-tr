@@ -6,15 +6,7 @@ type WasmModule = typeof globalThis extends {
   : never;
 export type WasmInput = string | URL | Request | Response | ArrayBuffer | ArrayBufferView | WasmModule;
 export type HintKind =
-  | "Cardinal"
-  | "Digits"
-  | "Date"
-  | "Time"
-  | "Ordinal"
-  | "Roman"
-  | "Range"
-  | "Telephone"
-  | "Electronic";
+  "Cardinal" | "Digits" | "Date" | "Time" | "Ordinal" | "Roman" | "Range" | "Telephone" | "Electronic";
 
 /** Half-open original-source UTF-8 byte range. */
 export interface SourceRange {
