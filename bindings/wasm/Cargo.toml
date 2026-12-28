@@ -13,7 +13,7 @@ crate-type = ["cdylib"]
 normalizer-tr = { path = "../..", features = ["serde"] }
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
-wasm-bindgen = "=0.2.130"
+wasm-bindgen = "=0.2.131"
 
 [lints.rust]
 unsafe_code = "forbid"
