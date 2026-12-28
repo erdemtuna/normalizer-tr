@@ -9,7 +9,7 @@ requires-python = ">=3.11,<3.16"
 
 # Exact direct tool pins; uv.lock pins and hashes the full universal closure.
 [dependency-groups]
-build = ["maturin==1.16.0"]
+build = ["maturin==1.17.1"]
 test = ["pytest==9.2.0"]
 lint = ["ruff==0.17.8"]
 typecheck = ["mypy==2.5.0"]
